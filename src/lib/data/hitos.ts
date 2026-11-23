@@ -1,14 +1,5 @@
 import type { EstadoHito, Hito } from "@/lib/types";
 
-export const PARROQUIAS = [
-  "Catedral",
-  "San José",
-  "Altagracia",
-  "La Candelaria",
-  "El Recreo",
-  "Antímano",
-] as const;
-
 export const CATEGORIAS = [
   "Histórico",
   "Natural",
@@ -17,6 +8,8 @@ export const CATEGORIAS = [
   "Cultural",
   "Arqueológico",
 ] as const;
+
+export const ESTADOS_GEOGRAFICOS = ["Distrito Capital", "Falcón"] as const;
 
 export const ESTADOS_HITO: readonly EstadoHito[] = [
   "disponible",
@@ -35,11 +28,35 @@ export const DIAS = [
   "Domingo",
 ] as const;
 
+/**
+ * Catálogo de respaldo mientras la API no responde. Solo se usa para pintar el
+ * formulario cuando no hay PostgreSQL: la fuente real es GET /api/catalogos.
+ */
+export const catalogosFallback = {
+  estados: [...ESTADOS_GEOGRAFICOS],
+  municipios: [
+    { nombreMunicipio: "Libertador", nombreEstado: "Distrito Capital" },
+    { nombreMunicipio: "Miranda", nombreEstado: "Falcón" },
+  ],
+  parroquias: [
+    { nombreParroquia: "Catedral", nombreMunicipio: "Libertador", nombreEstado: "Distrito Capital" },
+    { nombreParroquia: "San José", nombreMunicipio: "Libertador", nombreEstado: "Distrito Capital" },
+    { nombreParroquia: "Altagracia", nombreMunicipio: "Libertador", nombreEstado: "Distrito Capital" },
+    { nombreParroquia: "La Candelaria", nombreMunicipio: "Libertador", nombreEstado: "Distrito Capital" },
+    { nombreParroquia: "El Recreo", nombreMunicipio: "Libertador", nombreEstado: "Distrito Capital" },
+    { nombreParroquia: "Antímano", nombreMunicipio: "Libertador", nombreEstado: "Distrito Capital" },
+    { nombreParroquia: "San Gabriel", nombreMunicipio: "Miranda", nombreEstado: "Falcón" },
+  ],
+  categorias: [...CATEGORIAS],
+};
+
 export const hitosSeed: Hito[] = [
   {
     id: "HIT-001",
     nombre: "Plaza Bolívar",
     parroquia: "Catedral",
+    municipio: "Libertador",
+    nombreEstado: "Distrito Capital",
     estado: "disponible",
     categorias: ["Histórico"],
     calificacionPromedio: 4.6,
@@ -53,6 +70,8 @@ export const hitosSeed: Hito[] = [
     id: "HIT-002",
     nombre: "Teléfono Waraira",
     parroquia: "San José",
+    municipio: "Libertador",
+    nombreEstado: "Distrito Capital",
     estado: "en restauración",
     categorias: ["Natural"],
     calificacionPromedio: 4.2,
@@ -66,6 +85,8 @@ export const hitosSeed: Hito[] = [
     id: "HIT-003",
     nombre: "Casa Natal Bolívar",
     parroquia: "Catedral",
+    municipio: "Libertador",
+    nombreEstado: "Distrito Capital",
     estado: "disponible",
     categorias: ["Histórico", "Museo"],
     calificacionPromedio: 4.8,
@@ -73,12 +94,17 @@ export const hitosSeed: Hito[] = [
     latitud: "10.5058",
     longitud: "-66.9152",
     elevacion: "884",
-    horarios: [{ id: "HOR-002", dia: "Martes", apertura: "10:00", cierre: "16:00" }],
+    horarios: [
+      { id: "HOR-002", dia: "Martes", apertura: "10:00", cierre: "16:00" },
+      { id: "HOR-003", dia: "Jueves", apertura: "10:00", cierre: "16:00" },
+    ],
   },
   {
     id: "HIT-004",
     nombre: "Panteón Nacional",
     parroquia: "Altagracia",
+    municipio: "Libertador",
+    nombreEstado: "Distrito Capital",
     estado: "disponible",
     categorias: ["Histórico", "Religioso"],
     calificacionPromedio: 4.7,
@@ -92,6 +118,8 @@ export const hitosSeed: Hito[] = [
     id: "HIT-005",
     nombre: "Jardín Botánico",
     parroquia: "El Recreo",
+    municipio: "Libertador",
+    nombreEstado: "Distrito Capital",
     estado: "clausurado temporalmente",
     categorias: ["Natural"],
     calificacionPromedio: 4.1,
@@ -99,12 +127,14 @@ export const hitosSeed: Hito[] = [
     latitud: "10.4889",
     longitud: "-66.8839",
     elevacion: "910",
-    horarios: [{ id: "HOR-003", dia: "Sábado", apertura: "08:00", cierre: "15:00" }],
+    horarios: [{ id: "HOR-004", dia: "Sábado", apertura: "08:00", cierre: "15:00" }],
   },
   {
     id: "HIT-006",
     nombre: "Parque Los Caobos",
     parroquia: "El Recreo",
+    municipio: "Libertador",
+    nombreEstado: "Distrito Capital",
     estado: "disponible",
     categorias: ["Natural", "Cultural"],
     calificacionPromedio: 4.4,
@@ -118,6 +148,8 @@ export const hitosSeed: Hito[] = [
     id: "HIT-007",
     nombre: "Museo de Bellas Artes",
     parroquia: "El Recreo",
+    municipio: "Libertador",
+    nombreEstado: "Distrito Capital",
     estado: "disponible",
     categorias: ["Museo", "Cultural"],
     calificacionPromedio: 4.5,
@@ -125,12 +157,14 @@ export const hitosSeed: Hito[] = [
     latitud: "10.4972",
     longitud: "-66.8899",
     elevacion: "902",
-    horarios: [{ id: "HOR-004", dia: "Miércoles", apertura: "10:00", cierre: "17:00" }],
+    horarios: [{ id: "HOR-005", dia: "Miércoles", apertura: "10:00", cierre: "17:00" }],
   },
   {
     id: "HIT-008",
     nombre: "Antigua Aduana de Coro",
-    parroquia: "Catedral",
+    parroquia: "San Gabriel",
+    municipio: "Miranda",
+    nombreEstado: "Falcón",
     estado: "cerrado permanentemente",
     categorias: ["Arqueológico", "Histórico"],
     calificacionPromedio: 3.9,
@@ -138,6 +172,6 @@ export const hitosSeed: Hito[] = [
     latitud: "11.4045",
     longitud: "-69.6816",
     elevacion: "24",
-    horarios: [],
+    horarios: [{ id: "HOR-006", dia: "Jueves", apertura: "09:00", cierre: "13:00" }],
   },
 ];

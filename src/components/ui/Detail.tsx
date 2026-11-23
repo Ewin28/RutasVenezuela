@@ -22,21 +22,25 @@ export function ActionButton({
   onClick,
   tone = "default",
   title,
+  disabled = false,
 }: {
   children: React.ReactNode;
   onClick: () => void;
   tone?: "default" | "danger";
   title?: string;
+  disabled?: boolean;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
       title={title}
+      disabled={disabled}
       className={
-        tone === "danger"
+        (tone === "danger"
           ? "text-[10.5px] text-rose-600 hover:underline"
-          : "text-[10.5px] text-link hover:underline"
+          : "text-[10.5px] text-link hover:underline") +
+        " disabled:cursor-not-allowed disabled:opacity-40 disabled:no-underline"
       }
     >
       {children}

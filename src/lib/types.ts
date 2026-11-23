@@ -15,9 +15,12 @@ export type Hito = {
   id: string;
   nombre: string;
   parroquia: string;
+  municipio: string;
+  nombreEstado: string;
   estado: EstadoHito;
   categorias: string[];
-  calificacionPromedio: number;
+  /** null mientras no exista la tabla EVALUACION en el esquema. */
+  calificacionPromedio: number | null;
   libreAcceso: boolean;
   latitud: string;
   longitud: string;
