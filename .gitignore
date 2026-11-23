@@ -32,3 +32,4 @@ yarn-error.log*
 # local database dumps and scratch
 *.sql.gz
 /tmp/
+/.pglite/

@@ -1,0 +1,354 @@
+/**
+ * api:check — prueba de integración del backend completo.
+ *
+ * Levanta PostgreSQL compilado a WebAssembly (PGlite) detrás de un socket que
+ * habla el protocolo de Postgres, arranca `next start` apuntando a ese socket y
+ * ejerce las rutas de la API con fetch. No requiere PostgreSQL instalado.
+ *
+ * Cubre: lectura de catálogos, listado, alta con y sin horarios, validaciones
+ * de R03/M01, clave foránea real, cambio de clave primaria con cascada, borrado
+ * y lectura por clave compuesta con acentos.
+ */
+import { spawn } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import net from "node:net";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { PGlite } from "@electric-sql/pglite";
+import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const PG_PORT = 55432;
+const APP_PORT = 3112;
+const BASE = `http://127.0.0.1:${APP_PORT}`;
+
+const results = [];
+function record(name, ok, detail = "") {
+  results.push({ name, ok, detail });
+}
+
+function assert(name, condition, detail = "") {
+  record(name, Boolean(condition), condition ? "" : detail);
+}
+
+async function call(ruta, init) {
+  const response = await fetch(`${BASE}${ruta}`, init);
+  const texto = await response.text();
+  let body = null;
+  if (texto) {
+    try {
+      body = JSON.parse(texto);
+    } catch {
+      body = texto;
+    }
+  }
+  return { status: response.status, body };
+}
+
+function send(ruta, method, body) {
+  return call(ruta, {
+    method,
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+async function waitForApp(timeoutMs = 60_000) {
+  const limite = Date.now() + timeoutMs;
+  while (Date.now() < limite) {
+    try {
+      const response = await fetch(`${BASE}/api/salud`);
+      if (response.ok) return true;
+    } catch {
+      // todavía no escucha
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  return false;
+}
+
+async function waitForPort(port, timeoutMs = 15_000) {
+  const limite = Date.now() + timeoutMs;
+  while (Date.now() < limite) {
+    const libre = await new Promise((resolve) => {
+      const socket = net.connect({ port, host: "127.0.0.1" });
+      socket.once("connect", () => {
+        socket.destroy();
+        resolve(true);
+      });
+      socket.once("error", () => resolve(false));
+    });
+    if (libre) return true;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  return false;
+}
+
+const hitoBase = {
+  nombreHito: "Museo de la Estampa",
+  nombreParroquia: "Altagracia",
+  nombreMunicipio: "Libertador",
+  nombreEstado: "Distrito Capital",
+  estadoOperativo: "disponible",
+  libreAcceso: true,
+  latitud: 10.5121,
+  longitud: -66.9042,
+  elevacion: 891,
+  categorias: ["Museo"],
+  horarios: [],
+};
+
+const db = await PGlite.create();
+const server = new PGLiteSocketServer({
+  db,
+  port: PG_PORT,
+  host: "127.0.0.1",
+  maxConnections: 10,
+});
+
+let next;
+let salidaNext = "";
+
+try {
+  for (const archivo of ["01_drop.sql", "02_schema.sql", "03_seed.sql"]) {
+    await db.exec(await readFile(path.join(root, "db", archivo), "utf8"));
+  }
+
+  await server.start();
+  const escuchando = await waitForPort(PG_PORT);
+  record("PGlite escucha en el puerto " + PG_PORT, escuchando, "no abrió el socket");
+
+  next = spawn(
+    process.execPath,
+    [path.join(root, "node_modules", "next", "dist", "bin", "next"), "start", "-p", String(APP_PORT)],
+    {
+      cwd: root,
+      env: {
+        ...process.env,
+        DATABASE_URL: `postgresql://postgres:postgres@127.0.0.1:${PG_PORT}/postgres`,
+        NODE_ENV: "production",
+      },
+      stdio: ["ignore", "pipe", "pipe"],
+    },
+  );
+  next.stdout.on("data", (chunk) => {
+    salidaNext += chunk.toString();
+  });
+  next.stderr.on("data", (chunk) => {
+    salidaNext += chunk.toString();
+  });
+
+  const arrancada = await waitForApp();
+  record("next start responde /api/salud", arrancada, salidaNext.slice(-800));
+
+  if (arrancada) {
+    // --- Estado y catálogos -------------------------------------------------
+    const salud = await call("/api/salud");
+    assert("salud: 200", salud.status === 200, `status ${salud.status}`);
+    assert("salud: conectada", salud.body?.database === "conectada", JSON.stringify(salud.body));
+    assert(
+      "salud: versión PostgreSQL",
+      typeof salud.body?.version === "string" && salud.body.version.startsWith("PostgreSQL"),
+      String(salud.body?.version),
+    );
+    assert("salud: 8 hitos en la semilla", salud.body?.tablas?.hitos === 8, JSON.stringify(salud.body?.tablas));
+
+    const catalogos = await call("/api/catalogos");
+    assert("catálogos: 3 estados", catalogos.body?.data?.estados?.length === 3, JSON.stringify(catalogos.body));
+    assert(
+      "catálogos: 7 parroquias",
+      catalogos.body?.data?.parroquias?.length === 7,
+      JSON.stringify(catalogos.body?.data?.parroquias),
+    );
+    assert(
+      "catálogos: 6 categorías",
+      catalogos.body?.data?.categorias?.length === 6,
+      JSON.stringify(catalogos.body?.data?.categorias),
+    );
+
+    // --- Lectura ------------------------------------------------------------
+    const listado = await call("/api/hitos");
+    assert("GET /api/hitos: 200", listado.status === 200, `status ${listado.status}`);
+    assert("GET /api/hitos: 8 filas", listado.body?.data?.length === 8, String(listado.body?.data?.length));
+
+    const plaza = listado.body?.data?.find((hito) => hito.nombreHito === "Plaza Bolívar");
+    assert("listado: Plaza Bolívar presente", Boolean(plaza));
+    assert("listado: clave compuesta en id", plaza?.id?.split("~").length === 4, String(plaza?.id));
+    assert("listado: latitud normalizada", plaza?.latitud === "10.5061", String(plaza?.latitud));
+    assert("listado: elevación normalizada", plaza?.elevacion === "886", String(plaza?.elevacion));
+    assert("listado: libre acceso", plaza?.libreAcceso === true);
+
+    const telefono = listado.body?.data?.find((hito) => hito.nombreHito === "Teléfono Waraira");
+    const porClave = telefono ? await call(`/api/hitos/${telefono.id}`) : { status: 0 };
+    assert(
+      "GET por clave con acentos: 200",
+      porClave.status === 200 && porClave.body?.data?.nombreHito === "Teléfono Waraira",
+      `status ${porClave.status} · ${JSON.stringify(porClave.body)}`,
+    );
+    assert(
+      "GET por clave: horario formateado",
+      porClave.body?.data?.horarios?.[0]?.apertura === "09:00",
+      JSON.stringify(porClave.body?.data?.horarios),
+    );
+
+    // --- Alta ---------------------------------------------------------------
+    const creado = await send("/api/hitos", "POST", hitoBase);
+    assert("POST hito libre: 201", creado.status === 201, `status ${creado.status} · ${JSON.stringify(creado.body)}`);
+    assert("POST hito libre: id compuesto", creado.body?.data?.id?.split("~").length === 4, String(creado.body?.data?.id));
+
+    const conHorario = await send("/api/hitos", "POST", {
+      ...hitoBase,
+      nombreHito: "Casa de la Estampa",
+      libreAcceso: false,
+      horarios: [
+        { dia: "martes", apertura: "09:00", cierre: "13:00" },
+        { dia: "jueves", apertura: "14:00", cierre: "18:00" },
+      ],
+    });
+    assert(
+      "POST hito con horarios: 201 (transacción + M03 diferida)",
+      conHorario.status === 201,
+      `status ${conHorario.status} · ${JSON.stringify(conHorario.body)}`,
+    );
+    assert(
+      "POST hito con horarios: dos filas",
+      conHorario.body?.data?.horarios?.length === 2,
+      JSON.stringify(conHorario.body?.data?.horarios),
+    );
+
+    const sinHorarioInvalido = await send("/api/hitos", "POST", {
+      ...hitoBase,
+      nombreHito: "Hito inconsistente",
+      libreAcceso: true,
+      horarios: [{ dia: "lunes", apertura: "08:00", cierre: "12:00" }],
+    });
+    assert(
+      "POST R03: libre acceso con horarios → 400",
+      sinHorarioInvalido.status === 400 &&
+        sinHorarioInvalido.body?.error?.field === "libreAcceso",
+      JSON.stringify(sinHorarioInvalido.body),
+    );
+
+    const latitudInvalida = await send("/api/hitos", "POST", {
+      ...hitoBase,
+      nombreHito: "Hito fuera del mapa",
+      latitud: 120,
+    });
+    assert(
+      "POST M01: latitud 120 → 400",
+      latitudInvalida.status === 400 && latitudInvalida.body?.error?.field === "latitud",
+      JSON.stringify(latitudInvalida.body),
+    );
+
+    const parroquiaFantasma = await send("/api/hitos", "POST", {
+      ...hitoBase,
+      nombreHito: "Hito fantasma",
+      nombreParroquia: "Parroquia fantasma",
+    });
+    assert(
+      "POST FK: parroquia inexistente → 409",
+      parroquiaFantasma.status === 409 &&
+        parroquiaFantasma.body?.error?.code === "foreign_key_violation",
+      JSON.stringify(parroquiaFantasma.body),
+    );
+    assert(
+      "POST FK: devuelve el constraint real",
+      parroquiaFantasma.body?.error?.constraint === "fk_hito_parroquia",
+      String(parroquiaFantasma.body?.error?.constraint),
+    );
+
+    const diaDuplicado = await send("/api/hitos", "POST", {
+      ...hitoBase,
+      nombreHito: "Hito con día repetido",
+      libreAcceso: false,
+      horarios: [
+        { dia: "lunes", apertura: "08:00", cierre: "12:00" },
+        { dia: "Lunes", apertura: "14:00", cierre: "18:00" },
+      ],
+    });
+    assert(
+      "POST M05: día repetido → 400",
+      diaDuplicado.status === 400 && diaDuplicado.body?.error?.field === "horarios[1].dia",
+      JSON.stringify(diaDuplicado.body),
+    );
+
+    // --- Edición con cambio de clave ---------------------------------------
+    const claveOriginal = creado.body?.data?.id;
+    const actualizado = await send(`/api/hitos/${claveOriginal}`, "PUT", {
+      ...hitoBase,
+      nombreHito: "Museo de la Estampa Colonial",
+      libreAcceso: false,
+      horarios: [{ dia: "viernes", apertura: "10:00", cierre: "16:00" }],
+    });
+    assert("PUT hito: 200", actualizado.status === 200, `status ${actualizado.status} · ${JSON.stringify(actualizado.body)}`);
+    assert(
+      "PUT hito: la clave cambió",
+      actualizado.body?.data?.id !== claveOriginal,
+      String(actualizado.body?.data?.id),
+    );
+
+    const claveNueva = actualizado.body?.data?.id;
+    const viejo = await call(`/api/hitos/${claveOriginal}`);
+    assert("PUT: la clave vieja deja de existir", viejo.status === 404, `status ${viejo.status}`);
+    const nuevo = await call(`/api/hitos/${claveNueva}`);
+    assert(
+      "PUT: cascada de categorías y horarios",
+      nuevo.status === 200 &&
+        nuevo.body?.data?.categorias?.includes("Museo") &&
+        nuevo.body?.data?.horarios?.length === 1,
+      JSON.stringify(nuevo.body),
+    );
+
+    const listadoTrasAltas = await call("/api/hitos");
+    assert(
+      "listado tras altas: 10 filas",
+      listadoTrasAltas.body?.data?.length === 10,
+      String(listadoTrasAltas.body?.data?.length),
+    );
+
+    // --- Baja ---------------------------------------------------------------
+    const borrado = await call(`/api/hitos/${claveNueva}`, { method: "DELETE" });
+    assert("DELETE hito: 204", borrado.status === 204, `status ${borrado.status}`);
+
+    const borradoOtraVez = await call(`/api/hitos/${claveNueva}`, { method: "DELETE" });
+    assert("DELETE hito inexistente: 404", borradoOtraVez.status === 404, `status ${borradoOtraVez.status}`);
+
+    const listadoFinal = await call("/api/hitos");
+    assert(
+      "listado final: 9 filas",
+      listadoFinal.body?.data?.length === 9,
+      String(listadoFinal.body?.data?.length),
+    );
+
+    const filtro = await call("/api/hitos?categoria=Natural");
+    assert(
+      "GET con filtro de categoría",
+      filtro.status === 200 &&
+        filtro.body.data.length === 3 &&
+        filtro.body.data.every((hito) => hito.categorias.includes("Natural")),
+      JSON.stringify(filtro.body?.data?.map((hito) => hito.nombreHito)),
+    );
+  }
+} catch (error) {
+  record("ejecución sin excepciones", false, String(error?.stack ?? error));
+} finally {
+  if (next && next.pid) {
+    next.kill("SIGTERM");
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    if (next.exitCode === null) {
+      spawn("taskkill", ["/pid", String(next.pid), "/T", "/F"], { stdio: "ignore" });
+    }
+  }
+  await server.stop().catch(() => {});
+  await db.close().catch(() => {});
+}
+
+const fallidos = results.filter((result) => !result.ok);
+for (const result of results) {
+  console.log(`${result.ok ? "OK  " : "FAIL"} ${result.name}${result.ok ? "" : ` → ${result.detail}`}`);
+}
+console.log(`\n${results.length - fallidos.length}/${results.length} comprobaciones OK`);
+
+if (fallidos.length > 0) {
+  process.exitCode = 1;
+}
