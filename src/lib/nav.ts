@@ -1,0 +1,53 @@
+export type NavItem = { href: string; label: string };
+export type NavSection = { title: string; items: NavItem[] };
+
+export const NAV: NavSection[] = [
+  {
+    title: "Patrimonio",
+    items: [{ href: "/patrimonio/hitos", label: "Hitos turísticos" }],
+  },
+  {
+    title: "Rutas",
+    items: [{ href: "/rutas", label: "Rutas turísticas" }],
+  },
+  {
+    title: "Monitoreo",
+    items: [{ href: "/monitoreo/incidencias", label: "Incidencias" }],
+  },
+  {
+    title: "Comercial",
+    items: [{ href: "/comercial/credenciales", label: "Credenciales" }],
+  },
+  {
+    title: "Comunidad",
+    items: [{ href: "/comunidad/evaluaciones", label: "Evaluaciones" }],
+  },
+  {
+    title: "Reportes",
+    items: [
+      { href: "/reportes/r-01", label: "R-01 Afluencia por ruta" },
+      { href: "/reportes/r-02", label: "R-02 Incidencias por zona" },
+      { href: "/reportes/r-05", label: "R-05 Experiencias vigentes" },
+    ],
+  },
+];
+
+export const PENDING: string[] = [
+  "Territorio: Estado, Municipio, Parroquia",
+  "Movilidad: Vía, Parada",
+  "Actores: Usuario, Visitante, Guía, Comercio, Institución",
+  "Experiencias y recorridos",
+  "Valor agregado: VA-01 a VA-06",
+  "Reportes R-03, R-04, R-06, R-07, R-08",
+];
+
+export function findNavLocation(pathname: string) {
+  for (const section of NAV) {
+    for (const item of section.items) {
+      if (pathname === item.href) {
+        return { section: section.title, label: item.label };
+      }
+    }
+  }
+  return { section: "Inicio", label: "Panel" };
+}
