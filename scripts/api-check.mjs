@@ -10,7 +10,7 @@
  * y lectura por clave compuesta con acentos.
  */
 import { spawn } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { access, readFile } from "node:fs/promises";
 import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,6 +21,13 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PG_PORT = 55432;
 const APP_PORT = 3112;
 const BASE = `http://127.0.0.1:${APP_PORT}`;
+
+try {
+  await access(path.join(root, ".next"));
+} catch {
+  console.error("Falta el build de Next. Ejecutá `npm run build` antes de `npm run api:check`.");
+  process.exit(1);
+}
 
 const results = [];
 function record(name, ok, detail = "") {
