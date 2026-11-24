@@ -1,65 +1,294 @@
 # RutasVenezuela
 
-Plataforma de rutas turísticas y culturales de Venezuela. Proyecto de la cátedra Sistemas
-de Bases de Datos (INFO-02012), UCAB.
+Plataforma web para la gestión de rutas turísticas y culturales de Venezuela. Proyecto de la
+cátedra **Sistemas de Bases de Datos (INFO-02012)**, UCAB.
 
-## Documentación
+La aplicación corre en local (localhost), sin despliegue: un front en Next.js, una API en el
+mismo proceso y PostgreSQL como base de datos con SQL escrito a mano.
 
-Los documentos de la Primera Entrega (requisitos, mockups, restricciones del ERE y modelo
-relacional) están en [`docs/`](docs/README.md). El detalle del esquema y de la API está en
-[`db/README.md`](db/README.md).
+## Documentación del proyecto
+
+| Documento | Contenido |
+| --- | --- |
+| [`docs/`](docs/README.md) | PDFs de la Primera Entrega: requisitos, mockups, restricciones del ERE y modelo relacional. |
+| [`db/README.md`](db/README.md) | Tablas, restricciones implementadas, scripts SQL y contrato de la API. |
 
 ## Stack
 
-Next.js 16 (App Router) + TypeScript + Tailwind 4 + Recharts en el front, PostgreSQL con SQL
-escrito a mano y `node-postgres` en el back. Sin ORM: las 46 restricciones del ERE viven en la
-base con `CHECK`, `UNIQUE`, claves foráneas, triggers y procedimientos.
+| Capa | Tecnología | Versión | Para qué |
+| --- | --- | --- | --- |
+| Front | [Next.js](https://nextjs.org/) (App Router) | 16.4.6 | Páginas, ruteo y API en un solo proceso. |
+| UI | React | 19.3.1 | Componentes de las pantallas. |
+| Tipado | TypeScript | 5.9 | Tipos estrictos de dominio, API y base. |
+| Estilos | Tailwind CSS | 4.3.5 | Sistema de diseño (`@theme` en `globals.css`). |
+| Gráficos | Recharts | 3.11.0 | Barras del reporte R-01. |
+| Base | PostgreSQL | 13+ | Motor relacional del proyecto. |
+| Acceso a datos | [`pg`](https://node-postgres.com/) | 8.23.1 | Pool de conexiones y consultas parametrizadas. Sin ORM. |
+| Pruebas de SQL | [PGlite](https://pglite.dev/) | 0.6.0 | PostgreSQL compilado a WASM para verificar sin instalar el motor. |
+| Pruebas de API | PGlite Socket | 0.3.0 | Expone PGlite por TCP y permite que `pg` se conecte como a un Postgres real. |
 
-## Puesta en marcha
+Decisiones de fondo:
+
+- **Sin ORM.** Las 46 restricciones del ERE viven en la base con `CHECK`, `UNIQUE`, claves
+  foráneas compuestas, triggers y, más adelante, procedimientos y roles. Un ORM escondería
+  justo lo que evalúa la cátedra.
+- **Una sola app.** El front y la API comparten proceso, que es lo que pide un trabajo local.
+- **Capa de datos aislada.** Los componentes no hablan SQL: llaman a `src/lib/*` y a la API.
+
+## Requisitos
+
+- **Node.js 20.9 o superior** (probado con 24.16.0) y **npm** (probado con 11.13.0).
+- Para la opción con PostgreSQL instalado: **PostgreSQL 13 o superior** (probado contra el
+  motor de PGlite, PostgreSQL 19 en WASM) con `psql` disponible.
+- Opcional: un cliente gráfico como pgAdmin o DBeaver para inspeccionar la base.
+
+No hace falta Docker, PHP, .NET ni Python.
+
+## Cómo correr la app
+
+```bash
+npm install
+```
+
+Elegí una de las dos opciones.
 
 ### Opción A — PostgreSQL embebido (sin instalar nada)
 
 ```bash
-npm install
 npm run dev:local
 ```
 
-Crea la base en `./.pglite`, aplica `db/01_drop.sql`, `db/02_schema.sql` y `db/03_seed.sql`,
-expone PostgreSQL en el puerto 55432 y arranca Next en <http://localhost:3000>. Es el atajo
-para desarrollar; la entrega final usa PostgreSQL instalado (Opción B).
+Qué hace el script:
+
+1. Crea la base en `./.pglite` (ignorada por git).
+2. Si es la primera vez, aplica `db/01_drop.sql`, `db/02_schema.sql` y `db/03_seed.sql`.
+3. Expone el motor en `postgresql://postgres:postgres@127.0.0.1:55432/postgres`.
+4. Arranca Next con `DATABASE_URL` apuntando a ese motor.
+
+Abrí <http://localhost:3000>. Los cambios que hagas en el módulo Hito se guardan en `./.pglite`
+y sobreviven al refresh y al reinicio.
+
+> Es el atajo de desarrollo, no el entregable: la entrega final usa PostgreSQL instalado.
+> Para empezar de cero, borrá la carpeta `.pglite` y volvé a correr el script.
 
 ### Opción B — PostgreSQL instalado
 
+1. Creá la base:
+
 ```bash
 createdb -U postgres rutasvenezuela
-psql -U postgres -d rutasvenezuela -f db/01_drop.sql
-psql -U postgres -d rutasvenezuela -f db/02_schema.sql
-psql -U postgres -d rutasvenezuela -f db/03_seed.sql
-cp .env.example .env.local     # ajustá DATABASE_URL
-npm install
+```
+
+2. Aplicá los scripts en orden:
+
+```bash
+psql -U postgres -d rutasvenezuela -v ON_ERROR_STOP=1 -f db/01_drop.sql
+psql -U postgres -d rutasvenezuela -v ON_ERROR_STOP=1 -f db/02_schema.sql
+psql -U postgres -d rutasvenezuela -v ON_ERROR_STOP=1 -f db/03_seed.sql
+```
+
+3. Configurá la conexión:
+
+```bash
+cp .env.example .env.local
+```
+
+Editá `.env.local` con tus credenciales:
+
+```env
+DATABASE_URL=postgresql://postgres:TU_PASSWORD@localhost:5432/rutasvenezuela
+```
+
+4. Arrancá el front:
+
+```bash
 npm run dev
 ```
 
-Si no hay `DATABASE_URL`, el front sigue funcionando con los datos de ejemplo y muestra un
-aviso: las escrituras quedan deshabilitadas en lugar de fingir que se guardaron.
+Notas para Windows: si `createdb` y `psql` no se reconocen, agregá
+`C:\Program Files\PostgreSQL\<versión>\bin` al `PATH` o usá la ruta completa. También podés
+ejecutar los tres scripts desde el Query Tool de pgAdmin.
+
+### Si no hay base configurada
+
+La app **no se rompe**: el front cae a datos de ejemplo, muestra un aviso y deshabilita las
+escrituras. La API responde `503` con `db_not_configured`, `db_unreachable` o
+`schema_missing` según el caso. Es preferible un error visible a fingir que guardó.
+
+### Producción local
+
+```bash
+npm run build
+npm start
+```
 
 ## Scripts
 
-| Script | Qué hace |
+| Script | Qué hace | Requisitos |
+| --- | --- | --- |
+| `npm run dev` | Next en modo desarrollo contra `DATABASE_URL`. | `.env.local` con base y esquema aplicados. |
+| `npm run dev:local` | PostgreSQL embebido + Next, todo en uno. | Nada más que `npm install`. |
+| `npm run build` | Build de producción y prerender de las pantallas. | — |
+| `npm start` | Sirve el build de producción. | `npm run build` antes. |
+| `npm run typecheck` | TypeScript estricto sin emitir archivos. | — |
+| `npm run db:check` | Aplica los tres SQL en PGlite y prueba cada restricción (17 casos). | — |
+| `npm run api:check` | Levanta PGlite + `next start` y ejerce la API (36 casos). | `npm run build` antes. |
+
+## Pantallas
+
+| Ruta | Mockup | Estado |
+| --- | --- | --- |
+| `/` | Panel inicial | Datos en memoria. |
+| `/patrimonio/hitos` | 3.1 Hito turístico | **Persiste en PostgreSQL** (listar, crear, editar, borrar). |
+| `/rutas` | 3.2 Ruta turística | Datos en memoria. |
+| `/monitoreo/incidencias` | 3.3 Incidencia | Datos en memoria. |
+| `/comercial/credenciales` | 3.4 Credencial digital | Datos en memoria. |
+| `/comunidad/evaluaciones` | 3.5 Evaluación | Datos en memoria. |
+| `/reportes/r-01` | 3.6 Afluencia por ruta | Datos en memoria + export CSV. |
+| `/reportes/r-02` | 3.7 Incidencias por zona | Datos en memoria + export CSV. |
+| `/reportes/r-05` | 3.8 Experiencias vigentes | Datos en memoria + export CSV. |
+
+Los cinco módulos comparten el patrón pedido por los mockups: formulario a la izquierda,
+listado a la derecha, buscador, filtros, orden por clic en el encabezado, paginado y nota al
+pie. La barra lateral de navegación no está en los mockups; se agregó porque con solo el
+breadcrumb no hay forma de moverse entre nueve pantallas.
+
+## API
+
+Todas las rutas devuelven JSON. Base: `http://localhost:3000`.
+
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| GET | `/api/salud` | Estado de la conexión, versión del motor y conteo de tablas. |
+| GET | `/api/catalogos` | Estados, municipios, parroquias y categorías para los selects. |
+| GET | `/api/hitos` | Listado de hitos. Acepta `?q=`, `?parroquia=`, `?estado=`, `?categoria=`. |
+| POST | `/api/hitos` | Alta con categorías y horarios en una transacción. |
+| GET | `/api/hitos/:clave` | Ficha por clave compuesta. |
+| PUT | `/api/hitos/:clave` | Actualización completa; puede cambiar la clave y arrastra los hijos. |
+| DELETE | `/api/hitos/:clave` | Baja con borrado en cascada de categorías y horarios. |
+
+La clave de un hito son sus cuatro columnas unidas por `~`, codificadas para URL:
+
+```
+Plaza%20Bol%C3%ADvar~Catedral~Libertador~Distrito%20Capital
+```
+
+La API la devuelve en el campo `id` y el front la usa tal cual.
+
+Ejemplo de alta:
+
+```bash
+curl -X POST http://localhost:3000/api/hitos \
+  -H "Content-Type: application/json" \
+  -d '{
+    "nombreHito": "Museo de la Estampa",
+    "nombreParroquia": "Altagracia",
+    "nombreMunicipio": "Libertador",
+    "nombreEstado": "Distrito Capital",
+    "estadoOperativo": "disponible",
+    "libreAcceso": true,
+    "latitud": 10.5121,
+    "longitud": -66.9042,
+    "elevacion": 891,
+    "categorias": ["Museo"],
+    "horarios": []
+  }'
+```
+
+Errores:
+
+```json
+{ "error": { "code": "constraint_violation", "message": "…", "constraint": "ck_hito_latitud" } }
+```
+
+| HTTP | Cuándo |
 | --- | --- |
-| `npm run dev` | Next en desarrollo contra el PostgreSQL de `DATABASE_URL`. |
-| `npm run dev:local` | PostgreSQL embebido (PGlite) + Next, sin instalar PostgreSQL. |
-| `npm run build` | Build de producción (prerenderiza las pantallas). |
-| `npm run typecheck` | TypeScript sin emitir. |
-| `npm run db:check` | Aplica los scripts SQL en PGlite y verifica las restricciones (17 casos). |
-| `npm run api:check` | Prueba de integración: Next + PGlite + las rutas de la API (36 casos). |
+| 400 | Validación de la API o `CHECK`/`NOT NULL` de PostgreSQL. |
+| 404 | La clave no existe. |
+| 409 | Clave duplicada o clave foránea inexistente. |
+| 503 | Sin `DATABASE_URL`, base inaccesible o esquema sin aplicar. |
 
-## Estado
+El nombre del constraint viaja en la respuesta, así que un rechazo se puede rastrear hasta la
+regla del ERE que lo origina.
 
-- Front de los cinco módulos y los reportes R-01, R-02 y R-05 de la Primera Entrega.
-- Esquema inicial de PostgreSQL: territorio (Estado, Municipio, Parroquia) y patrimonio
-  (Categoría, Hito, Hito_Categoría, Hito_Horario, Evento), con M01–M05 y M07–M08.
-- API REST de hitos (listar, leer, crear, actualizar, borrar) y catálogos. El módulo Hito
-  del front ya persiste contra la base.
-- Pendiente: el resto de las entidades del modelo (Vía, Parada, Ruta, Experiencia,
-  Credencial, Incidencia, Evaluación, actores y roles) y su capa de API.
+## Estructura
+
+```
+.
+├─ db/                    SQL escrito a mano (drop, schema, seed) y su README
+├─ docs/                  PDFs de la entrega + índice
+├─ odd/tasks/             Registro de trabajo: specs, tareas y evidencia
+├─ scripts/
+│  ├─ db-check.mjs        Verificación de las restricciones en PGlite
+│  ├─ api-check.mjs       Prueba de integración de la API
+│  └─ dev-local.mjs       PostgreSQL embebido + Next
+├─ src/
+│  ├─ app/                Páginas y rutas de API (App Router)
+│  ├─ components/
+│  │  ├─ layout/          AppShell: cabecera, breadcrumb, barra lateral
+│  │  └─ ui/              Card, Button, Field, Chip, Stars, DataTable, Detail
+│  └─ lib/
+│     ├─ data/            Datos de ejemplo para las pantallas sin backend
+│     ├─ apiClient.ts     Cliente HTTP del front
+│     ├─ db.ts            Pool de pg y helper de transacción
+│     ├─ http.ts          Respuestas y traducción de errores de PostgreSQL
+│     ├─ types.ts         Tipos de dominio
+│     └─ use*.ts          Hooks de datos y formulario
+├─ src/server/            Repositorios, validación y reglas de la API
+└─ .env.example           Plantilla de configuración
+```
+
+## Base de datos
+
+Los scripts se aplican siempre en este orden: `01_drop.sql` → `02_schema.sql` →
+`03_seed.sql`. El detalle de cada tabla y restricción está en [`db/README.md`](db/README.md).
+
+Tablas de esta iteración: `estado`, `municipio`, `parroquia`, `categoria`, `hito`,
+`hito_categoria`, `hito_horario` y `evento`.
+
+Restricciones implementadas: R01–R04, R07–R08 y M01–M05, M07–M08. Las que cruzan dos tablas
+—como M03 (libre acceso si y solo si no tiene horarios)— se resuelven con triggers, y M03 se
+valida en el `COMMIT`, por eso el alta y la edición van en una transacción.
+
+## Verificación
+
+```bash
+npm run typecheck     # TypeScript estricto
+npm run db:check      # 17/17 restricciones sobre el esquema
+npm run build         # build de producción
+npm run api:check     # 36/36 casos de la API (requiere el build anterior)
+```
+
+`db:check` y `api:check` usan PGlite, el mismo motor PostgreSQL compilado a WebAssembly. No
+reemplazan la prueba contra un servidor instalado, pero permiten trabajar y verificar el
+backend sin depender de la instalación.
+
+## Estado y pendientes
+
+Hecho:
+
+- Documentación de la Primera Entrega en `docs/`.
+- Front de los módulos 3.1–3.5 y reportes 3.6–3.8 con datos de ejemplo.
+- Esquema PostgreSQL inicial con las restricciones del ERE de su alcance.
+- API de hitos y catálogos, con el módulo Hito ya persistente.
+- Verificación automática del esquema y de la API.
+
+Pendiente:
+
+- Resto de las entidades: Vía, Parada, Punto de anclaje, Ruta, Punto de itinerario,
+  Experiencia, Credencial, Evaluación, Incidencia, Recorrido y actores (T04–T19).
+- Conectar los demás módulos del front a la API.
+- Roles y privilegios a nivel de base (Fase 6) y procedimientos de los reportes R-01 a R-06.
+- Pantallas que el documento pide y que todavía no están.
+
+## Problemas comunes
+
+| Síntoma | Causa y solución |
+| --- | --- |
+| El listado de Hito dice "Vista previa sin base de datos" | No hay `DATABASE_URL` o la base no responde. Revisá `.env.local` o usá `npm run dev:local`. |
+| `schema_missing` | Falta aplicar `db/02_schema.sql` en la base configurada. |
+| `database_missing` | La base `rutasvenezuela` no existe: creala con `createdb`. |
+| `db_unreachable` | PostgreSQL no está corriendo o el puerto/credenciales no coinciden. |
+| El puerto 3000 está ocupado | Next usa el siguiente libre; mirá la URL que imprime en consola. |
+| `api:check` falla al arrancar | Falta `npm run build`; el script lo avisa. |
+| Los acentos se ven mal al probar con curl en PowerShell | Mandá el cuerpo como bytes UTF-8 (`--data-binary @archivo.json`) o usá `curl.exe`. |
