@@ -1,0 +1,81 @@
+# Entrega 2 — Sistema completo al 7 de diciembre
+
+Objetivo: llegar al 7/12 con la aplicación web, los scripts completos de la base, los
+reportes y la seguridad, sobre PostgreSQL 17 y Next.js 16. Rama `main`. Entrega por commits
+de unidad de trabajo, con el autor real de cada módulo. Runner: `npm run db:check`,
+`npm run api:check`, `npm run typecheck` y `npm run build`.
+
+## Specs
+
+S1 — La Aplicación Web: "El código fuente completo de la implementación del proyecto (CRUD,
+interfaces, algoritmos, etc.) según la lista de requisitos y el plan."
+
+S2 — "Archivo README: Un documento que indique de forma clara y detallada el paso a paso
+necesario para desplegar y ejecutar la aplicación."
+
+S3 — "Scripts de la Base de Datos Completos": creación, eliminación, inserción y modificación
+de tablas; reglas de integridad con mecanismos nativos; "la implementación en PL/SQL de
+restricciones, triggers, procedimientos almacenados y funciones"; "un script con datos de
+prueba registrados en cada una de las entidades"; los archivos fuente de todos los reportes;
+y "la implementación en el sistema gestor de la seguridad que aplique al negocio (roles,
+cuentas de usuario, privilegios de sistema y privilegios sobre objetos)".
+
+S4 — "Cada integrante del equipo deberá desarrollar sus funcionalidades a través de todas las
+capas de la aplicación (frontend, backend y acceso a datos), respetando el plan de proyecto.
+Asimismo, cada miembro será responsable de implementar la porción de la base de datos
+vinculada a su módulo, lo cual deberá incluir el desarrollo de triggers, procedimientos
+almacenados (stored procedures) y funciones."
+
+S5 — "La aplicación debe ser obligatoriamente Web."
+
+S6 — "Las tablas que se muestren en la aplicación deben contener obligatoriamente paginado,
+búsqueda y ordenamiento por columnas."
+
+S7 — "Especificar claramente el ambiente de desarrollo único y el Sistema Gestor de Base de
+Datos Relacional utilizado."
+
+S8 — "el repositorio conserve el historial íntegro y progresivo de commits de cada integrante.
+No se evaluarán entregas cuyo repositorio carezca de historial de versiones o refleje el
+trabajo concentrado en un solo día."
+
+S9 — "Formato de envío": correo con el asunto exacto "Segunda entrega proyecto grupo X NRC Y"
+y el enlace al repositorio dentro del plazo.
+
+## Tasks
+
+| ID | Tarea | Specs | Responsable | Fecha | Estado |
+| --- | --- | --- | --- | --- | --- |
+| T01 | Probar los scripts contra PostgreSQL 17 real y actualizar el README | S2, S7 | Edwin | 24/11 | pendiente (falta la clave de `postgres`) |
+| T02 | Movilidad y punto de anclaje: 5 relaciones, R09 y R16–R20 | S3, S4 | Edwin | 24/11 | hecho — `db:check` 36/36 |
+| T03 | Actores: 9 relaciones, T09–T11, M34, M36–M37, M46 | S3, S4 | Edwin | 25/11 | pendiente |
+| T04 | Rutas: 9 relaciones, T04–T08, M10–M15, M21 | S3, S4 | Axel | 26/11 | pendiente |
+| T05 | Comercial: experiencia, experiencia_incluye_hito y credencial, R22–R32 | S3, S4 | Axel | 27/11 | pendiente |
+| T06 | Monitoreo y comunidad: incidencia, evaluación, recorrido y visita, R33–R45 | S3, S4 | Axel | 27–28/11 | pendiente |
+| T07 | Procedimientos y funciones de negocio | S3, S4 | Edwin, Axel | 29/11 | pendiente |
+| T08 | Funciones de los reportes R-01 a R-08 | S3 | Edwin, Axel | 30/11 | pendiente |
+| T09 | Seguridad: roles, cuentas y privilegios; seed completo | S3 | Edwin, Axel | 30/11 | pendiente |
+| T10 | API y pantallas por módulo, con paginado, búsqueda y orden | S1, S6 | Edwin, Axel | 01–05/12 | pendiente |
+| T11 | Reportes en la app y funcionalidades VA-01, VA-03, VA-04 y VA-06 | S1 | Edwin, Axel | 06/12 | pendiente |
+| T12 | README final, verificación y correo de entrega | S2, S9 | Edwin | 06/12 | pendiente |
+
+## Log
+
+L1 — Pedido del usuario: "esto es lo que me mando la profe. quiero hacerlo en varias partes
+porque dice que no puedo hacer un commit de 1 solo dia entonces, hacer eso dentro de estos
+dias hasta el 7 de diciembre, dime que falta por hacer y que haremos mañana".
+
+L2 — Reparto confirmado: "desde sus cuentas". Axel y Ricardo commitean desde sus propias
+cuentas; el repositorio no puede quedar con un solo autor.
+
+L3 — Alcance confirmado: "los que faltan no pasa nada solo haremos las mia y las de axel".
+Ricardo no participa; VA-02 y VA-05 quedan fuera de la ruta crítica. Quedan VA-01 y VA-06
+(Edwin) y VA-03 y VA-04 (Axel).
+
+L4 — Criterio de autoría de la base: se usa la sección 4.3 del PDF de la Entrega 1 (CRUD por
+módulo) y no la sección 2.1 (autoría de la traducción relacional), porque la profesora pide
+"la porción de la base de datos vinculada a su módulo". Edwin: territorio, patrimonio,
+movilidad y actores. Axel: rutas, comercial, monitoreo y comunidad.
+
+L5 — 24/11: agregadas `punto_anclaje`, `via`, `via_modo_permitido`, `parada` y
+`parada_cercana_hito` con R09 y R16–R20; `db:check` pasa 36/36. R20 escribe "caminera" y
+M20 "caminería": se usa la forma del catálogo del ERE.
