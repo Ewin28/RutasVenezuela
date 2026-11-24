@@ -131,7 +131,7 @@ npm start
 | `npm run build` | Build de producción y prerender de las pantallas. | — |
 | `npm start` | Sirve el build de producción. | `npm run build` antes. |
 | `npm run typecheck` | TypeScript estricto sin emitir archivos. | — |
-| `npm run db:check` | Aplica los tres SQL en PGlite y prueba cada restricción (17 casos). | — |
+| `npm run db:check` | Aplica los tres SQL en PGlite y prueba cada restricción (36 casos). | — |
 | `npm run api:check` | Levanta PGlite + `next start` y ejerce la API (36 casos). | `npm run build` antes. |
 
 ## Pantallas
@@ -254,7 +254,7 @@ valida en el `COMMIT`, por eso el alta y la edición van en una transacción.
 
 ```bash
 npm run typecheck     # TypeScript estricto
-npm run db:check      # 17/17 restricciones sobre el esquema
+npm run db:check      # 36/36 restricciones sobre el esquema
 npm run build         # build de producción
 npm run api:check     # 36/36 casos de la API (requiere el build anterior)
 ```

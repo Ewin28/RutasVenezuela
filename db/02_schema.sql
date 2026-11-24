@@ -1,15 +1,16 @@
 -- ============================================================================
 -- RutasVenezuela · 02_schema.sql
--- Esquema inicial: territorio (Estado, Municipio, Parroquia) y patrimonio
--- (Categoría, Hito, Hito_Categoría, Hito_Horario, Evento).
+-- Esquema: territorio (Estado, Municipio, Parroquia), patrimonio (Categoría,
+-- Hito, Hito_Categoría, Hito_Horario, Evento, Punto_Anclaje) y movilidad
+-- (Vía, Vía_Modo_Permitido, Parada, Parada_Cercana_Hito).
 --
 -- Los nombres de tablas, columnas y claves siguen el modelo relacional del
--- documento "Restricciones del ERE y Modelo Relacional" (v7), secciones T01–T03,
--- M01–M08 y R01–R08. Cada CHECK y trigger cita el identificador que implementa.
+-- documento "Restricciones del ERE y Modelo Relacional" (v7). Cada CHECK y
+-- trigger cita el identificador que implementa.
 --
--- Puntos de participación (T01, T02, T03) y el resto de las entidades
--- (Vía, Parada, Ruta, Experiencia, Credencial, Incidencia, Evaluación, Actores)
--- llegan en las siguientes iteraciones.
+-- Puntos de participación (T01–T03) y el resto de las entidades (Ruta,
+-- Experiencia, Credencial, Incidencia, Evaluación y Actores) llegan en las
+-- siguientes iteraciones.
 -- ============================================================================
 
 SET client_encoding = 'UTF8';
@@ -152,6 +153,225 @@ CREATE TABLE evento (
 
 CREATE INDEX ix_evento_hito
   ON evento (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado);
+
+-- ---------------------------------------------------------------------------
+-- Patrimonio — punto de anclaje
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE punto_anclaje (
+  nombre_hito      varchar(80)   NOT NULL,
+  nombre_parroquia varchar(60)   NOT NULL,
+  nombre_municipio varchar(60)   NOT NULL,
+  nombre_estado    varchar(60)   NOT NULL,
+  codigo           varchar(40)   NOT NULL,
+  id_recurso_3d    varchar(120)  NOT NULL,
+  escala           numeric(8, 3) NOT NULL,
+  radio_activacion numeric(8, 2) NOT NULL,
+  latitud          numeric(9, 6) NOT NULL,
+  longitud         numeric(9, 6) NOT NULL,
+  altitud          numeric(8, 2) NOT NULL,
+  azimut           numeric(6, 2) NOT NULL,
+  inclinacion      numeric(6, 2) NOT NULL,
+  rotacion         numeric(6, 2) NOT NULL,
+  CONSTRAINT pk_punto_anclaje
+    PRIMARY KEY (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado, codigo),
+  CONSTRAINT fk_punto_anclaje_hito
+    FOREIGN KEY (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado)
+    REFERENCES hito (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado)
+    ON UPDATE CASCADE ON DELETE CASCADE,
+  -- R01 / M01: coordenadas válidas, también en los puntos de anclaje.
+  CONSTRAINT ck_punto_anclaje_latitud  CHECK (latitud BETWEEN -90 AND 90),
+  CONSTRAINT ck_punto_anclaje_longitud CHECK (longitud BETWEEN -180 AND 180),
+  -- R09 / M09: parámetros del recurso 3D.
+  CONSTRAINT ck_punto_anclaje_escala
+    CHECK (escala > 0),
+  CONSTRAINT ck_punto_anclaje_radio_activacion
+    CHECK (radio_activacion > 0),
+  CONSTRAINT ck_punto_anclaje_azimut
+    CHECK (azimut >= 0 AND azimut < 360),
+  CONSTRAINT ck_punto_anclaje_inclinacion
+    CHECK (inclinacion BETWEEN -90 AND 90),
+  CONSTRAINT ck_punto_anclaje_rotacion
+    CHECK (rotacion >= 0 AND rotacion < 360)
+);
+
+-- ---------------------------------------------------------------------------
+-- Movilidad — vía, modos permitidos y paradas
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE via (
+  codigo            varchar(20)  NOT NULL,
+  nombre            varchar(80)  NOT NULL,
+  tipo              varchar(20)  NOT NULL,
+  condicion_terreno varchar(40)  NOT NULL,
+  desnivel          numeric(7, 2),
+  estado            varchar(40)  NOT NULL,
+  CONSTRAINT pk_via PRIMARY KEY (codigo),
+  CONSTRAINT ck_via_nombre CHECK (btrim(nombre) <> ''),
+  -- R20 / M20: dominios fijos del tipo y del estado de una vía.
+  -- R20 escribe "caminera"; M20 escribe "caminería". Se usa la forma del
+  -- catálogo del ERE y el detalle queda anotado para la corrección.
+  CONSTRAINT ck_via_tipo CHECK (
+    tipo IN ('calle', 'avenida', 'bulevar', 'caminera', 'sendero', 'puente', 'escalinata')
+  ),
+  CONSTRAINT ck_via_estado CHECK (
+    estado IN ('operativa', 'cierre parcial', 'cierre total por mantenimiento')
+  )
+);
+
+CREATE TABLE via_modo_permitido (
+  codigo_via varchar(20) NOT NULL,
+  modo       varchar(30) NOT NULL,
+  CONSTRAINT pk_via_modo_permitido PRIMARY KEY (codigo_via, modo),
+  CONSTRAINT fk_via_modo_permitido_via
+    FOREIGN KEY (codigo_via) REFERENCES via (codigo)
+    ON UPDATE CASCADE ON DELETE CASCADE,
+  -- R20 / M20: modos de transporte permitidos en una vía.
+  CONSTRAINT ck_via_modo_permitido_modo CHECK (
+    modo IN ('a pie', 'bicicleta', 'transporte público', 'vehículo adaptado', 'vehículo particular')
+  )
+);
+
+CREATE INDEX ix_via_modo_permitido_modo ON via_modo_permitido (modo);
+
+CREATE TABLE parada (
+  codigo_oficial      varchar(30)   NOT NULL,
+  nombre              varchar(80)   NOT NULL,
+  modalidad           varchar(40)   NOT NULL,
+  tarifa              numeric(10, 2) NOT NULL,
+  nivel_accesibilidad smallint      NOT NULL,
+  estado_operativo    varchar(30)   NOT NULL,
+  frecuencia_min      integer       NOT NULL,
+  aforo_max           integer       NOT NULL,
+  apertura            time          NOT NULL,
+  cierre              time          NOT NULL,
+  latitud             numeric(9, 6) NOT NULL,
+  longitud            numeric(9, 6) NOT NULL,
+  elevacion           numeric(8, 2),
+  techo               boolean       NOT NULL DEFAULT false,
+  iluminacion         boolean       NOT NULL DEFAULT false,
+  taquilla            boolean       NOT NULL DEFAULT false,
+  vigilancia          boolean       NOT NULL DEFAULT false,
+  estacionamiento     boolean       NOT NULL DEFAULT false,
+  bicicletas          boolean       NOT NULL DEFAULT false,
+  codigo_via          varchar(20)   NOT NULL,
+  CONSTRAINT pk_parada PRIMARY KEY (codigo_oficial),
+  CONSTRAINT fk_parada_via
+    FOREIGN KEY (codigo_via) REFERENCES via (codigo)
+    ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT ck_parada_nombre CHECK (btrim(nombre) <> ''),
+  -- R16 / M16: modalidades de transporte válidas.
+  CONSTRAINT ck_parada_modalidad CHECK (
+    modalidad IN (
+      'metro',
+      'autobús urbano',
+      'embarcadero lacustre',
+      'embarcadero costero',
+      'transporte por cable'
+    )
+  ),
+  -- R17 / M17: estados operativos válidos de una parada.
+  CONSTRAINT ck_parada_estado CHECK (
+    estado_operativo IN ('activa', 'en mantenimiento', 'fuera de servicio')
+  ),
+  -- R18 / M18: tarifa, frecuencia, aforo y horario.
+  CONSTRAINT ck_parada_tarifa       CHECK (tarifa >= 0),
+  CONSTRAINT ck_parada_frecuencia   CHECK (frecuencia_min > 0),
+  CONSTRAINT ck_parada_aforo        CHECK (aforo_max > 0),
+  CONSTRAINT ck_parada_horario      CHECK (apertura < cierre),
+  -- R01 / M01: coordenadas válidas.
+  CONSTRAINT ck_parada_latitud      CHECK (latitud BETWEEN -90 AND 90),
+  CONSTRAINT ck_parada_longitud     CHECK (longitud BETWEEN -180 AND 180)
+);
+
+CREATE INDEX ix_parada_via ON parada (codigo_via);
+
+CREATE TABLE parada_cercana_hito (
+  codigo_oficial   varchar(30) NOT NULL,
+  nombre_hito      varchar(80) NOT NULL,
+  nombre_parroquia varchar(60) NOT NULL,
+  nombre_municipio varchar(60) NOT NULL,
+  nombre_estado    varchar(60) NOT NULL,
+  CONSTRAINT pk_parada_cercana_hito
+    PRIMARY KEY (codigo_oficial, nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado),
+  CONSTRAINT fk_parada_cercana_hito_parada
+    FOREIGN KEY (codigo_oficial) REFERENCES parada (codigo_oficial)
+    ON UPDATE CASCADE ON DELETE CASCADE,
+  CONSTRAINT fk_parada_cercana_hito_hito
+    FOREIGN KEY (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado)
+    REFERENCES hito (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado)
+    ON UPDATE CASCADE ON DELETE CASCADE
+);
+
+CREATE INDEX ix_parada_cercana_hito_hito
+  ON parada_cercana_hito (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado);
+
+-- ---------------------------------------------------------------------------
+-- R19 / M19: una parada no está activa si su vía tiene cierre total por
+-- mantenimiento. Se controla en las dos direcciones.
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION fn_parada_valida_via_operativa()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  v_estado varchar(40);
+BEGIN
+  IF NEW.estado_operativo <> 'activa' THEN
+    RETURN NEW;
+  END IF;
+
+  SELECT v.estado INTO v_estado
+    FROM via v
+   WHERE v.codigo = NEW.codigo_via;
+
+  IF v_estado = 'cierre total por mantenimiento' THEN
+    RAISE EXCEPTION 'R19/M19: una parada activa no puede estar en una vía con cierre total por mantenimiento'
+      USING ERRCODE = '23514',
+            CONSTRAINT = 'ck_parada_via_cerrada',
+            DETAIL = format('Parada "%s" sobre la vía "%s".', NEW.codigo_oficial, NEW.codigo_via);
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER trg_parada_valida_via_operativa
+  BEFORE INSERT OR UPDATE ON parada
+  FOR EACH ROW
+  EXECUTE FUNCTION fn_parada_valida_via_operativa();
+
+CREATE OR REPLACE FUNCTION fn_via_cierre_valida_paradas()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  v_paradas integer;
+BEGIN
+  IF NEW.estado = 'cierre total por mantenimiento'
+     AND OLD.estado IS DISTINCT FROM 'cierre total por mantenimiento' THEN
+    SELECT count(*) INTO v_paradas
+      FROM parada p
+     WHERE p.codigo_via = NEW.codigo
+       AND p.estado_operativo = 'activa';
+
+    IF v_paradas > 0 THEN
+      RAISE EXCEPTION 'R19/M19: no se puede cerrar por mantenimiento una vía con paradas activas'
+        USING ERRCODE = '23514',
+              CONSTRAINT = 'ck_via_cierre_con_paradas',
+              DETAIL = format('Vía "%s" con %s parada(s) activa(s).', NEW.codigo, v_paradas);
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER trg_via_cierre_valida_paradas
+  BEFORE UPDATE OF estado ON via
+  FOR EACH ROW
+  EXECUTE FUNCTION fn_via_cierre_valida_paradas();
 
 -- ---------------------------------------------------------------------------
 -- M03 / R03: un hito es de libre acceso si y solo si no tiene horarios.

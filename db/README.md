@@ -24,20 +24,27 @@ psql -U postgres -d rutasvenezuela -v ON_ERROR_STOP=1 -f db/03_seed.sql
 ## Alcance de esta iteración
 
 Tablas: `estado`, `municipio`, `parroquia`, `categoria`, `hito`, `hito_categoria`,
-`hito_horario` y `evento`. Los nombres de tablas, columnas y claves siguen el modelo
-relacional T01–T03.
+`hito_horario`, `evento`, `punto_anclaje`, `via`, `via_modo_permitido`, `parada` y
+`parada_cercana_hito`. Los nombres de tablas, columnas y claves siguen el modelo
+relacional (T01–T03 y M01–M21).
 
 Restricciones implementadas:
 
 | Regla | Implementación |
 | --- | --- |
-| R01 — latitud/longitud en rango | `ck_hito_latitud`, `ck_hito_longitud`. |
+| R01 — latitud/longitud en rango | `ck_hito_latitud`, `ck_hito_longitud`, `ck_punto_anclaje_latitud`, `ck_punto_anclaje_longitud`, `ck_parada_latitud`, `ck_parada_longitud`. |
 | R02 / M02 — estados operativos válidos | `ck_hito_estado_operativo`. |
 | R03 / M03 — libre acceso si y solo si no tiene horarios | Trigger inmediato al insertar horarios + constraint trigger diferido al modificar el hito + trigger de borrado del último horario. |
 | R04 / M04 — apertura anterior al cierre | `ck_hito_horario_rango`. |
 | M05 — como mucho un horario por día | Clave primaria `(hito, día)`. |
 | R07 / M07 — fin no anterior a inicio en eventos | `ck_evento_fechas`. |
 | R08 / M08 — sin eventos en hitos cerrados permanentemente | Trigger en `evento` y trigger al cerrar el hito con eventos. |
+| R09 / M09 — parámetros del punto de anclaje | `ck_punto_anclaje_escala`, `ck_punto_anclaje_radio_activacion`, `ck_punto_anclaje_azimut`, `ck_punto_anclaje_inclinacion`, `ck_punto_anclaje_rotacion`. |
+| R16 / M16 — modalidades de transporte válidas | `ck_parada_modalidad`. |
+| R17 / M17 — estados operativos válidos de una parada | `ck_parada_estado`. |
+| R18 / M18 — tarifa, frecuencia, aforo y horario de una parada | `ck_parada_tarifa`, `ck_parada_frecuencia`, `ck_parada_aforo`, `ck_parada_horario`. |
+| R19 / M19 — sin paradas activas en vías con cierre total | Trigger en `parada` y trigger al cerrar la vía con paradas activas. |
+| R20 / M20 — dominios de tipo, estado y modos de una vía | `ck_via_tipo`, `ck_via_estado`, `ck_via_modo_permitido_modo`. |
 | T01–T03 — integridad referencial del territorio | Claves foráneas compuestas con `ON UPDATE CASCADE`. |
 
 M03 se valida recién en el `COMMIT` porque es una regla entre dos tablas: así se puede crear
@@ -50,7 +57,7 @@ en `withTransaction`.
 que cada restricción acepte lo válido y rechace lo inválido:
 
 ```bash
-npm run db:check     # 17 comprobaciones sobre el esquema
+npm run db:check     # 36 comprobaciones sobre el esquema
 npm run api:check    # 36 comprobaciones de la API contra Next + PGlite
 ```
 
@@ -80,8 +87,11 @@ respuesta, así que un rechazo de la base se puede rastrear hasta la regla del E
 
 ## Siguiente iteración
 
-1. `via`, `parada`, `punto_anclaje`, `ruta`, `punto_itinerario` (T04–T09).
-2. `experiencia`, `credencial`, `evaluacion`, `incidencia`, `recorrido` (T10–T14).
-3. Actores y roles: `usuario`, `visitante`, `guia`, `comercio`, `institucion`, `validador`,
-   `telefono`, `correo` (T15–T19) y los privilegios por rol de la Fase 6.
-4. Procedimientos y funciones de los reportes R-01 a R-06.
+1. Actores: `usuario`, `visitante`, `visitante_accesibilidad`, `guia`, `guia_especialidad`,
+   `guia_idioma`, `comercio`, `institucion`, `validador` (T09–T11, M34–M46).
+2. Rutas: `ruta`, `fija`, `dinamica`, `dinamica_preferencia_transporte`, `punto_itinerario`,
+   `ruta_punto`, `ruta_via`, `ruta_guia`, `recorrido` (T04–T08, M10–M21).
+3. Comercial, monitoreo y comunidad: `experiencia`, `experiencia_incluye_hito`, `credencial`,
+   `incidencia`, `afectable`, `evaluacion`, `evaluable`, `visita` (T12–T18, R22–R46).
+4. Procedimientos, funciones de los reportes R-01 a R-08 y seguridad (roles, cuentas y
+   privilegios).

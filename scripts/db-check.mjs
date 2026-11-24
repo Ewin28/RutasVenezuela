@@ -65,6 +65,11 @@ await expectCount("semilla: 6 categorías", "SELECT count(*) FROM categoria", 6)
 await expectCount("semilla: 6 horarios", "SELECT count(*) FROM hito_horario", 6);
 await expectCount("semilla: 13 clasificaciones", "SELECT count(*) FROM hito_categoria", 13);
 await expectCount("semilla: 2 eventos", "SELECT count(*) FROM evento", 2);
+await expectCount("semilla: 2 puntos de anclaje", "SELECT count(*) FROM punto_anclaje", 2);
+await expectCount("semilla: 5 vías", "SELECT count(*) FROM via", 5);
+await expectCount("semilla: 11 modos permitidos", "SELECT count(*) FROM via_modo_permitido", 11);
+await expectCount("semilla: 5 paradas", "SELECT count(*) FROM parada", 5);
+await expectCount("semilla: 5 paradas cercanas", "SELECT count(*) FROM parada_cercana_hito", 5);
 
 await expectCount(
   "M03: los hitos con horarios no son de libre acceso",
@@ -197,6 +202,171 @@ if (flipped.rows[0]?.libre_acceso === true) {
 } else {
   fail("M03: al borrar el último horario el hito vuelve a ser de libre acceso", "libre_acceso no cambió");
 }
+
+// ---------------------------------------------------------------------------
+// Punto de anclaje (R01, R09)
+// ---------------------------------------------------------------------------
+
+await expectError(
+  "M09: escala no positiva en un punto de anclaje",
+  `BEGIN;
+   INSERT INTO punto_anclaje (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado,
+                              codigo, id_recurso_3d, escala, radio_activacion,
+                              latitud, longitud, altitud, azimut, inclinacion, rotacion)
+   VALUES ('Plaza Bolívar', 'Catedral', 'Libertador', 'Distrito Capital',
+           'PA-99', 'recurso', 0, 10, 10.5061, -66.9147, 886, 45, 10, 0);
+   COMMIT;`,
+  "ck_punto_anclaje_escala",
+);
+
+await expectError(
+  "M09: azimut fuera de [0, 360)",
+  `BEGIN;
+   INSERT INTO punto_anclaje (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado,
+                              codigo, id_recurso_3d, escala, radio_activacion,
+                              latitud, longitud, altitud, azimut, inclinacion, rotacion)
+   VALUES ('Plaza Bolívar', 'Catedral', 'Libertador', 'Distrito Capital',
+           'PA-99', 'recurso', 1, 10, 10.5061, -66.9147, 886, 360, 10, 0);
+   COMMIT;`,
+  "ck_punto_anclaje_azimut",
+);
+
+await expectError(
+  "M09: inclinación fuera de [-90, 90]",
+  `BEGIN;
+   INSERT INTO punto_anclaje (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado,
+                              codigo, id_recurso_3d, escala, radio_activacion,
+                              latitud, longitud, altitud, azimut, inclinacion, rotacion)
+   VALUES ('Plaza Bolívar', 'Catedral', 'Libertador', 'Distrito Capital',
+           'PA-99', 'recurso', 1, 10, 10.5061, -66.9147, 886, 45, -91, 0);
+   COMMIT;`,
+  "ck_punto_anclaje_inclinacion",
+);
+
+// ---------------------------------------------------------------------------
+// Movilidad (R01, R16–R20)
+// ---------------------------------------------------------------------------
+
+await expectError(
+  "M01: latitud fuera de rango en una parada",
+  `BEGIN;
+   INSERT INTO parada (codigo_oficial, nombre, modalidad, tarifa, nivel_accesibilidad,
+                       estado_operativo, frecuencia_min, aforo_max, apertura, cierre,
+                       latitud, longitud, codigo_via)
+   VALUES ('P-999', 'Parada inválida', 'metro', 0, 1, 'activa', 5, 50,
+           '05:00', '23:00', 120, -66.9, 'V-001');
+   COMMIT;`,
+  "ck_parada_latitud",
+);
+
+await expectError(
+  "M16: modalidad de parada fuera del dominio",
+  `BEGIN;
+   INSERT INTO parada (codigo_oficial, nombre, modalidad, tarifa, nivel_accesibilidad,
+                       estado_operativo, frecuencia_min, aforo_max, apertura, cierre,
+                       latitud, longitud, codigo_via)
+   VALUES ('P-999', 'Parada inválida', 'tranvía', 0, 1, 'activa', 5, 50,
+           '05:00', '23:00', 10.5, -66.9, 'V-001');
+   COMMIT;`,
+  "ck_parada_modalidad",
+);
+
+await expectError(
+  "M17: estado operativo de parada fuera del dominio",
+  `BEGIN;
+   INSERT INTO parada (codigo_oficial, nombre, modalidad, tarifa, nivel_accesibilidad,
+                       estado_operativo, frecuencia_min, aforo_max, apertura, cierre,
+                       latitud, longitud, codigo_via)
+   VALUES ('P-999', 'Parada inválida', 'metro', 0, 1, 'clausurada', 5, 50,
+           '05:00', '23:00', 10.5, -66.9, 'V-001');
+   COMMIT;`,
+  "ck_parada_estado",
+);
+
+await expectError(
+  "M18: tarifa negativa",
+  `BEGIN;
+   INSERT INTO parada (codigo_oficial, nombre, modalidad, tarifa, nivel_accesibilidad,
+                       estado_operativo, frecuencia_min, aforo_max, apertura, cierre,
+                       latitud, longitud, codigo_via)
+   VALUES ('P-999', 'Parada inválida', 'metro', -1, 1, 'activa', 5, 50,
+           '05:00', '23:00', 10.5, -66.9, 'V-001');
+   COMMIT;`,
+  "ck_parada_tarifa",
+);
+
+await expectError(
+  "M18: frecuencia no positiva",
+  `BEGIN;
+   INSERT INTO parada (codigo_oficial, nombre, modalidad, tarifa, nivel_accesibilidad,
+                       estado_operativo, frecuencia_min, aforo_max, apertura, cierre,
+                       latitud, longitud, codigo_via)
+   VALUES ('P-999', 'Parada inválida', 'metro', 0, 1, 'activa', 0, 50,
+           '05:00', '23:00', 10.5, -66.9, 'V-001');
+   COMMIT;`,
+  "ck_parada_frecuencia",
+);
+
+await expectError(
+  "M18: apertura posterior al cierre en una parada",
+  `BEGIN;
+   INSERT INTO parada (codigo_oficial, nombre, modalidad, tarifa, nivel_accesibilidad,
+                       estado_operativo, frecuencia_min, aforo_max, apertura, cierre,
+                       latitud, longitud, codigo_via)
+   VALUES ('P-999', 'Parada inválida', 'metro', 0, 1, 'activa', 5, 50,
+           '20:00', '08:00', 10.5, -66.9, 'V-001');
+   COMMIT;`,
+  "ck_parada_horario",
+);
+
+await expectError(
+  "M19: parada activa en una vía con cierre total por mantenimiento",
+  `BEGIN;
+   INSERT INTO parada (codigo_oficial, nombre, modalidad, tarifa, nivel_accesibilidad,
+                       estado_operativo, frecuencia_min, aforo_max, apertura, cierre,
+                       latitud, longitud, codigo_via)
+   VALUES ('P-999', 'Parada inválida', 'metro', 0, 1, 'activa', 5, 50,
+           '05:00', '23:00', 10.5, -66.9, 'V-004');
+   COMMIT;`,
+  "ck_parada_via_cerrada",
+);
+
+await expectError(
+  "M19: cerrar por mantenimiento una vía con paradas activas",
+  `BEGIN;
+   UPDATE via SET estado = 'cierre total por mantenimiento' WHERE codigo = 'V-001';
+   COMMIT;`,
+  "ck_via_cierre_con_paradas",
+);
+
+await expectError(
+  "M20: tipo de vía fuera del dominio",
+  `BEGIN;
+   INSERT INTO via (codigo, nombre, tipo, condicion_terreno, desnivel, estado)
+   VALUES ('V-999', 'Autopista', 'autopista', 'asfalto', 0, 'operativa');
+   COMMIT;`,
+  "ck_via_tipo",
+);
+
+await expectError(
+  "M20: modo de transporte fuera del dominio",
+  `BEGIN;
+   INSERT INTO via_modo_permitido (codigo_via, modo) VALUES ('V-001', 'patineta');
+   COMMIT;`,
+  "ck_via_modo_permitido_modo",
+);
+
+await expectError(
+  "FK: parada en una vía inexistente",
+  `BEGIN;
+   INSERT INTO parada (codigo_oficial, nombre, modalidad, tarifa, nivel_accesibilidad,
+                       estado_operativo, frecuencia_min, aforo_max, apertura, cierre,
+                       latitud, longitud, codigo_via)
+   VALUES ('P-999', 'Parada inválida', 'metro', 0, 1, 'activa', 5, 50,
+           '05:00', '23:00', 10.5, -66.9, 'V-999');
+   COMMIT;`,
+  "fk_parada_via",
+);
 
 await db.close();
 
