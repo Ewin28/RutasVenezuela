@@ -1,7 +1,7 @@
 -- ============================================================================
 -- RutasVenezuela · 03_seed.sql
--- Datos de prueba del esquema inicial: territorio, categorías, hitos,
--- clasificación, horarios y eventos.
+-- Datos de prueba: territorio, categorías, hitos, clasificación, horarios,
+-- eventos, puntos de anclaje, movilidad y actores.
 --
 -- Todo va en una sola transacción porque la restricción M03/R03 se valida en el
 -- COMMIT: un hito con horarios se inserta primero con libre_acceso = false y sus
@@ -154,5 +154,81 @@ INSERT INTO parada_cercana_hito (codigo_oficial, nombre_hito, nombre_parroquia,
   ('P-002', 'Museo de Bellas Artes', 'El Recreo', 'Libertador', 'Distrito Capital'),
   ('P-003', 'Plaza Bolívar', 'Catedral', 'Libertador', 'Distrito Capital'),
   ('P-004', 'Panteón Nacional', 'Altagracia', 'Libertador', 'Distrito Capital');
+
+-- Actores: visitantes, guías, comercios, instituciones, validadores y cuentas.
+INSERT INTO visitante (nro_documento, nombres, apellidos, pais_origen, idioma_nativo,
+                       telefono_emergencia, grupo_sanguineo) VALUES
+  ('V-12345678', 'María',  'Fernández', 'Venezuela',     'español', '+58 412-5550101', 'O+'),
+  ('V-23456789', 'Carlos', 'Rangel',    'Venezuela',     'español', '+58 414-5550202', 'A-'),
+  ('E-8451236',  'Lucía',  'Gómez',     'Colombia',      'español', '+57 310-5550303', 'AB+'),
+  ('P-9988776',  'John',   'Smith',     'Estados Unidos', 'inglés', '+1 305-5550404',  'B+');
+
+INSERT INTO visitante_accesibilidad (nro_documento, necesidad) VALUES
+  ('V-12345678', 'silla de ruedas'),
+  ('V-12345678', 'baja visión'),
+  ('V-23456789', 'adulto mayor'),
+  ('E-8451236',  'intérprete de lengua de señas'),
+  ('P-9988776',  'movilidad reducida');
+
+INSERT INTO guia (id_guia, rtn, licencia, acreditacion, tarifa_hora,
+                  anios_trayectoria, zona_asignada) VALUES
+  ('G-001', 'J-12345678-9', 'LIC-2024-001', 'Acreditación de turismo cultural',    12.50, 8, 'Centro Histórico'),
+  ('G-002', 'J-23456789-1', 'LIC-2023-042', 'Acreditación de turismo de naturaleza', 15.00, 5, 'Waraira Repano'),
+  ('G-003', 'J-34567890-2', 'LIC-2025-007', 'Acreditación de turismo patrimonial',   10.00, 2, 'Coro');
+
+INSERT INTO guia_especialidad (id_guia, especialidad) VALUES
+  ('G-001', 'historia'),
+  ('G-001', 'arquitectura'),
+  ('G-001', 'gastronomía'),
+  ('G-002', 'senderismo'),
+  ('G-003', 'patrimonio');
+
+INSERT INTO guia_idioma (id_guia, idioma) VALUES
+  ('G-001', 'español'),
+  ('G-001', 'inglés'),
+  ('G-002', 'español'),
+  ('G-003', 'español'),
+  ('G-003', 'francés');
+
+INSERT INTO comercio (rif, razon_social, categoria_comercial, aforo,
+                      permiso_sanitario, cuenta_bancaria, horario) VALUES
+  ('J-41001010-1', 'Café del Panteón', 'gastronomía', 40, 'PS-2025-118',
+   '0102-0000-1111-2222', 'lunes a sábado, 8:00 a 20:00'),
+  ('J-41002020-2', 'Artesanía La Candelaria', 'artesanía', 25, 'PS-2025-204',
+   '0102-0000-3333-4444', 'martes a domingo, 9:00 a 18:00'),
+  ('J-41003030-3', 'Tienda Waraira', 'turismo', 60, 'PS-2024-087',
+   '0102-0000-5555-6666', 'todos los días, 7:00 a 17:00');
+
+INSERT INTO institucion (rif, denominacion, nivel_territorial,
+                         funcionario_enlace, decreto_adscripcion) VALUES
+  ('G-20012345-1', 'Alcaldía de Caracas', 'municipal', 'Ana Rojas', 'Decreto 045-2024'),
+  ('G-20023456-2', 'Ministerio de Turismo', 'nacional', 'Luis Peraza', 'Decreto 012-2023'),
+  ('G-20034567-3', 'Gobernación de Falcón', 'estadal', 'Marta Chirinos', 'Decreto 078-2025');
+
+INSERT INTO validador (id_validador, tipo, rif_comercio, id_guia) VALUES
+  ('VAL-001', 'COMERCIO', 'J-41001010-1', NULL),
+  ('VAL-002', 'COMERCIO', 'J-41003030-3', NULL),
+  ('VAL-003', 'GUIA', NULL, 'G-001'),
+  ('VAL-004', 'GUIA', NULL, 'G-003');
+
+-- La aplicación guarda el hash de la contraseña; estos son valores de ejemplo.
+INSERT INTO usuario (id_usuario, contrasena, tipo, rif_comercio, id_guia,
+                     nro_documento, rif_institucion) VALUES
+  ('USR-001', '$2b$10$CwTycUXWue0Thq9StjUM0uJ8uz1s4vLZ2Qv1Ff3g9H0iJkLmNoPqR',
+   'VISITANTE', NULL, NULL, 'V-12345678', NULL),
+  ('USR-002', '$2b$10$CwTycUXWue0Thq9StjUM0uJ8uz1s4vLZ2Qv1Ff3g9H0iJkLmNoPqR',
+   'VISITANTE', NULL, NULL, 'P-9988776', NULL),
+  ('USR-003', '$2b$10$CwTycUXWue0Thq9StjUM0uJ8uz1s4vLZ2Qv1Ff3g9H0iJkLmNoPqR',
+   'GUIA', NULL, 'G-001', NULL, NULL),
+  ('USR-004', '$2b$10$CwTycUXWue0Thq9StjUM0uJ8uz1s4vLZ2Qv1Ff3g9H0iJkLmNoPqR',
+   'GUIA', NULL, 'G-002', NULL, NULL),
+  ('USR-005', '$2b$10$CwTycUXWue0Thq9StjUM0uJ8uz1s4vLZ2Qv1Ff3g9H0iJkLmNoPqR',
+   'COMERCIO', 'J-41001010-1', NULL, NULL, NULL),
+  ('USR-006', '$2b$10$CwTycUXWue0Thq9StjUM0uJ8uz1s4vLZ2Qv1Ff3g9H0iJkLmNoPqR',
+   'COMERCIO', 'J-41003030-3', NULL, NULL, NULL),
+  ('USR-007', '$2b$10$CwTycUXWue0Thq9StjUM0uJ8uz1s4vLZ2Qv1Ff3g9H0iJkLmNoPqR',
+   'INSTITUCION', NULL, NULL, NULL, 'G-20012345-1'),
+  ('USR-008', '$2b$10$CwTycUXWue0Thq9StjUM0uJ8uz1s4vLZ2Qv1Ff3g9H0iJkLmNoPqR',
+   'INSTITUCION', NULL, NULL, NULL, 'G-20023456-2');
 
 COMMIT;

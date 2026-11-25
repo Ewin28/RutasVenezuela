@@ -368,6 +368,139 @@ await expectError(
   "fk_parada_via",
 );
 
+// ---------------------------------------------------------------------------
+// Actores (T09–T11, T19, M46)
+// ---------------------------------------------------------------------------
+
+await expectCount("semilla: 4 visitantes", "SELECT count(*) FROM visitante", 4);
+await expectCount(
+  "semilla: 5 necesidades de accesibilidad",
+  "SELECT count(*) FROM visitante_accesibilidad",
+  5,
+);
+await expectCount("semilla: 3 guías", "SELECT count(*) FROM guia", 3);
+await expectCount("semilla: 5 especialidades de guía", "SELECT count(*) FROM guia_especialidad", 5);
+await expectCount("semilla: 5 idiomas de guía", "SELECT count(*) FROM guia_idioma", 5);
+await expectCount("semilla: 3 comercios", "SELECT count(*) FROM comercio", 3);
+await expectCount("semilla: 3 instituciones", "SELECT count(*) FROM institucion", 3);
+await expectCount("semilla: 4 validadores", "SELECT count(*) FROM validador", 4);
+await expectCount("semilla: 8 usuarios", "SELECT count(*) FROM usuario", 8);
+
+await expectError(
+  "M46: grupo sanguíneo fuera del dominio",
+  `BEGIN;
+   INSERT INTO visitante (nro_documento, nombres, apellidos, pais_origen, idioma_nativo,
+                          telefono_emergencia, grupo_sanguineo)
+   VALUES ('V-99999999', 'Prueba', 'Prueba', 'Venezuela', 'español', '+58 412-0000000', 'Z+');
+   COMMIT;`,
+  "ck_visitante_grupo_sanguineo",
+);
+
+await expectError(
+  "M46: tarifa por hora negativa de un guía",
+  `BEGIN;
+   INSERT INTO guia (id_guia, rtn, licencia, acreditacion, tarifa_hora,
+                     anios_trayectoria, zona_asignada)
+   VALUES ('G-999', 'J-99999999-9', 'LIC-9999-999', 'Acreditación', -1, 0, 'Zona');
+   COMMIT;`,
+  "ck_guia_tarifa_hora",
+);
+
+await expectError(
+  "M46: años de trayectoria negativos",
+  `BEGIN;
+   INSERT INTO guia (id_guia, rtn, licencia, acreditacion, tarifa_hora,
+                     anios_trayectoria, zona_asignada)
+   VALUES ('G-999', 'J-99999999-9', 'LIC-9999-999', 'Acreditación', 1, -1, 'Zona');
+   COMMIT;`,
+  "ck_guia_anios_trayectoria",
+);
+
+await expectError(
+  "M46: aforo de comercio no positivo",
+  `BEGIN;
+   INSERT INTO comercio (rif, razon_social, categoria_comercial, aforo,
+                         cuenta_bancaria, horario)
+   VALUES ('J-99999999-9', 'Comercio inválido', 'prueba', 0,
+           '0102-0000-0000-0000', 'lunes a viernes, 8:00 a 17:00');
+   COMMIT;`,
+  "ck_comercio_aforo",
+);
+
+await expectError(
+  "M46: nivel territorial fuera del dominio",
+  `BEGIN;
+   INSERT INTO institucion (rif, denominacion, nivel_territorial,
+                            funcionario_enlace, decreto_adscripcion)
+   VALUES ('G-99999999-9', 'Institución inválida', 'regional', 'Prueba', 'Decreto 999');
+   COMMIT;`,
+  "ck_institucion_nivel_territorial",
+);
+
+await expectError(
+  "T19: dos guías con el mismo RTN y licencia",
+  `BEGIN;
+   INSERT INTO guia (id_guia, rtn, licencia, acreditacion, tarifa_hora,
+                     anios_trayectoria, zona_asignada)
+   VALUES ('G-999', 'J-12345678-9', 'LIC-2024-001', 'Acreditación', 1, 0, 'Zona');
+   COMMIT;`,
+  "ak_guia_rtn_licencia",
+);
+
+await expectError(
+  "T09: usuario VISITANTE sin documento",
+  `BEGIN;
+   INSERT INTO usuario (id_usuario, contrasena, tipo)
+   VALUES ('USR-999', 'hash-de-prueba', 'VISITANTE');
+   COMMIT;`,
+  "ck_usuario_tipo_actor",
+);
+
+await expectError(
+  "T09: usuario COMERCIO apuntando a un guía",
+  `BEGIN;
+   INSERT INTO usuario (id_usuario, contrasena, tipo, id_guia)
+   VALUES ('USR-999', 'hash-de-prueba', 'COMERCIO', 'G-001');
+   COMMIT;`,
+  "ck_usuario_tipo_actor",
+);
+
+await expectError(
+  "T10: segundo usuario para el mismo visitante",
+  `BEGIN;
+   INSERT INTO usuario (id_usuario, contrasena, tipo, nro_documento)
+   VALUES ('USR-999', 'hash-de-prueba', 'VISITANTE', 'V-12345678');
+   COMMIT;`,
+  "ak_usuario_visitante",
+);
+
+await expectError(
+  "T11: validador COMERCIO apuntando a un guía",
+  `BEGIN;
+   INSERT INTO validador (id_validador, tipo, id_guia)
+   VALUES ('VAL-999', 'COMERCIO', 'G-001');
+   COMMIT;`,
+  "ck_validador_tipo_actor",
+);
+
+await expectError(
+  "T11: dos validadores para el mismo comercio",
+  `BEGIN;
+   INSERT INTO validador (id_validador, tipo, rif_comercio)
+   VALUES ('VAL-999', 'COMERCIO', 'J-41001010-1');
+   COMMIT;`,
+  "ak_validador_comercio",
+);
+
+await expectError(
+  "FK: usuario de un visitante inexistente",
+  `BEGIN;
+   INSERT INTO usuario (id_usuario, contrasena, tipo, nro_documento)
+   VALUES ('USR-999', 'hash-de-prueba', 'VISITANTE', 'V-00000000');
+   COMMIT;`,
+  "fk_usuario_visitante",
+);
+
 await db.close();
 
 const failed = results.filter((result) => !result.ok);

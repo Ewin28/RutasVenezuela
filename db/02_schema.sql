@@ -8,9 +8,9 @@
 -- documento "Restricciones del ERE y Modelo Relacional" (v7). Cada CHECK y
 -- trigger cita el identificador que implementa.
 --
--- Puntos de participación (T01–T03) y el resto de las entidades (Ruta,
--- Experiencia, Credencial, Incidencia, Evaluación y Actores) llegan en las
--- siguientes iteraciones.
+-- Puntos de participación (T01–T03), movilidad y actores ya están. Ruta,
+-- Experiencia, Credencial, Incidencia y Evaluación llegan en las siguientes
+-- iteraciones.
 -- ============================================================================
 
 SET client_encoding = 'UTF8';
@@ -541,3 +541,174 @@ CREATE TRIGGER trg_hito_cierre_valida_eventos
   BEFORE UPDATE OF estado_operativo ON hito
   FOR EACH ROW
   EXECUTE FUNCTION fn_hito_cierre_valida_eventos();
+
+-- ---------------------------------------------------------------------------
+-- Actores — visitantes, guías, comercios, instituciones y sus cuentas
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE visitante (
+  nro_documento       varchar(30) NOT NULL,
+  nombres             varchar(80) NOT NULL,
+  apellidos           varchar(80) NOT NULL,
+  pais_origen         varchar(60) NOT NULL,
+  idioma_nativo       varchar(40) NOT NULL,
+  telefono_emergencia varchar(30) NOT NULL,
+  grupo_sanguineo     varchar(3)  NOT NULL,
+  CONSTRAINT pk_visitante PRIMARY KEY (nro_documento),
+  CONSTRAINT ck_visitante_documento CHECK (btrim(nro_documento) <> ''),
+  CONSTRAINT ck_visitante_nombres CHECK (btrim(nombres) <> '' AND btrim(apellidos) <> ''),
+  -- M46 / R46: grupo sanguíneo dentro del dominio.
+  CONSTRAINT ck_visitante_grupo_sanguineo CHECK (
+    grupo_sanguineo IN ('A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-')
+  )
+);
+
+CREATE TABLE visitante_accesibilidad (
+  nro_documento varchar(30) NOT NULL,
+  necesidad     varchar(60) NOT NULL,
+  CONSTRAINT pk_visitante_accesibilidad PRIMARY KEY (nro_documento, necesidad),
+  CONSTRAINT fk_visitante_accesibilidad_visitante
+    FOREIGN KEY (nro_documento) REFERENCES visitante (nro_documento)
+    ON UPDATE CASCADE ON DELETE CASCADE,
+  CONSTRAINT ck_visitante_accesibilidad_necesidad CHECK (btrim(necesidad) <> '')
+);
+
+CREATE TABLE guia (
+  id_guia           varchar(20)   NOT NULL,
+  rtn               varchar(20)   NOT NULL,
+  licencia          varchar(30)   NOT NULL,
+  acreditacion      varchar(120)  NOT NULL,
+  tarifa_hora       numeric(10, 2) NOT NULL,
+  anios_trayectoria integer       NOT NULL,
+  zona_asignada     varchar(80)   NOT NULL,
+  CONSTRAINT pk_guia PRIMARY KEY (id_guia),
+  -- T19: la clave alternativa (rtn, licencia) no se repite.
+  CONSTRAINT ak_guia_rtn_licencia UNIQUE (rtn, licencia),
+  CONSTRAINT ck_guia_nombre CHECK (btrim(id_guia) <> ''),
+  -- M46 / R46: tarifa y trayectoria no negativas.
+  CONSTRAINT ck_guia_tarifa_hora CHECK (tarifa_hora >= 0),
+  CONSTRAINT ck_guia_anios_trayectoria CHECK (anios_trayectoria >= 0)
+);
+
+CREATE TABLE guia_especialidad (
+  id_guia      varchar(20) NOT NULL,
+  especialidad varchar(60) NOT NULL,
+  CONSTRAINT pk_guia_especialidad PRIMARY KEY (id_guia, especialidad),
+  CONSTRAINT fk_guia_especialidad_guia
+    FOREIGN KEY (id_guia) REFERENCES guia (id_guia)
+    ON UPDATE CASCADE ON DELETE CASCADE,
+  CONSTRAINT ck_guia_especialidad_nombre CHECK (btrim(especialidad) <> '')
+);
+
+CREATE TABLE guia_idioma (
+  id_guia varchar(20) NOT NULL,
+  idioma  varchar(40) NOT NULL,
+  CONSTRAINT pk_guia_idioma PRIMARY KEY (id_guia, idioma),
+  CONSTRAINT fk_guia_idioma_guia
+    FOREIGN KEY (id_guia) REFERENCES guia (id_guia)
+    ON UPDATE CASCADE ON DELETE CASCADE,
+  CONSTRAINT ck_guia_idioma_nombre CHECK (btrim(idioma) <> '')
+);
+
+CREATE TABLE comercio (
+  rif                 varchar(20)  NOT NULL,
+  razon_social        varchar(120) NOT NULL,
+  categoria_comercial varchar(40)  NOT NULL,
+  aforo               integer      NOT NULL,
+  permiso_sanitario   varchar(60),
+  cuenta_bancaria     varchar(40)  NOT NULL,
+  horario             varchar(120) NOT NULL,
+  CONSTRAINT pk_comercio PRIMARY KEY (rif),
+  CONSTRAINT ck_comercio_razon_social CHECK (btrim(razon_social) <> ''),
+  -- M46 / R46: el aforo del comercio es mayor que 0.
+  CONSTRAINT ck_comercio_aforo CHECK (aforo > 0)
+);
+
+CREATE TABLE institucion (
+  rif                 varchar(20)  NOT NULL,
+  denominacion        varchar(120) NOT NULL,
+  nivel_territorial   varchar(20)  NOT NULL,
+  funcionario_enlace  varchar(120) NOT NULL,
+  decreto_adscripcion varchar(60)  NOT NULL,
+  CONSTRAINT pk_institucion PRIMARY KEY (rif),
+  CONSTRAINT ck_institucion_denominacion CHECK (btrim(denominacion) <> ''),
+  -- M46 / R46: nivel territorial dentro del dominio.
+  CONSTRAINT ck_institucion_nivel_territorial CHECK (
+    nivel_territorial IN ('nacional', 'estadal', 'municipal', 'parroquial')
+  )
+);
+
+CREATE TABLE validador (
+  id_validador varchar(20) NOT NULL,
+  tipo         varchar(20) NOT NULL,
+  rif_comercio varchar(20),
+  id_guia      varchar(20),
+  CONSTRAINT pk_validador PRIMARY KEY (id_validador),
+  CONSTRAINT fk_validador_comercio
+    FOREIGN KEY (rif_comercio) REFERENCES comercio (rif)
+    ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT fk_validador_guia
+    FOREIGN KEY (id_guia) REFERENCES guia (id_guia)
+    ON UPDATE CASCADE ON DELETE RESTRICT,
+  -- T11: cada validador es exactamente un comercio o exactamente un guía.
+  CONSTRAINT ck_validador_tipo_actor CHECK (
+    (tipo = 'COMERCIO' AND rif_comercio IS NOT NULL AND id_guia IS NULL)
+    OR (tipo = 'GUIA' AND id_guia IS NOT NULL AND rif_comercio IS NULL)
+  ),
+  -- T11: ninguno de los dos actores se repite como validador.
+  CONSTRAINT ak_validador_comercio UNIQUE (rif_comercio),
+  CONSTRAINT ak_validador_guia UNIQUE (id_guia)
+);
+
+CREATE TABLE usuario (
+  id_usuario      varchar(30)  NOT NULL,
+  contrasena      varchar(255) NOT NULL,
+  tipo            varchar(20)  NOT NULL,
+  rif_comercio    varchar(20),
+  id_guia         varchar(20),
+  nro_documento   varchar(30),
+  rif_institucion varchar(20),
+  CONSTRAINT pk_usuario PRIMARY KEY (id_usuario),
+  CONSTRAINT fk_usuario_comercio
+    FOREIGN KEY (rif_comercio) REFERENCES comercio (rif)
+    ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT fk_usuario_guia
+    FOREIGN KEY (id_guia) REFERENCES guia (id_guia)
+    ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT fk_usuario_visitante
+    FOREIGN KEY (nro_documento) REFERENCES visitante (nro_documento)
+    ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT fk_usuario_institucion
+    FOREIGN KEY (rif_institucion) REFERENCES institucion (rif)
+    ON UPDATE CASCADE ON DELETE RESTRICT,
+  -- T09: cada usuario corresponde exactamente a un actor, según su tipo.
+  CONSTRAINT ck_usuario_tipo_actor CHECK (
+    (tipo = 'COMERCIO'
+      AND rif_comercio IS NOT NULL
+      AND id_guia IS NULL
+      AND nro_documento IS NULL
+      AND rif_institucion IS NULL)
+    OR (tipo = 'GUIA'
+      AND id_guia IS NOT NULL
+      AND rif_comercio IS NULL
+      AND nro_documento IS NULL
+      AND rif_institucion IS NULL)
+    OR (tipo = 'VISITANTE'
+      AND nro_documento IS NOT NULL
+      AND rif_comercio IS NULL
+      AND id_guia IS NULL
+      AND rif_institucion IS NULL)
+    OR (tipo = 'INSTITUCION'
+      AND rif_institucion IS NOT NULL
+      AND rif_comercio IS NULL
+      AND id_guia IS NULL
+      AND nro_documento IS NULL)
+  ),
+  -- T10: un actor no tiene dos cuentas de usuario.
+  CONSTRAINT ak_usuario_comercio UNIQUE (rif_comercio),
+  CONSTRAINT ak_usuario_guia UNIQUE (id_guia),
+  CONSTRAINT ak_usuario_visitante UNIQUE (nro_documento),
+  CONSTRAINT ak_usuario_institucion UNIQUE (rif_institucion)
+);
+
+CREATE INDEX ix_usuario_tipo ON usuario (tipo);

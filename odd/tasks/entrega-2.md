@@ -45,12 +45,12 @@ y el enlace al repositorio dentro del plazo.
 
 | ID | Tarea | Specs | Responsable | Fecha | Estado |
 | --- | --- | --- | --- | --- | --- |
-| T01 | Probar los scripts contra PostgreSQL 17 real y actualizar el README | S2, S7 | Edwin | 24/11 | pendiente (falta la clave de `postgres`) |
+| T01 | Probar los scripts contra PostgreSQL 17 real y actualizar el README | S2, S7 | Edwin | 24/11 | hecho — PostgreSQL 17.10 en clúster temporal y README actualizado |
 | T02 | Movilidad y punto de anclaje: 5 relaciones, R09 y R16–R20 | S3, S4 | Edwin | 24/11 | hecho — `db:check` 36/36 |
-| T03 | Actores: 9 relaciones, T09–T11, M34, M36–M37, M46 | S3, S4 | Edwin | 25/11 | pendiente |
+| T03 | Actores: 9 relaciones, T09–T11, T19, M46 | S3, S4 | Edwin | 25/11 | hecho — `db:check` 57/57 |
 | T04 | Rutas: 9 relaciones, T04–T08, M10–M15, M21 | S3, S4 | Axel | 26/11 | pendiente |
 | T05 | Comercial: experiencia, experiencia_incluye_hito y credencial, R22–R32 | S3, S4 | Axel | 27/11 | pendiente |
-| T06 | Monitoreo y comunidad: incidencia, evaluación, recorrido y visita, R33–R45 | S3, S4 | Axel | 27–28/11 | pendiente |
+| T06 | Monitoreo y comunidad: incidencia, evaluación, recorrido y visita, R33–R45, M34, M36–M37 | S3, S4 | Axel | 27–28/11 | pendiente |
 | T07 | Procedimientos y funciones de negocio | S3, S4 | Edwin, Axel | 29/11 | pendiente |
 | T08 | Funciones de los reportes R-01 a R-08 | S3 | Edwin, Axel | 30/11 | pendiente |
 | T09 | Seguridad: roles, cuentas y privilegios; seed completo | S3 | Edwin, Axel | 30/11 | pendiente |
@@ -79,3 +79,10 @@ movilidad y actores. Axel: rutas, comercial, monitoreo y comunidad.
 L5 — 24/11: agregadas `punto_anclaje`, `via`, `via_modo_permitido`, `parada` y
 `parada_cercana_hito` con R09 y R16–R20; `db:check` pasa 36/36. R20 escribe "caminera" y
 M20 "caminería": se usa la forma del catálogo del ERE.
+
+L6 — 25/11: agregadas las 9 relaciones de actores (`visitante`, `visitante_accesibilidad`,
+`guia`, `guia_especialidad`, `guia_idioma`, `comercio`, `institucion`, `validador` y
+`usuario`) con T09–T11, T19 y M46; `db:check` pasa 57/57. Los tres scripts se aplicaron
+también contra PostgreSQL 17.10 instalado en un clúster temporal: 22 tablas y la semilla
+completa. M34, M36 y M37 dependen de `incidencia`, así que se implementan en T06. T01 queda
+cerrada con esa prueba y el README actualizado.

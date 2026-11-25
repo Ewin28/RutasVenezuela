@@ -22,7 +22,7 @@ mismo proceso y PostgreSQL como base de datos con SQL escrito a mano.
 | Tipado | TypeScript | 5.9 | Tipos estrictos de dominio, API y base. |
 | Estilos | Tailwind CSS | 4.3.5 | Sistema de diseño (`@theme` en `globals.css`). |
 | Gráficos | Recharts | 3.11.0 | Barras del reporte R-01. |
-| Base | PostgreSQL | 13+ | Motor relacional del proyecto. |
+| Base | PostgreSQL | 17.10 | Motor relacional del proyecto. Compatible con 13 o superior. |
 | Acceso a datos | [`pg`](https://node-postgres.com/) | 8.23.1 | Pool de conexiones y consultas parametrizadas. Sin ORM. |
 | Pruebas de SQL | [PGlite](https://pglite.dev/) | 0.6.0 | PostgreSQL compilado a WASM para verificar sin instalar el motor. |
 | Pruebas de API | PGlite Socket | 0.3.0 | Expone PGlite por TCP y permite que `pg` se conecte como a un Postgres real. |
@@ -38,9 +38,13 @@ Decisiones de fondo:
 ## Requisitos
 
 - **Node.js 20.9 o superior** (probado con 24.16.0) y **npm** (probado con 11.13.0).
-- Para la opción con PostgreSQL instalado: **PostgreSQL 13 o superior** (probado contra el
-  motor de PGlite, PostgreSQL 19 en WASM) con `psql` disponible.
+- Para la opción con PostgreSQL instalado: **PostgreSQL 13 o superior** (probado con
+  PostgreSQL 17.10 instalado) con `psql` disponible.
 - Opcional: un cliente gráfico como pgAdmin o DBeaver para inspeccionar la base.
+
+Ambiente único de desarrollo: **Windows 11 Home de 64 bits**, Node.js 24.16.0, npm 11.13.0 y
+PostgreSQL 17.10 en `localhost:5432`. La aplicación corre solo en local; no hay Docker ni
+otro motor de base de datos.
 
 No hace falta Docker, PHP, .NET ni Python.
 
@@ -131,7 +135,7 @@ npm start
 | `npm run build` | Build de producción y prerender de las pantallas. | — |
 | `npm start` | Sirve el build de producción. | `npm run build` antes. |
 | `npm run typecheck` | TypeScript estricto sin emitir archivos. | — |
-| `npm run db:check` | Aplica los tres SQL en PGlite y prueba cada restricción (36 casos). | — |
+| `npm run db:check` | Aplica los tres SQL en PGlite y prueba cada restricción (57 casos). | — |
 | `npm run api:check` | Levanta PGlite + `next start` y ejerce la API (36 casos). | `npm run build` antes. |
 
 ## Pantallas
@@ -243,25 +247,27 @@ regla del ERE que lo origina.
 Los scripts se aplican siempre en este orden: `01_drop.sql` → `02_schema.sql` →
 `03_seed.sql`. El detalle de cada tabla y restricción está en [`db/README.md`](db/README.md).
 
-Tablas de esta iteración: `estado`, `municipio`, `parroquia`, `categoria`, `hito`,
-`hito_categoria`, `hito_horario` y `evento`.
+Tablas de esta iteración: las 22 del esquema (territorio, patrimonio, movilidad y actores).
+El detalle está en [`db/README.md`](db/README.md).
 
-Restricciones implementadas: R01–R04, R07–R08 y M01–M05, M07–M08. Las que cruzan dos tablas
-—como M03 (libre acceso si y solo si no tiene horarios)— se resuelven con triggers, y M03 se
-valida en el `COMMIT`, por eso el alta y la edición van en una transacción.
+Restricciones implementadas: R01–R05, R07–R09, R16–R20, T09–T11, T19 y M01–M05,
+M07–M09, M16–M20, M46. R06 se calcula con las evaluaciones cuando exista esa tabla (T06).
+Las que cruzan dos tablas —como M03 (libre acceso si y solo si no tiene horarios)— se
+resuelven con triggers, y M03 se valida en el `COMMIT`, por eso el alta y la edición van en
+una transacción.
 
 ## Verificación
 
 ```bash
 npm run typecheck     # TypeScript estricto
-npm run db:check      # 36/36 restricciones sobre el esquema
+npm run db:check      # 57/57 restricciones sobre el esquema
 npm run build         # build de producción
 npm run api:check     # 36/36 casos de la API (requiere el build anterior)
 ```
 
-`db:check` y `api:check` usan PGlite, el mismo motor PostgreSQL compilado a WebAssembly. No
-reemplazan la prueba contra un servidor instalado, pero permiten trabajar y verificar el
-backend sin depender de la instalación.
+`db:check` y `api:check` usan PGlite, el mismo motor PostgreSQL compilado a WebAssembly.
+Además, los tres scripts se aplicaron contra **PostgreSQL 17.10 instalado** el 25/11: la base
+queda con 22 tablas, la semilla completa y las restricciones de actores activas.
 
 ## Estado y pendientes
 
@@ -269,16 +275,17 @@ Hecho:
 
 - Documentación de la Primera Entrega en `docs/`.
 - Front de los módulos 3.1–3.5 y reportes 3.6–3.8 con datos de ejemplo.
-- Esquema PostgreSQL inicial con las restricciones del ERE de su alcance.
+- Esquema PostgreSQL de territorio, patrimonio, movilidad y actores, con sus restricciones.
 - API de hitos y catálogos, con el módulo Hito ya persistente.
-- Verificación automática del esquema y de la API.
+- Verificación automática del esquema (57 casos) y de la API (36 casos).
+- Prueba de los tres scripts contra PostgreSQL 17.10 instalado.
 
 Pendiente:
 
-- Resto de las entidades: Vía, Parada, Punto de anclaje, Ruta, Punto de itinerario,
-  Experiencia, Credencial, Evaluación, Incidencia, Recorrido y actores (T04–T19).
+- Resto de las entidades: Ruta, Punto de itinerario, Experiencia, Credencial, Evaluación,
+  Incidencia y Recorrido (T04–T06).
 - Conectar los demás módulos del front a la API.
-- Roles y privilegios a nivel de base (Fase 6) y procedimientos de los reportes R-01 a R-06.
+- Roles y privilegios a nivel de base (T09) y procedimientos de los reportes R-01 a R-08.
 - Pantallas que el documento pide y que todavía no están.
 
 ## Problemas comunes
