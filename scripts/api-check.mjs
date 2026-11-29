@@ -382,6 +382,81 @@ try {
         }
       }
     }
+
+    const opcionesComercial = await call("/api/comercial/catalogos");
+    const opciones = opcionesComercial.body?.data;
+    const rutaOferta = opciones?.rutas.find((ruta) => ruta.nombre.startsWith("Centro Histórico de Caracas"));
+    assert("Comercial: catálogos de rutas, guías, hitos y validadores",
+      opcionesComercial.status === 200 && rutaOferta?.guias.includes("G-001") &&
+      rutaOferta.hitos.length === 3 && opciones.validadores.length > 0, JSON.stringify(opcionesComercial));
+    const listadoOfertas = await call("/api/experiencias");
+    const listadoPases = await call("/api/credenciales");
+    assert("Experiencias: listado con datos y vigencia",
+      listadoOfertas.status === 200 && listadoOfertas.body?.data?.some((oferta) => oferta.vigente));
+    assert("Credenciales: calcula estado vencido",
+      listadoPases.status === 200 && listadoPases.body?.data?.find((pase) => pase.codigo === "CR-DEMO-03")?.estado === "Vencido");
+    if (rutaOferta) {
+      const manana = new Date(Date.parse(opciones.hoy + "T00:00:00Z") + 86400000).toISOString().slice(0, 10);
+      const oferta = {
+        titulo: "Experiencia de integración", activacion: opciones.hoy, vencimiento: manana,
+        descripcion: "Visita a la Plaza Bolívar", precio: 200, cupo: 3, descuento: 10, promo: "INTEGRACION-10",
+        comercio: "J-41001010-1", guia: "G-001", ruta: rutaOferta.id,
+        hitos: [rutaOferta.hitos.find((clave) => clave.includes("Plaza Bolívar"))],
+      };
+      const creada = await send("/api/experiencias", "POST", oferta);
+      const id = creada.body?.data?.id;
+      assert("POST experiencia: guarda relaciones y devuelve vigencia", creada.status === 201 && id &&
+        creada.body?.data?.hitos?.[0] === oferta.hitos[0], JSON.stringify(creada));
+      const malGuia = await send("/api/experiencias", "POST", { ...oferta, titulo: "Otro guía",
+        promo: "", guia: "G-002" });
+      assert("POST experiencia: rechaza un guía ajeno a la ruta",
+        malGuia.status === 409 && malGuia.body?.error?.constraint === "m26_experiencia_guia", JSON.stringify(malGuia));
+
+      if (id) {
+        const urlOferta = `/api/experiencias/${id}`;
+        const pase = {
+          codigo: "CR-INTEGRACION-01", visitante: "V-12345678", hito: oferta.hitos[0], experiencia: id,
+          visita: opciones.hoy + "T10:00", monto: 200, beneficiarios: 1,
+        };
+        const incompatible = await send("/api/credenciales", "POST", {
+          ...pase, codigo: "CR-INTEGRACION-MAL", hito: rutaOferta.hitos.find((clave) => clave.includes("Panteón")),
+        });
+        assert("POST credencial: rechaza hito ajeno a la experiencia",
+          incompatible.status === 409 && incompatible.body?.error?.constraint === "fk_credencial_experiencia_hito",
+          JSON.stringify(incompatible));
+        const emitida = await send("/api/credenciales", "POST", pase);
+        assert("POST credencial: comienza emitida y vinculada a la experiencia",
+          emitida.status === 201 && emitida.body?.data?.estado === "Emitido" && emitida.body?.data?.experiencia === id,
+          JSON.stringify(emitida));
+        const urlPase = `/api/credenciales/${pase.codigo}`;
+        const editada = await send(urlPase, "PUT", { ...pase, beneficiarios: 2 });
+        assert("PUT credencial: guarda edición mientras está emitida",
+          editada.status === 200 && editada.body?.data?.beneficiarios === 2, JSON.stringify(editada));
+        const editadaExperiencia = await send(urlOferta, "PUT", { ...oferta, precio: 180 });
+        assert("PUT experiencia: edita sin perder el hito de una credencial existente",
+          editadaExperiencia.status === 200 && (await call(urlOferta)).body?.data?.precio === 180,
+          JSON.stringify(editadaExperiencia));
+        const bloqueada = await send(urlOferta, "DELETE");
+        assert("DELETE experiencia: protege credenciales asociadas", bloqueada.status === 409,
+          JSON.stringify(bloqueada));
+
+        const canjeada = await send(urlPase, "PATCH", { accion: "canjear", validador: "VAL-001" });
+        assert("PATCH credencial: canje guarda hora y validador",
+          canjeada.status === 200 && canjeada.body?.data?.estado === "Canjeado" &&
+          canjeada.body?.data?.validador === "VAL-001" && canjeada.body?.data?.canje, JSON.stringify(canjeada));
+        const segundo = await send(urlPase, "PATCH", { accion: "canjear", validador: "VAL-003" });
+        assert("PATCH credencial: el segundo canje se rechaza",
+          segundo.status === 400 && segundo.body?.error?.constraint === "ck_credencial_canje_disponible",
+          JSON.stringify(segundo));
+
+        const directa = await send("/api/credenciales", "POST", { ...pase, codigo: "CR-INTEGRACION-02", experiencia: null });
+        const urlDirecta = "/api/credenciales/CR-INTEGRACION-02";
+        const cancelada = await send(urlDirecta, "PATCH", { accion: "cancelar" });
+        assert("Credencial directa: emite, cancela y elimina",
+          directa.status === 201 && cancelada.body?.data?.estado === "Cancelado" &&
+          (await send(urlDirecta, "DELETE")).status === 204 && (await call(urlDirecta)).status === 404);
+      }
+    }
   }
 } catch (error) {
   record("ejecución sin excepciones", false, String(error?.stack ?? error));
