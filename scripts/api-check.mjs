@@ -457,6 +457,80 @@ try {
           (await send(urlDirecta, "DELETE")).status === 204 && (await call(urlDirecta)).status === 404);
       }
     }
+
+    const seguimiento = await call("/api/seguimiento/catalogos");
+    const catalogoSeguimiento = seguimiento.body?.data;
+    const hitoActividad = catalogoSeguimiento?.hitos.find((hito) => hito.nombre.startsWith("Plaza Bolívar"));
+    const rutaActividad = catalogoSeguimiento?.rutas.find((ruta) => ruta.nombre.startsWith("Centro Histórico de Caracas"));
+    assert("Seguimiento: catálogos reales y reportantes permitidos",
+      seguimiento.status === 200 && hitoActividad && rutaActividad &&
+      !catalogoSeguimiento.reportantes.some((actor) => actor.id === "USR-005"), JSON.stringify(seguimiento));
+
+    if (hitoActividad && rutaActividad) {
+      const referencia = Date.parse(catalogoSeguimiento.ahora + "Z");
+      const fechas = (horas) => new Date(referencia + horas * 3600000).toISOString().slice(0, 19);
+      const reporte = { reportante: "USR-001", clase: "Hito", objetivo: hitoActividad.id,
+        narrativa: "Hay una obstrucción en el acceso.", severidad: "Bajo", detectada: fechas(-2), estimada: fechas(48) };
+      const nueva = await send("/api/incidencias", "POST", reporte);
+      assert("POST incidencia: reporte de visitante queda preliminar",
+        nueva.status === 201 && nueva.body?.data?.estado === "Preliminar", JSON.stringify(nueva));
+      if (nueva.status === 201) {
+        const url = `/api/incidencias/${nueva.body.data.id}`;
+        const editada = await send(url, "PUT", { narrativa: "Se confirmó una obstrucción en el acceso." });
+        assert("PUT incidencia: cambia el relato sin eliminar el estado", editada.status === 200 &&
+          editada.body?.data?.narrativa?.startsWith("Se confirmó") && editada.body?.data?.estado === "Preliminar");
+        const confirmada = await send(url, "PATCH", { accion: "confirmar", institucion: "G-20012345-1", severidad: "Crítico" });
+        assert("PATCH incidencia: confirma, ratifica severidad y registra institución",
+          confirmada.status === 200 && confirmada.body?.data?.activa === true &&
+          confirmada.body?.data?.severidad === "Crítico" && confirmada.body?.data?.confirma === "G-20012345-1", JSON.stringify(confirmada));
+        const prorrogada = await send(url, "PATCH", { accion: "prorrogar", institucion: "G-20012345-1",
+          prorroga: fechas(72), justificacion: "Inspección adicional." });
+        assert("PATCH incidencia: prórroga con justificación",
+          prorrogada.status === 200 && prorrogada.body?.data?.justificacion === "Inspección adicional.");
+        const incorrecta = await send(url, "PATCH", { accion: "cerrar", institucion: "G-20023456-2" });
+        assert("PATCH incidencia: otra institución no puede cerrar",
+          incorrecta.status === 400 && incorrecta.body?.error?.constraint === "m41_incidencia_misma_institucion", JSON.stringify(incorrecta));
+        const cerrada = await send(url, "PATCH", { accion: "cerrar", institucion: "G-20012345-1" });
+        assert("Incidencia: cierre y baja del reporte resuelto",
+          cerrada.status === 200 && cerrada.body?.data?.estado === "Resuelta" && cerrada.body?.data?.fechaCierre &&
+          (await send(url, "DELETE")).status === 204 && (await call(url)).status === 404, JSON.stringify(cerrada));
+      }
+
+      const evaluacion = { visitante: "P-9988776", clase: "Ruta", objetivo: rutaActividad.id,
+        calificacion: 5, seguridad: 4, opinion: "Buena señalización." };
+      const sinEvidencia = await send("/api/evaluaciones", "POST", evaluacion);
+      assert("POST evaluación: rechaza una calificación sin evidencia del visitante",
+        sinEvidencia.status === 400 && sinEvidencia.body?.error?.constraint === "m43_m44_evaluacion_verificada",
+        JSON.stringify(sinEvidencia));
+      const recorrido = { visitante: evaluacion.visitante, clase: "Recorrido", objetivo: rutaActividad.id, momento: fechas(-1) };
+      const inicio = await send("/api/actividad", "POST", recorrido);
+      const fin = await send("/api/actividad", "PATCH", recorrido);
+      assert("Actividad: inicia y completa un recorrido en PostgreSQL",
+        inicio.status === 201 && fin.status === 200 && fin.body?.data?.some(
+          (registro) => registro.visitante === recorrido.visitante && registro.momento === recorrido.momento && registro.completado),
+        JSON.stringify(fin));
+      const opinion = await send("/api/evaluaciones", "POST", evaluacion);
+      assert("POST evaluación: la evidencia previa habilita la publicación",
+        opinion.status === 201 && opinion.body?.data?.verificado === true, JSON.stringify(opinion));
+      if (opinion.status === 201) {
+        const urlOpinion = `/api/evaluaciones/${opinion.body.data.id}`;
+        const protectedActivity = await send("/api/actividad", "DELETE", recorrido);
+        assert("La actividad que respalda una evaluación no puede borrarse", protectedActivity.status === 400);
+        const editada = await send(urlOpinion, "PUT", { ...evaluacion, opinion: "Buena señalización y acceso." });
+        assert("Evaluación: consulta, edición y baja",
+          editada.status === 200 && (await call(urlOpinion)).body?.data?.opinion === "Buena señalización y acceso." &&
+          (await send(urlOpinion, "DELETE")).status === 204 && (await send("/api/actividad", "DELETE", recorrido)).status === 200);
+      }
+
+      const visita = { visitante: evaluacion.visitante, clase: "Visita", objetivo: hitoActividad.id };
+      const registrada = await send("/api/actividad", "POST", visita);
+      const hitoEvaluado = await send("/api/evaluaciones", "POST", { ...evaluacion, clase: "Hito", objetivo: hitoActividad.id });
+      assert("La visita registrada permite evaluar ese hito", registrada.status === 201 && hitoEvaluado.status === 201,
+        JSON.stringify(hitoEvaluado));
+      const hitosCalificados = await call("/api/hitos");
+      assert("R06: el hito muestra el promedio calculado con las evaluaciones",
+        hitosCalificados.body?.data?.find((hito) => hito.nombreHito === "Plaza Bolívar")?.calificacionPromedio === 5);
+    }
   }
 } catch (error) {
   record("ejecución sin excepciones", false, String(error?.stack ?? error));

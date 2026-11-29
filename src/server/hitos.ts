@@ -50,8 +50,7 @@ export type HitoDto = {
   elevacion: string | null;
   categorias: string[];
   horarios: HitoHorarioDto[];
-  /** Todavía no existe la tabla EVALUACION en esta iteración del esquema. */
-  calificacionPromedio: null;
+  calificacionPromedio: number | null;
 };
 
 export type HitoFiltros = {
@@ -73,6 +72,7 @@ type HitoRow = {
   elevacion: string | null;
   categorias: string[];
   horarios: HitoHorarioDto[];
+  calificacion_promedio: number | null;
 };
 
 type DatosHito = {
@@ -99,6 +99,11 @@ const COLUMNAS = `
   trim_scale(h.latitud)::text   AS latitud,
   trim_scale(h.longitud)::text  AS longitud,
   trim_scale(h.elevacion)::text AS elevacion,
+  (
+    SELECT avg(e.calificacion)::float8 FROM evaluacion e
+    WHERE (e.nombre_hito,e.nombre_parroquia,e.nombre_municipio,e.nombre_estado)
+        = (h.nombre_hito,h.nombre_parroquia,h.nombre_municipio,h.nombre_estado)
+  ) AS calificacion_promedio,
   COALESCE((
     SELECT json_agg(hc.nombre_categoria ORDER BY hc.nombre_categoria)
       FROM hito_categoria hc
@@ -144,7 +149,7 @@ function mapHito(row: HitoRow): HitoDto {
     elevacion: row.elevacion,
     categorias: row.categorias,
     horarios: row.horarios,
-    calificacionPromedio: null,
+    calificacionPromedio: row.calificacion_promedio,
   };
 }
 
