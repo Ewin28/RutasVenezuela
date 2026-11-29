@@ -39,7 +39,6 @@ export const PENDING: string[] = [
   "Territorio: Estado, Municipio, Parroquia",
   "Movilidad: Vía, Parada",
   "Actores: Usuario, Visitante, Guía, Comercio, Institución",
-  "Recorridos",
   "Valor agregado: VA-01 a VA-06",
   "Reportes R-03, R-04, R-06, R-07, R-08",
 ];

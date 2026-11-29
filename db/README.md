@@ -116,14 +116,36 @@ La semilla deja `CR-DEMO-01` emitida para hoy, en la Plaza Bolívar de libre acc
 Sirve para probar el canje desde la ficha con cualquiera de los validadores registrados.
 
 
+## Incidencias, actividad y evaluaciones (Axel)
+
+- Incidencias (M33–M41): un reporte afecta directamente a un hito o una vía.
+  Los visitantes y guías lo dejan preliminar hasta que una institución confirma
+  su severidad. Los reportes institucionales comienzan activos. El procedimiento
+  `gestionar_incidencia` registra confirmación, prórroga justificada y cierre.
+  Si hubo confirmación, la misma institución cierra el reporte. El reloj del
+  gestor se toma en Caracas. Un reporte confirmado cuyo plazo pasó se muestra
+  fuera de plazo y queda fuera de las incidencias activas hasta prorrogarse o cerrarse.
+- Las visitas y los recorridos conservan el instante de registro. El procedimiento
+  `completar_recorrido` registra la hora en que el recorrido terminó.
+- Evaluaciones (M42–M45): se califica un hito o una ruta. PostgreSQL exige
+  actividad previa del mismo visitante y protege la evidencia mientras respalde
+  una evaluación. Un hito admite una visita directa o un recorrido completado
+  cuyo itinerario lo incluya. El promedio de cada hito se calcula al consultar
+  (R06), a partir de las evaluaciones guardadas.
+- La interfaz usa catálogos para escoger al reportante, la institución y el
+  visitante. Autenticar a esos actores y limitar quién puede registrar actividad,
+  editar o borrar es parte de la tarea de seguridad. VA-04, con verificación
+  por credencial, e informes con datos reales corresponden a sus propias tareas.
+
+
 ## Verificación automatizada
 
 `db:check` aplica los tres scripts sobre PGlite (PostgreSQL compilado a WebAssembly) y prueba
 que cada restricción acepte lo válido y rechace lo inválido:
 
 ```bash
-npm run db:check     # 85 comprobaciones sobre el esquema
-npm run api:check    # 57 comprobaciones de la API contra Next + PGlite
+npm run db:check     # 98 comprobaciones sobre el esquema
+npm run api:check    # 71 comprobaciones de la API contra Next + PGlite
 ```
 
 `db:check` cubre el esquema completo, incluidas las reglas de rutas e itinerarios. Además, los tres scripts se
@@ -151,6 +173,11 @@ instalar PostgreSQL. No reemplaza la entrega: sirve para no bloquear el trabajo 
 | GET / POST | `/api/experiencias` y `/api/credenciales` | Listado y alta. |
 | GET / PUT / DELETE | `/api/experiencias/:id` y `/api/credenciales/:codigo` | Consulta, edición y baja. |
 | PATCH | `/api/credenciales/:codigo` | Canje con validador o cancelación. |
+| GET | `/api/seguimiento/catalogos` | Reportantes, instituciones, visitantes, hitos, vías y rutas. |
+| GET / POST | `/api/incidencias` y `/api/evaluaciones` | Listado y alta. |
+| GET / PUT / DELETE | `/api/incidencias/:id` y `/api/evaluaciones/:id` | Consulta, edición y baja. |
+| PATCH | `/api/incidencias/:id` | Confirmación, prórroga o cierre institucional. |
+| GET / POST / PATCH / DELETE | `/api/actividad` | Listar, registrar, completar un recorrido o borrar actividad. |
 
 En Rutas, el campo `id` es la clave compuesta serializada como arreglo JSON.
 El cliente usa `encodeURIComponent(id)` al colocarlo en la URL.
@@ -166,5 +193,4 @@ respuesta, así que un rechazo de la base se puede rastrear hasta la regla del E
 
 ## Siguiente iteración
 
-1. Monitoreo y comunidad: incidencias, evaluaciones, recorridos y visitas.
-2. Funciones de los reportes R-01 a R-08 y seguridad (roles, cuentas y privilegios).
+1. Funciones de los reportes R-01 a R-08 y seguridad (roles, cuentas y privilegios).

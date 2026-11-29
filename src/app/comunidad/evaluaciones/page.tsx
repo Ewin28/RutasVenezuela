@@ -1,220 +1,225 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card, Panel } from "@/components/ui/Card";
 import { Chip } from "@/components/ui/Chip";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { ActionButton, DetailGrid } from "@/components/ui/Detail";
-import { Checkbox, Field, SelectInput, TextArea, TextInput } from "@/components/ui/Field";
+import { EstadoCarga } from "@/components/ui/EstadoCarga";
+import { Field, SelectInput, TextArea, TextInput } from "@/components/ui/Field";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { SelectorCatalogo } from "@/components/ui/SelectorCatalogo";
 import { StarRating, Stars } from "@/components/ui/Stars";
-import {
-  ELEMENTOS_EVALUABLES,
-  evaluacionesSeed,
-} from "@/lib/data/evaluaciones";
-import { nextId } from "@/lib/id";
-import type { Evaluacion } from "@/lib/types";
-import { useForm, useRows } from "@/lib/useRows";
+import { apiSend } from "@/lib/apiClient";
+import type { Actividad, Evaluacion, EvaluacionDatos } from "@/lib/seguimiento";
+import { useForm } from "@/lib/useRows";
+import { useSeguimiento } from "@/lib/useSeguimiento";
 
-const emptyEvaluacion: Evaluacion = {
-  id: "",
-  codigo: "",
-  visitante: "",
-  elemento: ELEMENTOS_EVALUABLES[0],
-  calificacion: 5,
-  seguridad: 5,
-  opinion: "",
-  verificado: true,
+const endpoint = "/api/evaluaciones";
+const endpointActividad = "/api/actividad";
+const vacia: EvaluacionDatos = {
+  visitante: "", clase: "Hito", objetivo: "", calificacion: 0, seguridad: 0, opinion: "",
 };
+const actividadVacia = { visitante: "", clase: "Visita" as Actividad["clase"], objetivo: "", momento: "" };
+
+function fechaVisible(valor: string) {
+  return valor.replace("T", " ");
+}
 
 export default function EvaluacionesPage() {
-  const list = useRows<Evaluacion>(evaluacionesSeed);
-  const form = useForm<Evaluacion>(emptyEvaluacion);
-  const [selected, setSelected] = useState<Evaluacion | null>(null);
-  const [filterElemento, setFilterElemento] = useState("");
+  const { filas, actividad, setActividad, catalogo, cargando, bloqueado, error, aviso, cargar, ejecutar, actualizar, quitar } =
+    useSeguimiento<Evaluacion>(endpoint, true);
+  const form = useForm(vacia);
+  const registro = useForm(actividadVacia);
+  const [edicion, setEdicion] = useState<number | null>(null);
+  const [ficha, setFicha] = useState<Evaluacion | null>(null);
+  const [tipo, setTipo] = useState("");
 
-  const rows = list.rows.filter(
-    (evaluacion) => !filterElemento || evaluacion.elemento === filterElemento,
-  );
-
-  function publicar(event: React.FormEvent) {
-    event.preventDefault();
-    if (!form.values.codigo.trim() || !form.values.visitante.trim()) return;
-    list.add({ ...form.values, id: nextId("EVA"), verificado: true });
+  function limpiar() {
     form.reset();
+    setEdicion(null);
   }
 
-  const columns: Column<Evaluacion>[] = [
-    { key: "codigo", header: "Código", value: (evaluacion) => evaluacion.codigo },
-    { key: "visitante", header: "Visitante", value: (evaluacion) => evaluacion.visitante },
-    { key: "elemento", header: "Elemento", value: (evaluacion) => evaluacion.elemento },
-    {
-      key: "calificacion",
-      header: "Calif.",
-      value: (evaluacion) => evaluacion.calificacion,
-      cell: (evaluacion) => <Stars value={evaluacion.calificacion} />,
-    },
-    {
-      key: "seguridad",
-      header: "Seguridad",
-      value: (evaluacion) => evaluacion.seguridad,
-      cell: (evaluacion) => <Stars value={evaluacion.seguridad} />,
-    },
-    {
-      key: "verificado",
-      header: "Verificado",
-      value: (evaluacion) => (evaluacion.verificado ? "Sí" : "No"),
-    },
-    {
-      key: "acciones",
-      header: "Acciones",
-      sortable: false,
-      value: () => "",
-      cell: (evaluacion) => (
-        <div className="flex gap-2">
-          <ActionButton onClick={() => setSelected(evaluacion)}>Ver</ActionButton>
-        </div>
-      ),
-    },
+  function guardar(event: FormEvent) {
+    event.preventDefault();
+    if (bloqueado) return;
+    void ejecutar(async () => {
+      const { data } = await apiSend<{ data: Evaluacion }>(edicion ? `${endpoint}/${edicion}` : endpoint,
+        edicion ? "PUT" : "POST", form.values);
+      actualizar(data);
+      setFicha(data);
+      limpiar();
+    }, edicion ? "Evaluación actualizada." : "Evaluación publicada.");
+  }
+
+  function borrar(evaluacion: Evaluacion) {
+    if (!window.confirm(`¿Borrar la evaluación #${evaluacion.id}?`)) return;
+    void ejecutar(async () => {
+      await apiSend(`${endpoint}/${evaluacion.id}`, "DELETE");
+      quitar(evaluacion.id);
+      if (ficha?.id === evaluacion.id) setFicha(null);
+      if (edicion === evaluacion.id) limpiar();
+    }, "Evaluación borrada.");
+  }
+
+  function guardarActividad(event: FormEvent) {
+    event.preventDefault();
+    if (bloqueado) return;
+    void ejecutar(async () => {
+      const { data } = await apiSend<{ data: Actividad[] }>(endpointActividad, "POST", registro.values);
+      setActividad(data);
+      registro.reset();
+    }, registro.values.clase === "Visita" ? "Visita registrada." : "Recorrido iniciado.");
+  }
+
+  function actuarActividad(fila: Actividad, metodo: "PATCH" | "DELETE") {
+    if (metodo === "DELETE" && !window.confirm(`¿Borrar el registro de «${fila.elemento}»?`)) return;
+    void ejecutar(async () => {
+      const { data } = await apiSend<{ data: Actividad[] }>(endpointActividad, metodo, fila);
+      setActividad(data);
+    }, metodo === "PATCH" ? "Recorrido completado." : "Registro borrado.");
+  }
+
+  const columnas: Column<Evaluacion>[] = [
+    { key: "id", header: "Código", value: (e) => e.id, cell: (e) => `#${e.id}` },
+    { key: "visitante", header: "Visitante", value: (e) => e.nombreVisitante },
+    { key: "elemento", header: "Lugar o ruta", value: (e) => e.elemento },
+    { key: "califica", header: "Calificación", value: (e) => e.calificacion, cell: (e) => <Stars value={e.calificacion} /> },
+    { key: "seguridad", header: "Seguridad", value: (e) => e.seguridad, cell: (e) => `${e.seguridad}/5` },
+    { key: "emitida", header: "Fecha", value: (e) => e.emitida, cell: (e) => e.emitida.slice(0, 10) },
+    { key: "acciones", header: "Acciones", sortable: false, value: () => "", cell: (e) => (
+      <div className="flex gap-2">
+        <ActionButton onClick={() => setFicha(e)}>Ver</ActionButton>
+        <ActionButton disabled={bloqueado} onClick={() => { setEdicion(e.id); form.load(e); setFicha(null); }}>Editar</ActionButton>
+        <ActionButton disabled={bloqueado} tone="danger" onClick={() => borrar(e)}>Borrar</ActionButton>
+      </div>
+    ) },
+  ];
+
+  const columnasActividad: Column<Actividad>[] = [
+    { key: "visitante", header: "Visitante", value: (a) => a.nombreVisitante },
+    { key: "clase", header: "Tipo", value: (a) => a.clase },
+    { key: "elemento", header: "Lugar o ruta", value: (a) => a.elemento },
+    { key: "momento", header: "Fecha", value: (a) => a.momento, cell: (a) => fechaVisible(a.momento) },
+    { key: "completado", header: "Estado", value: (a) => a.clase === "Visita" ? "Registrada" : a.completado ? "Completado" : "En curso" },
+    { key: "acciones", header: "Acciones", sortable: false, value: () => "", cell: (a) => (
+      <div className="flex gap-2">
+        {a.clase === "Recorrido" && !a.completado && <ActionButton disabled={bloqueado}
+          onClick={() => actuarActividad(a, "PATCH")}>Completar</ActionButton>}
+        <ActionButton disabled={bloqueado} tone="danger" onClick={() => actuarActividad(a, "DELETE")}>Borrar</ActionButton>
+      </div>
+    ) },
   ];
 
   return (
-    <div>
-      <PageHeader
-        title="Módulo: Evaluación"
-        description="Calificación y comentario del visitante, habilitado solo tras un recorrido o visita verificada."
-        hint="Solo disponible si el sistema confirma recorrido completado o visita registrada al elemento (R43, R44, R45)."
-      />
-
+    <>
+      <PageHeader title="Evaluaciones verificadas" description="Califica un hito visitado o una ruta completada." />
+      <EstadoCarga cargando={cargando} error={error} aviso={aviso} reintentar={!catalogo ? () => void cargar() : undefined} />
       <Card className="p-4">
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
-          <Panel label="Formulario">
-            <form onSubmit={publicar} className="space-y-2.5">
-              <Field label="Código" htmlFor="eva-codigo">
-                <TextInput
-                  id="eva-codigo"
-                  value={form.values.codigo}
-                  onChange={(event) => form.set("codigo", event.target.value)}
-                  placeholder="EV-5521"
-                />
-              </Field>
-
-              <Field label="Visitante" htmlFor="eva-visitante">
-                <TextInput
-                  id="eva-visitante"
-                  value={form.values.visitante}
-                  onChange={(event) => form.set("visitante", event.target.value)}
-                  placeholder="J. Pérez"
-                />
-              </Field>
-
-              <Field label="Elemento evaluado" htmlFor="eva-elemento">
-                <SelectInput
-                  id="eva-elemento"
-                  value={form.values.elemento}
-                  onChange={(event) => form.set("elemento", event.target.value)}
-                >
-                  {ELEMENTOS_EVALUABLES.map((elemento) => (
-                    <option key={elemento} value={elemento}>
-                      {elemento}
-                    </option>
-                  ))}
-                </SelectInput>
-              </Field>
-
-              <Field label="Calificación">
-                <StarRating
-                  label="Calificación del 1 al 5"
-                  value={form.values.calificacion}
-                  onChange={(calificacion) => form.set("calificacion", calificacion)}
-                />
-              </Field>
-
-              <Field label="Índice de seguridad">
-                <StarRating
-                  label="Índice de seguridad del 1 al 5"
-                  value={form.values.seguridad}
-                  onChange={(seguridad) => form.set("seguridad", seguridad)}
-                />
-              </Field>
-
-              <Field label="Opinión" htmlFor="eva-opinion">
-                <TextArea
-                  id="eva-opinion"
-                  value={form.values.opinion}
-                  onChange={(event) => form.set("opinion", event.target.value)}
-                  placeholder="Comentario del visitante"
-                />
-              </Field>
-
-              <Field label="Verificado">
-                <Checkbox
-                  label="verdadero (automático)"
-                  checked
-                  disabled
-                  readOnly
-                />
-              </Field>
-
-              <div className="pt-1">
-                <Button type="submit">Publicar evaluación</Button>
-              </div>
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,330px)_minmax(0,1fr)]">
+          <Panel label={edicion ? `Editar evaluación #${edicion}` : "Publicar una evaluación"}>
+            <form onSubmit={guardar}>
+              <fieldset disabled={bloqueado} className="min-w-0 space-y-2.5 disabled:opacity-60">
+                {!edicion && <>
+                  <Field label="Visitante que evalúa" htmlFor="ev-visitante">
+                    <SelectorCatalogo id="ev-visitante" required opciones={catalogo?.visitantes ?? []} value={form.values.visitante}
+                      onChange={(e) => form.set("visitante", e.target.value)} />
+                  </Field>
+                  <Field label="Tipo de evaluación" htmlFor="ev-clase">
+                    <SelectInput id="ev-clase" value={form.values.clase} onChange={(e) =>
+                      form.setValues({ ...form.values, clase: e.target.value as EvaluacionDatos["clase"], objetivo: "" })}>
+                      <option>Hito</option><option>Ruta</option>
+                    </SelectInput>
+                  </Field>
+                  <Field label="Lugar o ruta que evalúa" htmlFor="ev-objetivo">
+                    <SelectorCatalogo id="ev-objetivo" required value={form.values.objetivo}
+                      opciones={(form.values.clase === "Ruta" ? catalogo?.rutas : catalogo?.hitos) ?? []}
+                      onChange={(e) => form.set("objetivo", e.target.value)} />
+                  </Field>
+                </>}
+                <Field label="Calificación">
+                  <StarRating label="Calificación" value={form.values.calificacion} onChange={(n) => form.set("calificacion", n)} />
+                </Field>
+                <Field label="Seguridad percibida">
+                  <StarRating label="Seguridad percibida" value={form.values.seguridad} onChange={(n) => form.set("seguridad", n)} />
+                </Field>
+                <Field label="Opinión" htmlFor="ev-opinion">
+                  <TextArea id="ev-opinion" required maxLength={4000} value={form.values.opinion}
+                    onChange={(e) => form.set("opinion", e.target.value)} />
+                </Field>
+                <div className="flex gap-2">
+                  <Button type="submit" disabled={!form.values.calificacion || !form.values.seguridad}>
+                    {edicion ? "Guardar cambios" : "Publicar evaluación"}</Button>
+                  <Button type="button" variant="secondary" onClick={limpiar}>Limpiar</Button>
+                </div>
+              </fieldset>
             </form>
           </Panel>
-
           <Panel label="Listado">
-            <DataTable
-              rows={rows}
-              rowKey={(evaluacion) => evaluacion.id}
-              columns={columns}
-              searchText={(evaluacion) =>
-                `${evaluacion.codigo} ${evaluacion.visitante} ${evaluacion.elemento}`
-              }
-              searchPlaceholder="Buscar por código, visitante o elemento…"
-              pageSize={5}
-              hint="Solo se listan evaluaciones verificadas; el índice de seguridad alimenta el reporte R-06."
-              filters={
-                <SelectInput
-                  aria-label="Filtrar por elemento"
-                  className="h-8 w-52 text-[11px]"
-                  value={filterElemento}
-                  onChange={(event) => setFilterElemento(event.target.value)}
-                >
-                  <option value="">Elemento evaluado</option>
-                  {ELEMENTOS_EVALUABLES.map((elemento) => (
-                    <option key={elemento} value={elemento}>
-                      {elemento}
-                    </option>
-                  ))}
-                </SelectInput>
-              }
-            />
+            <DataTable rows={filas.filter((e) => !tipo || e.clase === tipo)} rowKey={(e) => String(e.id)} columns={columnas} pageSize={5}
+              searchText={(e) => `#${e.id} ${e.nombreVisitante} ${e.elemento} ${e.opinion}`}
+              searchPlaceholder="Buscar por visitante o lugar…"
+              filters={<SelectInput aria-label="Filtrar por tipo" className="w-32" value={tipo} onChange={(e) => setTipo(e.target.value)}>
+                <option value="">Todos los tipos</option><option>Hito</option><option>Ruta</option>
+              </SelectInput>} />
+            {ficha && <div className="mt-4 border-t border-line pt-3">
+              <Panel label={`Evaluación #${ficha.id} · ${ficha.elemento}`}>
+                <p className="mb-3 whitespace-pre-wrap text-xs">{ficha.opinion}</p>
+                <DetailGrid items={[
+                  { label: "Visitante", value: ficha.nombreVisitante },
+                  { label: "Fecha", value: fechaVisible(ficha.emitida) },
+                  { label: "Calificación", value: `${ficha.calificacion}/5` },
+                  { label: "Seguridad", value: `${ficha.seguridad}/5` },
+                  { label: "Actividad", value: <Chip tone="success">Verificada</Chip> },
+                ]} />
+                <Button className="mt-3" variant="secondary" onClick={() => setFicha(null)}>Cerrar ficha</Button>
+              </Panel>
+            </div>}
           </Panel>
         </div>
       </Card>
 
-      {selected ? (
-        <Card className="mt-4 p-4">
-          <Panel label={`Evaluación · ${selected.codigo}`}>
-            <DetailGrid
-              items={[
-                { label: "Visitante", value: selected.visitante },
-                { label: "Elemento evaluado", value: selected.elemento },
-                { label: "Calificación", value: <Stars value={selected.calificacion} /> },
-                { label: "Índice de seguridad", value: <Stars value={selected.seguridad} /> },
-                { label: "Verificado", value: <Chip tone="success">Sí</Chip> },
-                { label: "Opinión", value: selected.opinion },
-              ]}
-            />
-            <div className="mt-3 flex gap-2 border-t border-line pt-2">
-              <Button variant="secondary" onClick={() => setSelected(null)}>
-                Cerrar ficha
-              </Button>
-            </div>
-          </Panel>
-        </Card>
-      ) : null}
-    </div>
+      <Card className="mt-4 p-4">
+        <details>
+          <summary className="cursor-pointer text-sm font-medium">Visitas y recorridos</summary>
+          <div className="mt-3 grid gap-4 lg:grid-cols-[minmax(0,330px)_minmax(0,1fr)]">
+            <Panel label="Registrar actividad">
+              <form onSubmit={guardarActividad}>
+                <fieldset disabled={bloqueado} className="min-w-0 space-y-2.5 disabled:opacity-60">
+                  <Field label="Visitante de la actividad" htmlFor="act-visitante">
+                    <SelectorCatalogo id="act-visitante" required opciones={catalogo?.visitantes ?? []} value={registro.values.visitante}
+                      onChange={(e) => registro.set("visitante", e.target.value)} />
+                  </Field>
+                  <Field label="Tipo de actividad" htmlFor="act-clase">
+                    <SelectInput id="act-clase" value={registro.values.clase} onChange={(e) =>
+                      registro.setValues({ ...registro.values, clase: e.target.value as Actividad["clase"], objetivo: "" })}>
+                      <option>Visita</option><option>Recorrido</option>
+                    </SelectInput>
+                  </Field>
+                  <Field label="Lugar o ruta de la actividad" htmlFor="act-objetivo">
+                    <SelectorCatalogo id="act-objetivo" required value={registro.values.objetivo}
+                      opciones={(registro.values.clase === "Recorrido" ? catalogo?.rutas : catalogo?.hitos) ?? []}
+                      onChange={(e) => registro.set("objetivo", e.target.value)} />
+                  </Field>
+                  <Field label="Fecha y hora (Caracas, opcional)" htmlFor="act-momento">
+                    <TextInput id="act-momento" type="datetime-local" value={registro.values.momento}
+                      onChange={(e) => registro.set("momento", e.target.value)} />
+                    <p className="text-[11px] text-muted-soft">En blanco, se usa la hora del registro.</p>
+                  </Field>
+                  <Button type="submit">{registro.values.clase === "Visita" ? "Registrar visita" : "Iniciar recorrido"}</Button>
+                </fieldset>
+              </form>
+            </Panel>
+            <Panel label="Actividad registrada">
+              <DataTable rows={actividad} columns={columnasActividad} pageSize={5}
+                rowKey={(a) => JSON.stringify([a.clase, a.visitante, a.objetivo, a.momento])}
+                searchText={(a) => `${a.nombreVisitante} ${a.elemento} ${a.clase}`}
+                searchPlaceholder="Buscar actividad…" />
+            </Panel>
+          </div>
+        </details>
+      </Card>
+    </>
   );
 }
