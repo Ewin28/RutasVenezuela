@@ -61,19 +61,48 @@ M03 se valida recién en el `COMMIT` porque es una regla entre dos tablas: así 
 un hito y sus horarios en la misma transacción. Por eso la API envuelve cada alta y edición
 en `withTransaction`.
 
+## Rutas e itinerarios (Axel)
+
+La clave de `ruta` es `(nombre_ruta, municipio_ruta, estado_ruta)`. Las categorías,
+vías y guías enlazan los catálogos de la base mediante `ruta_categoria`, `ruta_via`
+y `ruta_guia`. Una ruta requiere al menos una categoría.
+
+- T04 y M10: al menos dos posiciones, numeradas desde 1 sin saltos. La clave de
+  `ruta_punto` es la clave de la ruta más `orden`.
+- T06: `ruta.tipo` representa la especialización total y disjunta. Las rutas
+  dinámicas tienen creador y preferencias de transporte en
+  `dinamica_preferencia_transporte`. El creador usa la clave actual de `visitante`.
+- T07 y T08: cada posición referencia exactamente un hito o una parada. Las referencias
+  reutilizan las claves de esos catálogos y se guardan directamente en la posición
+  del itinerario. Un lugar puede aparecer en distintas rutas o repetirse en posiciones
+  intermedias. M11 compara los lugares de los extremos y exige que sean distintos.
+- T05 y M14: la ruta tiene al menos una vía e incluye la vía de cada parada del itinerario.
+- M12, M13, M15 y M21: duración positiva, dificultad válida, ningún hito cerrado
+  permanentemente y al menos un modo compatible por vía en rutas dinámicas.
+
+`validar_ruta` comprueba las reglas cruzadas con triggers diferidos. Cambios en
+hitos, paradas y modos de las vías también revalidan las rutas afectadas. Los cambios
+que pueden invalidar itinerarios se serializan con un bloqueo transaccional.
+El procedimiento `reemplazar_itinerario` guarda las posiciones a partir del orden
+recibido. La API invoca ese procedimiento en la misma transacción que el resto de la ruta.
+
+Si ya existe una base local con una versión anterior, crea una base de desarrollo nueva
+antes de aplicar los scripts. Para PGlite, detén la aplicación y renombra `.pglite`
+para conservar la copia anterior. `npm run dev:local` inicializa la base nueva.
+
 ## Verificación automatizada
 
 `db:check` aplica los tres scripts sobre PGlite (PostgreSQL compilado a WebAssembly) y prueba
 que cada restricción acepte lo válido y rechace lo inválido:
 
 ```bash
-npm run db:check     # 57 comprobaciones sobre el esquema
-npm run api:check    # 36 comprobaciones de la API contra Next + PGlite
+npm run db:check     # 69 comprobaciones sobre el esquema
+npm run api:check    # 44 comprobaciones de la API contra Next + PGlite
 ```
 
-`db:check` cubre el esquema completo, incluidos los actores. Además, los tres scripts se
+`db:check` cubre el esquema completo, incluidas las reglas de rutas e itinerarios. Además, los tres scripts se
 aplicaron contra PostgreSQL 17.10 instalado (clúster temporal en el puerto 55433) el 25/11:
-la base queda con 22 tablas y la semilla completa.
+esa versión contenía 22 tablas. Las seis tablas de Rutas se verificaron con PGlite.
 
 `npm run dev:local` usa el mismo motor con almacenamiento en `./.pglite` para desarrollar sin
 instalar PostgreSQL. No reemplaza la entrega: sirve para no bloquear el trabajo del back.
@@ -89,6 +118,12 @@ instalar PostgreSQL. No reemplaza la entrega: sirve para no bloquear el trabajo 
 | GET | `/api/hitos/:clave` | Ficha por clave compuesta. |
 | PUT | `/api/hitos/:clave` | Actualización completa; puede cambiar la clave (cascada). |
 | DELETE | `/api/hitos/:clave` | Baja con borrado en cascada de hijos. |
+| GET | `/api/rutas/catalogos` | Municipios, categorías, puntos de itinerario, vías, guías y creadores. |
+| GET / POST | `/api/rutas` | Listado y alta transaccional de rutas. |
+| GET / PUT / DELETE | `/api/rutas/:clave` | Consulta, edición (incluye reordenamiento) y baja. |
+
+En Rutas, el campo `id` es la clave compuesta serializada como arreglo JSON.
+El cliente usa `encodeURIComponent(id)` al colocarlo en la URL.
 
 La clave de un hito se arma con sus cuatro columnas separadas por `~`, codificadas para URL:
 `Plaza%20Bol%C3%ADvar~Catedral~Libertador~Distrito%20Capital`. La API devuelve ese valor en el
@@ -101,9 +136,6 @@ respuesta, así que un rechazo de la base se puede rastrear hasta la regla del E
 
 ## Siguiente iteración
 
-1. Rutas: `ruta`, `fija`, `dinamica`, `dinamica_preferencia_transporte`, `punto_itinerario`,
-   `ruta_punto`, `ruta_via`, `ruta_guia`, `recorrido` (T04–T08, M10–M21).
-2. Comercial, monitoreo y comunidad: `experiencia`, `experiencia_incluye_hito`, `credencial`,
-   `incidencia`, `afectable`, `evaluacion`, `evaluable`, `visita` (T12–T18, R22–R46).
-3. Procedimientos, funciones de los reportes R-01 a R-08 y seguridad (roles, cuentas y
-   privilegios).
+1. Comercial, monitoreo y comunidad: experiencias, credenciales, incidencias,
+   evaluaciones, recorridos y visitas.
+2. Funciones de los reportes R-01 a R-08 y seguridad (roles, cuentas y privilegios).

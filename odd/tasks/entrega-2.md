@@ -48,7 +48,7 @@ y el enlace al repositorio dentro del plazo.
 | T01 | Probar los scripts contra PostgreSQL 17 real y actualizar el README | S2, S7 | Edwin | 24/11 | hecho — PostgreSQL 17.10 en clúster temporal y README actualizado |
 | T02 | Movilidad y punto de anclaje: 5 relaciones, R09 y R16–R20 | S3, S4 | Edwin | 24/11 | hecho — `db:check` 36/36 |
 | T03 | Actores: 9 relaciones, T09–T11, T19, M46 | S3, S4 | Edwin | 25/11 | hecho — `db:check` 57/57 |
-| T04 | Rutas: 9 relaciones, T04–T08, M10–M15, M21 | S3, S4 | Axel | 26/11 | pendiente |
+| T04 | Rutas e itinerarios: T04–T08, M10–M15 y M21 | S3, S4 | Axel | 26/11 | hecho: esquema, API y pantalla; Recorrido pasa a T06 |
 | T05 | Comercial: experiencia, experiencia_incluye_hito y credencial, R22–R32 | S3, S4 | Axel | 27/11 | pendiente |
 | T06 | Monitoreo y comunidad: incidencia, evaluación, recorrido y visita, R33–R45, M34, M36–M37 | S3, S4 | Axel | 27–28/11 | pendiente |
 | T07 | Procedimientos y funciones de negocio | S3, S4 | Edwin, Axel | 29/11 | pendiente |

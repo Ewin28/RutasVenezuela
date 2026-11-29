@@ -28,27 +28,6 @@ export type Hito = {
   horarios: Horario[];
 };
 
-export type TipoRuta = "Fija" | "Dinámica";
-export type Dificultad = "Baja" | "Media" | "Alta";
-
-export type PuntoItinerario = {
-  id: string;
-  orden: number;
-  nombre: string;
-  clase: "Hito" | "Parada";
-};
-
-export type Ruta = {
-  id: string;
-  nombre: string;
-  tipo: TipoRuta;
-  duracionMin: number;
-  mejorHorario: string;
-  dificultad: Dificultad;
-  guias: string[];
-  itinerario: PuntoItinerario[];
-};
-
 export type Severidad = "Bajo" | "Medio" | "Crítico";
 export type EstadoIncidencia = "Preliminar" | "Activa" | "Resuelta";
 

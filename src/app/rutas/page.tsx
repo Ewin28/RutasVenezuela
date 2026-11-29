@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card, Panel } from "@/components/ui/Card";
 import { Chip, ChipGroup, MultiChipGroup } from "@/components/ui/Chip";
@@ -8,132 +8,187 @@ import { DataTable, type Column } from "@/components/ui/DataTable";
 import { ActionButton, DetailGrid } from "@/components/ui/Detail";
 import { Field, SelectInput, TextInput } from "@/components/ui/Field";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { apiGet, apiSend, describeApiError } from "@/lib/apiClient";
 import {
-  DIFICULTADES,
-  GUIA_OPTIONS,
-  rutasSeed,
-} from "@/lib/data/rutas";
-import { nextId } from "@/lib/id";
-import type { Ruta } from "@/lib/types";
-import { useForm, useRows } from "@/lib/useRows";
+  DIFICULTADES, MODOS_RUTA, TIPOS_RUTA,
+  type CatalogosRuta, type OpcionRuta, type PuntoRuta, type Ruta, type RutaDatos,
+} from "@/lib/rutas";
+import { useForm } from "@/lib/useRows";
 
-const emptyRuta: Ruta = {
-  id: "",
-  nombre: "",
-  tipo: "Fija",
-  duracionMin: 0,
-  mejorHorario: "08:00",
-  dificultad: "Baja",
-  guias: [],
-  itinerario: [],
+const rutaVacia: RutaDatos = {
+  nombre: "", municipio: "", estado: "", tipo: "Fija",
+  duracionMin: 0, mejorHorario: "08:00", dificultad: "Baja",
+  creador: "", categorias: [], vias: [], guias: [], preferencias: [], itinerario: [],
 };
 
+function Opciones({ opciones, placeholder }: { opciones: OpcionRuta[]; placeholder: string }) {
+  return (
+    <>
+      <option value="">{placeholder}</option>
+      {opciones.map(({ id, nombre }) => <option key={id} value={id}>{nombre}</option>)}
+    </>
+  );
+}
+
+function SeleccionMultiple({
+  opciones, valores, onToggle,
+}: { opciones: OpcionRuta[]; valores: string[]; onToggle: (id: string) => void }) {
+  return (
+    <div className="max-h-32 space-y-1 overflow-auto">
+      {opciones.map(({ id, nombre }) => (
+        <label key={id} className="flex items-center gap-2 text-[11px] text-ink-soft">
+          <input type="checkbox" checked={valores.includes(id)} onChange={() => onToggle(id)} />
+          {nombre}
+        </label>
+      ))}
+    </div>
+  );
+}
+
 export default function RutasPage() {
-  const list = useRows<Ruta>(rutasSeed);
-  const form = useForm<Ruta>(emptyRuta);
+  const form = useForm(rutaVacia);
+  const [rows, setRows] = useState<Ruta[]>([]);
+  const [catalogos, setCatalogos] = useState<CatalogosRuta | null>(null);
+  const [cargando, setCargando] = useState(true);
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState("");
+  const [aviso, setAviso] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [selected, setSelected] = useState<Ruta | null>(null);
-  const [puntoNombre, setPuntoNombre] = useState("");
-  const [puntoClase, setPuntoClase] = useState<"Hito" | "Parada">("Hito");
-
+  const [clase, setClase] = useState<PuntoRuta["clase"]>("Hito");
+  const [puntoId, setPuntoId] = useState("");
   const [filterTipo, setFilterTipo] = useState("");
-  const [filterDificultad, setFilterDificultad] = useState("");
+  const [filterCategoria, setFilterCategoria] = useState("");
 
-  const rows = list.rows.filter(
-    (ruta) =>
-      (!filterTipo || ruta.tipo === filterTipo) &&
-      (!filterDificultad || ruta.dificultad === filterDificultad),
-  );
+  const cargar = useCallback(async () => {
+    setCargando(true);
+    setError("");
+    try {
+      const [rutas, opciones] = await Promise.all([
+        apiGet<{ data: Ruta[] }>("/api/rutas"),
+        apiGet<{ data: CatalogosRuta }>("/api/rutas/catalogos"),
+      ]);
+      setRows(rutas.data);
+      setCatalogos(opciones.data);
+    } catch (err) {
+      setError(describeApiError(err));
+    } finally {
+      setCargando(false);
+    }
+  }, []);
 
-  function toggleGuia(guia: string) {
-    const current = form.values.guias;
-    form.set(
-      "guias",
-      current.includes(guia)
-        ? current.filter((item) => item !== guia)
-        : [...current, guia],
-    );
+  useEffect(() => { void cargar(); }, [cargar]);
+
+  const values = form.values;
+  const puntos = clase === "Hito" ? catalogos?.hitos ?? [] : catalogos?.paradas ?? [];
+  const canEdit = Boolean(catalogos) && !cargando && !ocupado;
+  const rutasFiltradas = rows.filter((ruta) =>
+    (!filterTipo || ruta.tipo === filterTipo) &&
+    (!filterCategoria || ruta.categorias.includes(filterCategoria)));
+
+  function toggle(campo: "guias" | "vias" | "categorias" | "preferencias", id: string) {
+    const actual = values[campo];
+    form.set(campo, actual.includes(id) ? actual.filter((item) => item !== id) : [...actual, id]);
   }
 
   function addPunto() {
-    const nombre = puntoNombre.trim();
-    if (!nombre) return;
-    const itinerario = [
-      ...form.values.itinerario,
-      { id: nextId("PIT"), orden: form.values.itinerario.length + 1, nombre, clase: puntoClase },
-    ];
-    form.setValues({ ...form.values, itinerario });
-    setPuntoNombre("");
-  }
-
-  function removePunto(id: string) {
+    if (!puntos.some(({ id }) => id === puntoId)) return;
+    const via = clase === "Parada" ? catalogos?.paradas.find(({ id }) => id === puntoId)?.via : undefined;
     form.setValues({
-      ...form.values,
-      itinerario: form.values.itinerario
-        .filter((punto) => punto.id !== id)
-        .map((punto, index) => ({ ...punto, orden: index + 1 })),
+      ...values,
+      itinerario: [...values.itinerario, { clase, id: puntoId }],
+      vias: via && !values.vias.includes(via) ? [...values.vias, via] : values.vias,
     });
+    setPuntoId("");
   }
 
-  function save(event: React.FormEvent) {
-    event.preventDefault();
-    if (!form.values.nombre.trim()) return;
-    if (editingId) {
-      list.update({ ...form.values, id: editingId });
-    } else {
-      list.add({ ...form.values, id: nextId("RUT") });
-    }
-    cancel();
+  function moverPunto(indice: number, paso: -1 | 1) {
+    const itinerario = [...values.itinerario];
+    const destino = indice + paso;
+    if (destino < 0 || destino >= itinerario.length) return;
+    [itinerario[indice], itinerario[destino]] = [itinerario[destino], itinerario[indice]];
+    form.set("itinerario", itinerario);
   }
 
   function cancel() {
     form.reset();
     setEditingId(null);
-    setPuntoNombre("");
+    setPuntoId("");
   }
 
   function edit(ruta: Ruta) {
     form.load(ruta);
     setEditingId(ruta.id);
     setSelected(null);
+    setError("");
+    setAviso("");
+    setPuntoId("");
+  }
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    if (!canEdit) return;
+    setError("");
+    setAviso("");
+    setOcupado(true);
+    try {
+      const path = editingId ? `/api/rutas/${encodeURIComponent(editingId)}` : "/api/rutas";
+      const { data } = await apiSend<{ data: Ruta }>(path, editingId ? "PUT" : "POST", values);
+      setRows((actual) => [...actual.filter((ruta) => ruta.id !== editingId), data]);
+      setSelected(data);
+      setAviso(editingId ? "Cambios guardados." : "Ruta creada.");
+      cancel();
+    } catch (err) {
+      setError(describeApiError(err));
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  async function borrar(ruta: Ruta) {
+    if (!canEdit || !window.confirm(`¿Borrar la ruta «${ruta.nombre}» y su itinerario?`)) return;
+    setOcupado(true);
+    setError("");
+    setAviso("");
+    try {
+      await apiSend(`/api/rutas/${encodeURIComponent(ruta.id)}`, "DELETE");
+      setRows((actual) => actual.filter(({ id }) => id !== ruta.id));
+      if (selected?.id === ruta.id) setSelected(null);
+      if (editingId === ruta.id) cancel();
+      setAviso("Ruta borrada.");
+    } catch (err) {
+      setError(describeApiError(err));
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  function nombrePunto(punto: PuntoRuta) {
+    const opciones = punto.clase === "Hito" ? catalogos?.hitos : catalogos?.paradas;
+    return opciones?.find(({ id }) => id === punto.id)?.nombre ?? punto.id;
+  }
+
+  function nombres(ids: string[], opciones: OpcionRuta[] = []) {
+    return ids.map((id) => opciones.find((opcion) => opcion.id === id)?.nombre ?? id).join(", ");
   }
 
   const columns: Column<Ruta>[] = [
     { key: "nombre", header: "Nombre", value: (ruta) => ruta.nombre },
+    { key: "origen", header: "Municipio de origen", value: (ruta) => `${ruta.municipio}, ${ruta.estado}` },
+    { key: "tipo", header: "Tipo", value: (ruta) => ruta.tipo, cell: (ruta) => <Chip>{ruta.tipo}</Chip> },
     {
-      key: "tipo",
-      header: "Tipo",
-      value: (ruta) => ruta.tipo,
-      cell: (ruta) => <Chip>{ruta.tipo}</Chip>,
-    },
-    {
-      key: "duracionMin",
-      header: "Duración",
-      value: (ruta) => ruta.duracionMin,
+      key: "duracion", header: "Duración", value: (ruta) => ruta.duracionMin,
       cell: (ruta) => `${ruta.duracionMin} min`,
     },
     { key: "dificultad", header: "Dificultad", value: (ruta) => ruta.dificultad },
+    { key: "categorias", header: "Categorías", value: (ruta) => ruta.categorias.join(", ") },
     {
-      key: "guias",
-      header: "Guías",
-      value: (ruta) => ruta.guias.length,
-      cell: (ruta) =>
-        ruta.guias.length === 0
-          ? "—"
-          : `${ruta.guias.length} guía${ruta.guias.length === 1 ? "" : "s"}`,
-    },
-    {
-      key: "acciones",
-      header: "Acciones",
-      sortable: false,
-      value: () => "",
+      key: "acciones", header: "Acciones", sortable: false, value: () => "",
       cell: (ruta) => (
         <div className="flex gap-2">
           <ActionButton onClick={() => setSelected(ruta)}>Ver</ActionButton>
-          <ActionButton onClick={() => edit(ruta)}>Editar</ActionButton>
-          <ActionButton tone="danger" onClick={() => list.remove(ruta.id)}>
-            Borrar
-          </ActionButton>
+          <ActionButton disabled={!canEdit} onClick={() => edit(ruta)}>Editar</ActionButton>
+          <ActionButton disabled={!canEdit} tone="danger" onClick={() => void borrar(ruta)}>Borrar</ActionButton>
         </div>
       ),
     },
@@ -141,212 +196,183 @@ export default function RutasPage() {
 
   return (
     <div>
-      <PageHeader
-        title="Módulo: Ruta turística"
-        description="Alta de ruta fija o dinámica, armado del itinerario ordenado y asignación de guías."
-      />
+      <PageHeader title="Módulo: Ruta turística" description="Crea rutas y ordena sus hitos y paradas." />
+      {cargando && <p className="mb-3 text-sm" role="status">Cargando rutas y catálogos…</p>}
+      {error && (
+        <div className="mb-3 flex items-center gap-2 rounded-sm border border-rose-200 bg-rose-50 p-2 text-sm text-rose-800">
+          <p role="alert">{error}</p>
+          {!catalogos && <Button variant="secondary" onClick={() => void cargar()}>Reintentar</Button>}
+        </div>
+      )}
+      {aviso && <p className="mb-3 text-sm text-ink" role="status">{aviso}</p>}
 
       <Card className="p-4">
         <div className="grid gap-4 lg:grid-cols-[minmax(0,330px)_minmax(0,1fr)]">
-          <Panel label="Formulario">
-            <form onSubmit={save} className="space-y-2.5">
-              <Field label="Nombre" htmlFor="ruta-nombre">
-                <TextInput
-                  id="ruta-nombre"
-                  value={form.values.nombre}
-                  onChange={(event) => form.set("nombre", event.target.value)}
-                  placeholder="Ruta del Cacao – Sucre"
-                />
-              </Field>
-
-              <Field label="Tipo">
-                <ChipGroup
-                  ariaLabel="Tipo de ruta"
-                  options={["Fija", "Dinámica"] as const}
-                  value={form.values.tipo}
-                  onChange={(tipo) => form.set("tipo", tipo)}
-                />
-              </Field>
-
-              <div className="grid grid-cols-2 gap-2">
-                <Field label="Duración estimada (min)" htmlFor="ruta-duracion">
-                  <TextInput
-                    id="ruta-duracion"
-                    type="number"
-                    min={1}
-                    value={form.values.duracionMin || ""}
-                    onChange={(event) =>
-                      form.set("duracionMin", Number(event.target.value))
-                    }
-                    placeholder="180"
-                  />
+          <Panel label={editingId ? "Editar ruta" : "Nueva ruta"}>
+            <form onSubmit={save}>
+              <fieldset disabled={!canEdit} className="min-w-0 space-y-2.5 disabled:opacity-60">
+                <Field label="Nombre" htmlFor="ruta-nombre">
+                  <TextInput id="ruta-nombre" required maxLength={80} value={values.nombre}
+                    onChange={(event) => form.set("nombre", event.target.value)} />
                 </Field>
-                <Field label="Mejor horario de inicio" htmlFor="ruta-horario">
-                  <TextInput
-                    id="ruta-horario"
-                    type="time"
-                    value={form.values.mejorHorario}
-                    onChange={(event) => form.set("mejorHorario", event.target.value)}
-                  />
-                </Field>
-              </div>
-
-              <Field label="Nivel de dificultad">
-                <SelectInput
-                  value={form.values.dificultad}
-                  onChange={(event) =>
-                    form.set("dificultad", event.target.value as Ruta["dificultad"])
-                  }
-                >
-                  {DIFICULTADES.map((dificultad) => (
-                    <option key={dificultad} value={dificultad}>
-                      {dificultad}
-                    </option>
-                  ))}
-                </SelectInput>
-              </Field>
-
-              <Field label="Guía(s) que acompañan">
-                <MultiChipGroup
-                  ariaLabel="Guías que acompañan la ruta"
-                  options={GUIA_OPTIONS}
-                  values={form.values.guias}
-                  onToggle={toggleGuia}
-                />
-              </Field>
-
-              <Field label="Itinerario (hitos / paradas en orden)">
-                <ol className="space-y-1 text-[11px] text-ink-soft">
-                  {form.values.itinerario.length === 0 ? (
-                    <li className="text-[10.5px] italic text-muted-soft">
-                      Sin puntos todavía.
-                    </li>
-                  ) : (
-                    form.values.itinerario.map((punto) => (
-                      <li key={punto.id} className="flex items-center gap-1.5">
-                        <span className="text-muted-soft">{punto.orden}.</span>
-                        <span className="flex-1">
-                          {punto.nombre} <span className="text-muted-soft">({punto.clase})</span>
-                        </span>
-                        <ActionButton tone="danger" onClick={() => removePunto(punto.id)}>
-                          Quitar
-                        </ActionButton>
-                      </li>
-                    ))
-                  )}
-                </ol>
-                <div className="mt-1.5 flex gap-1.5">
-                  <TextInput
-                    aria-label="Nombre del punto"
-                    className="h-7 text-[11px]"
-                    value={puntoNombre}
-                    onChange={(event) => setPuntoNombre(event.target.value)}
-                    placeholder="Nombre del punto"
-                  />
-                  <SelectInput
-                    aria-label="Clase de punto"
-                    className="h-7 w-20 text-[11px]"
-                    value={puntoClase}
-                    onChange={(event) =>
-                      setPuntoClase(event.target.value as "Hito" | "Parada")
-                    }
-                  >
-                    <option value="Hito">Hito</option>
-                    <option value="Parada">Parada</option>
-                  </SelectInput>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    className="h-7 px-2 text-[10px]"
-                    onClick={addPunto}
-                  >
-                    + punto
-                  </Button>
+                <div className="grid grid-cols-2 gap-2">
+                  <Field label="Estado de origen" htmlFor="ruta-estado">
+                    <SelectInput id="ruta-estado" required value={values.estado}
+                      onChange={(event) => form.setValues({ ...values, estado: event.target.value, municipio: "" })}>
+                      <Opciones opciones={(catalogos?.estados ?? []).map((estado) => ({ id: estado, nombre: estado }))}
+                        placeholder="Selecciona" />
+                    </SelectInput>
+                  </Field>
+                  <Field label="Municipio de origen" htmlFor="ruta-municipio">
+                    <SelectInput id="ruta-municipio" required value={values.municipio} disabled={!values.estado}
+                      onChange={(event) => form.set("municipio", event.target.value)}>
+                      <Opciones opciones={(catalogos?.municipios ?? [])
+                        .filter((municipio) => municipio.nombreEstado === values.estado)
+                        .map(({ nombreMunicipio }) => ({ id: nombreMunicipio, nombre: nombreMunicipio }))}
+                        placeholder="Selecciona" />
+                    </SelectInput>
+                  </Field>
                 </div>
-              </Field>
-
-              <div className="flex gap-2 pt-1">
-                <Button type="submit">{editingId ? "Guardar cambios" : "Guardar"}</Button>
-                <Button type="button" variant="secondary" onClick={cancel}>
-                  Cancelar
-                </Button>
-              </div>
+                <Field label="Tipo">
+                  <ChipGroup ariaLabel="Tipo de ruta" options={TIPOS_RUTA} value={values.tipo}
+                    onChange={(tipo) => form.setValues({
+                      ...values, tipo, ...(tipo === "Fija" ? { creador: "", preferencias: [] } : {}),
+                    })} />
+                </Field>
+                {values.tipo === "Dinámica" && (
+                  <>
+                    <Field label="Visitante creador" htmlFor="ruta-creador">
+                      <SelectInput id="ruta-creador" required value={values.creador}
+                        onChange={(event) => form.set("creador", event.target.value)}>
+                        <Opciones opciones={catalogos?.visitantes ?? []} placeholder="Selecciona un visitante" />
+                      </SelectInput>
+                    </Field>
+                    <Field label="Preferencias de transporte">
+                      <MultiChipGroup ariaLabel="Preferencias de transporte" options={MODOS_RUTA}
+                        values={values.preferencias} onToggle={(modo) => toggle("preferencias", modo)} />
+                    </Field>
+                  </>
+                )}
+                <div className="grid grid-cols-2 gap-2">
+                  <Field label="Duración (min)" htmlFor="ruta-duracion">
+                    <TextInput id="ruta-duracion" type="number" required min={1} max={2147483647}
+                      value={values.duracionMin || ""} onChange={(event) => form.set("duracionMin", Number(event.target.value))} />
+                  </Field>
+                  <Field label="Mejor hora de inicio" htmlFor="ruta-horario">
+                    <TextInput id="ruta-horario" type="time" required value={values.mejorHorario}
+                      onChange={(event) => form.set("mejorHorario", event.target.value)} />
+                  </Field>
+                </div>
+                <Field label="Dificultad" htmlFor="ruta-dificultad">
+                  <SelectInput id="ruta-dificultad" value={values.dificultad}
+                    onChange={(event) => form.set("dificultad", event.target.value as Ruta["dificultad"])}>
+                    {DIFICULTADES.map((dificultad) => <option key={dificultad}>{dificultad}</option>)}
+                  </SelectInput>
+                </Field>
+                <Field label="Categorías">
+                  <MultiChipGroup ariaLabel="Categorías" options={catalogos?.categorias ?? []}
+                    values={values.categorias} onToggle={(categoria) => toggle("categorias", categoria)} />
+                </Field>
+                <Field label="Guías">
+                  <SeleccionMultiple opciones={catalogos?.guias ?? []} valores={values.guias}
+                    onToggle={(id) => toggle("guias", id)} />
+                </Field>
+                <Field label="Vías que transita">
+                  <SeleccionMultiple opciones={catalogos?.vias.map((via) => ({
+                    ...via,
+                    nombre: values.tipo === "Dinámica" ? `${via.nombre} · ${via.modos.join(", ")}` : via.nombre,
+                  })) ?? []} valores={values.vias} onToggle={(id) => toggle("vias", id)} />
+                </Field>
+                <Field label="Itinerario">
+                  {values.itinerario.length === 0 && (
+                    <p className="text-[11px] text-muted-soft">Agrega al menos dos puntos.</p>
+                  )}
+                  <ol className="space-y-1 text-[11px] text-ink-soft">
+                    {values.itinerario.map((punto, index) => (
+                      <li key={index} className="flex items-center gap-1.5">
+                        <span className="flex-1">{index + 1}. {nombrePunto(punto)} ({punto.clase})</span>
+                        <ActionButton disabled={index === 0} title={`Subir punto ${index + 1}`}
+                          onClick={() => moverPunto(index, -1)}>Subir</ActionButton>
+                        <ActionButton disabled={index === values.itinerario.length - 1} title={`Bajar punto ${index + 1}`}
+                          onClick={() => moverPunto(index, 1)}>Bajar</ActionButton>
+                        <ActionButton tone="danger" title={`Quitar punto ${index + 1}`}
+                          onClick={() => form.set("itinerario", values.itinerario.filter((_, i) => i !== index))}>Quitar</ActionButton>
+                      </li>
+                    ))}
+                  </ol>
+                  <div className="mt-2 grid grid-cols-[4.5rem_minmax(0,1fr)_auto] gap-1.5">
+                    <SelectInput aria-label="Clase de punto" value={clase}
+                      onChange={(event) => {
+                        setClase(event.target.value as PuntoRuta["clase"]);
+                        setPuntoId("");
+                      }}>
+                      <option>Hito</option>
+                      <option>Parada</option>
+                    </SelectInput>
+                    <SelectInput aria-label="Punto del itinerario" value={puntoId}
+                      onChange={(event) => setPuntoId(event.target.value)}>
+                      <Opciones opciones={puntos} placeholder="Selecciona" />
+                    </SelectInput>
+                    <Button type="button" variant="secondary" onClick={addPunto} disabled={!puntoId}>Agregar</Button>
+                  </div>
+                </Field>
+                <div className="flex gap-2 pt-1">
+                  <Button type="submit">{editingId ? "Guardar cambios" : "Guardar ruta"}</Button>
+                  <Button type="button" variant="secondary" onClick={cancel}>Cancelar</Button>
+                </div>
+              </fieldset>
             </form>
           </Panel>
 
           <Panel label="Listado">
-            <DataTable
-              rows={rows}
-              rowKey={(ruta) => ruta.id}
-              columns={columns}
-              searchText={(ruta) => `${ruta.nombre} ${ruta.tipo} ${ruta.dificultad}`}
-              searchPlaceholder="Buscar por nombre…"
-              pageSize={5}
-              hint="Filtro por tipo (fija/dinámica) y dificultad; paginado y orden por columna."
+            <DataTable rows={rutasFiltradas} rowKey={(ruta) => ruta.id} columns={columns} pageSize={5}
+              searchText={(ruta) => [
+                ruta.nombre, ruta.municipio, ruta.estado, ruta.tipo, ruta.dificultad, ...ruta.categorias,
+                ...ruta.itinerario.map((punto) => punto.nombre),
+              ].join(" ")}
+              searchPlaceholder="Buscar por ruta, origen o punto…"
               filters={
                 <>
-                  <SelectInput
-                    aria-label="Filtrar por tipo"
-                    className="h-8 w-28 text-[11px]"
-                    value={filterTipo}
-                    onChange={(event) => setFilterTipo(event.target.value)}
-                  >
-                    <option value="">Tipo</option>
-                    <option value="Fija">Fija</option>
-                    <option value="Dinámica">Dinámica</option>
+                  <SelectInput aria-label="Filtrar por tipo" className="w-28" value={filterTipo}
+                    onChange={(event) => setFilterTipo(event.target.value)}>
+                    <option value="">Todos los tipos</option>
+                    {TIPOS_RUTA.map((tipo) => <option key={tipo}>{tipo}</option>)}
                   </SelectInput>
-                  <SelectInput
-                    aria-label="Filtrar por dificultad"
-                    className="h-8 w-28 text-[11px]"
-                    value={filterDificultad}
-                    onChange={(event) => setFilterDificultad(event.target.value)}
-                  >
-                    <option value="">Dificultad</option>
-                    {DIFICULTADES.map((dificultad) => (
-                      <option key={dificultad} value={dificultad}>
-                        {dificultad}
-                      </option>
-                    ))}
+                  <SelectInput aria-label="Filtrar por categoría" className="w-32" value={filterCategoria}
+                    onChange={(event) => setFilterCategoria(event.target.value)}>
+                    <Opciones opciones={(catalogos?.categorias ?? []).map((nombre) => ({ id: nombre, nombre }))}
+                      placeholder="Todas las categorías" />
                   </SelectInput>
                 </>
-              }
-            />
+              } />
+            {selected && (
+              <div className="mt-4 border-t border-line pt-3">
+                <Panel label={selected.nombre}>
+                  <DetailGrid items={[
+                    { label: "Origen", value: `${selected.municipio}, ${selected.estado}` },
+                    { label: "Tipo", value: selected.tipo },
+                    { label: "Duración", value: `${selected.duracionMin} min` },
+                    { label: "Mejor hora de inicio", value: selected.mejorHorario },
+                    { label: "Categorías", value: selected.categorias.join(", ") },
+                    { label: "Guías", value: nombres(selected.guias, catalogos?.guias) },
+                    { label: "Vías", value: nombres(selected.vias, catalogos?.vias) },
+                    ...(selected.tipo === "Dinámica" ? [
+                      { label: "Visitante creador", value: nombres([selected.creador], catalogos?.visitantes) },
+                      { label: "Preferencias", value: selected.preferencias.join(", ") },
+                    ] : []),
+                  ]} />
+                  <ol className="mt-3 list-decimal space-y-1 pl-5 text-[11.5px] text-ink-soft" aria-label="Itinerario">
+                    {selected.itinerario.map((punto, index) => (
+                      <li key={index}>{punto.nombre} ({punto.clase})</li>
+                    ))}
+                  </ol>
+                  <Button className="mt-3" variant="secondary" onClick={() => setSelected(null)}>Cerrar ficha</Button>
+                </Panel>
+              </div>
+            )}
           </Panel>
         </div>
       </Card>
-
-      {selected ? (
-        <Card className="mt-4 p-4">
-          <Panel label={`Ficha de la ruta · ${selected.nombre}`}>
-            <DetailGrid
-              items={[
-                { label: "Tipo", value: <Chip>{selected.tipo}</Chip> },
-                { label: "Duración", value: `${selected.duracionMin} min` },
-                { label: "Mejor horario", value: selected.mejorHorario },
-                { label: "Dificultad", value: selected.dificultad },
-                {
-                  label: "Guías",
-                  value: selected.guias.length === 0 ? "Sin guías" : selected.guias.join(", "),
-                },
-                {
-                  label: "Itinerario",
-                  value:
-                    selected.itinerario.length === 0
-                      ? "Sin puntos"
-                      : selected.itinerario
-                          .map((punto) => `${punto.orden}. ${punto.nombre} (${punto.clase})`)
-                          .join(" · "),
-                },
-              ]}
-            />
-            <div className="mt-3 flex gap-2 border-t border-line pt-2">
-              <Button variant="secondary" onClick={() => setSelected(null)}>
-                Cerrar ficha
-              </Button>
-            </div>
-          </Panel>
-        </Card>
-      ) : null}
     </div>
   );
 }

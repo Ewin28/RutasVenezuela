@@ -135,8 +135,8 @@ npm start
 | `npm run build` | Build de producción y prerender de las pantallas. | — |
 | `npm start` | Sirve el build de producción. | `npm run build` antes. |
 | `npm run typecheck` | TypeScript estricto sin emitir archivos. | — |
-| `npm run db:check` | Aplica los tres SQL en PGlite y prueba cada restricción (57 casos). | — |
-| `npm run api:check` | Levanta PGlite + `next start` y ejerce la API (36 casos). | `npm run build` antes. |
+| `npm run db:check` | Aplica los tres SQL en PGlite y prueba cada restricción (69 casos). | — |
+| `npm run api:check` | Levanta PGlite + `next start` y ejerce la API (44 casos). | `npm run build` antes. |
 
 ## Pantallas
 
@@ -144,7 +144,7 @@ npm start
 | --- | --- | --- |
 | `/` | Panel inicial | Datos en memoria. |
 | `/patrimonio/hitos` | 3.1 Hito turístico | **Persiste en PostgreSQL** (listar, crear, editar, borrar). |
-| `/rutas` | 3.2 Ruta turística | Datos en memoria. |
+| `/rutas` | 3.2 Ruta turística | Persiste en PostgreSQL e incluye itinerarios ordenados, categorías, vías y guías. |
 | `/monitoreo/incidencias` | 3.3 Incidencia | Datos en memoria. |
 | `/comercial/credenciales` | 3.4 Credencial digital | Datos en memoria. |
 | `/comunidad/evaluaciones` | 3.5 Evaluación | Datos en memoria. |
@@ -247,7 +247,7 @@ regla del ERE que lo origina.
 Los scripts se aplican siempre en este orden: `01_drop.sql` → `02_schema.sql` →
 `03_seed.sql`. El detalle de cada tabla y restricción está en [`db/README.md`](db/README.md).
 
-Tablas de esta iteración: las 22 del esquema (territorio, patrimonio, movilidad y actores).
+El esquema actual incluye 28 tablas de territorio, patrimonio, movilidad, actores y rutas.
 El detalle está en [`db/README.md`](db/README.md).
 
 Restricciones implementadas: R01–R05, R07–R09, R16–R20, T09–T11, T19 y M01–M05,
@@ -260,30 +260,28 @@ una transacción.
 
 ```bash
 npm run typecheck     # TypeScript estricto
-npm run db:check      # 57/57 restricciones sobre el esquema
+npm run db:check      # 69/69 comprobaciones del esquema
 npm run build         # build de producción
-npm run api:check     # 36/36 casos de la API (requiere el build anterior)
+npm run api:check     # 44/44 casos de la API (requiere el build anterior)
 ```
 
 `db:check` y `api:check` usan PGlite, el mismo motor PostgreSQL compilado a WebAssembly.
-Además, los tres scripts se aplicaron contra **PostgreSQL 17.10 instalado** el 25/11: la base
-queda con 22 tablas, la semilla completa y las restricciones de actores activas.
+La versión del esquema del 25/11 se probó además en **PostgreSQL 17.10 instalado**. Esta ampliación de Rutas se verificó con PGlite.
 
 ## Estado y pendientes
 
 Hecho:
 
 - Documentación de la Primera Entrega en `docs/`.
-- Front de los módulos 3.1–3.5 y reportes 3.6–3.8 con datos de ejemplo.
+- Pantallas de los módulos 3.1–3.5 y reportes 3.6–3.8.
 - Esquema PostgreSQL de territorio, patrimonio, movilidad y actores, con sus restricciones.
-- API de hitos y catálogos, con el módulo Hito ya persistente.
-- Verificación automática del esquema (57 casos) y de la API (36 casos).
-- Prueba de los tres scripts contra PostgreSQL 17.10 instalado.
+- Hitos y Rutas conectados a PostgreSQL mediante sus propias API y catálogos.
+- Verificación automática del esquema (69 casos) y de la API (44 casos).
+- Prueba del esquema del 25/11 contra PostgreSQL 17.10 instalado.
 
 Pendiente:
 
-- Resto de las entidades: Ruta, Punto de itinerario, Experiencia, Credencial, Evaluación,
-  Incidencia y Recorrido (T04–T06).
+- Resto de las entidades: Experiencia, Credencial, Evaluación, Incidencia y Recorrido (T05–T06).
 - Conectar los demás módulos del front a la API.
 - Roles y privilegios a nivel de base (T09) y procedimientos de los reportes R-01 a R-08.
 - Pantallas que el documento pide y que todavía no están.

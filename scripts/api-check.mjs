@@ -335,6 +335,53 @@ try {
         filtro.body.data.every((hito) => hito.categorias.includes("Natural")),
       JSON.stringify(filtro.body?.data?.map((hito) => hito.nombreHito)),
     );
+
+    const opcionesRuta = await call("/api/rutas/catalogos");
+    const catalogo = opcionesRuta.body?.data;
+    const parada = catalogo?.paradas.find((punto) => punto.id === "P-001");
+    const hito = catalogo?.hitos.find((punto) => punto.nombre.startsWith("Plaza Bolívar"));
+    assert("catálogo Ruta: hito existente y parada con vía", opcionesRuta.status === 200 && hito && parada?.via === "V-001");
+    assert("catálogo Ruta: omite hitos cerrados permanentemente",
+      hito && !catalogo.hitos.some((punto) => punto.nombre.startsWith("Antigua Aduana de Coro")));
+
+    if (hito && parada) {
+      const nuevaRuta = {
+        nombre: "Circuito ~ Peña / Caracas", municipio: "Libertador", estado: "Distrito Capital",
+        tipo: "Fija", duracionMin: 90, mejorHorario: "08:30", dificultad: "Baja",
+        categorias: ["Histórico"], vias: [parada.via], guias: ["G-001"],
+        itinerario: [{ clase: "Hito", id: hito.id }, { clase: "Parada", id: parada.id }],
+      };
+      const creada = await send("/api/rutas", "POST", nuevaRuta);
+      assert("POST ruta: crea itinerario mixto ordenado",
+        creada.status === 201 && creada.body?.data?.itinerario?.map((p) => p.clase).join(",") === "Hito,Parada",
+        JSON.stringify(creada));
+      if (creada.status === 201 && creada.body?.data?.id) {
+        const anterior = `/api/rutas/${encodeURIComponent(creada.body.data.id)}`;
+        const leida = await call(anterior);
+        assert("GET ruta: acepta clave con acentos, tilde y barra",
+          leida.status === 200 && leida.body?.data?.itinerario?.[1]?.id === parada.id, JSON.stringify(leida));
+        const invalida = await send(anterior, "PUT", { ...nuevaRuta, vias: ["V-002"] });
+        assert("PUT ruta: M14 revierte todos los cambios",
+          invalida.status === 400 && invalida.body?.error?.constraint === "m14_ruta_via_parada" &&
+          (await call(anterior)).body?.data?.vias?.join(",") === "V-001", JSON.stringify(invalida));
+        const editada = await send(anterior, "PUT", {
+          ...nuevaRuta, nombre: "Circuito Peña renovado", tipo: "Dinámica",
+          creador: "V-12345678", preferencias: ["a pie"], itinerario: [...nuevaRuta.itinerario].reverse(),
+        });
+        assert("PUT ruta: cambia clave y tipo, conserva referencias y reordena",
+          editada.status === 200 && editada.body?.data?.itinerario?.[0]?.id === parada.id &&
+          editada.body?.data?.creador === "V-12345678", JSON.stringify(editada));
+        if (editada.status === 200 && editada.body?.data?.id) {
+          const actual = `/api/rutas/${encodeURIComponent(editada.body.data.id)}`;
+          const listadoRutas = await call("/api/rutas");
+          assert("GET rutas: el orden se conserva tras volver a consultar",
+            listadoRutas.body?.data?.find((ruta) => ruta.id === editada.body.data.id)?.itinerario?.[0]?.id === parada.id &&
+            (await call(anterior)).status === 404);
+          assert("DELETE ruta: borra itinerario y relaciones dependientes",
+            (await send(actual, "DELETE")).status === 204 && (await call(actual)).status === 404);
+        }
+      }
+    }
   }
 } catch (error) {
   record("ejecución sin excepciones", false, String(error?.stack ?? error));
