@@ -6,6 +6,16 @@
 
 SET client_encoding = 'UTF8';
 
+DROP PROCEDURE IF EXISTS canjear_credencial(text, text);
+DROP FUNCTION IF EXISTS verificar_credencial() CASCADE;
+DROP FUNCTION IF EXISTS estado_credencial(text, timestamp);
+DROP FUNCTION IF EXISTS verificar_itinerario_experiencias() CASCADE;
+DROP FUNCTION IF EXISTS verificar_cambio_experiencia() CASCADE;
+DROP FUNCTION IF EXISTS validar_experiencia(integer) CASCADE;
+DROP TABLE IF EXISTS credencial CASCADE;
+DROP TABLE IF EXISTS experiencia_incluye_hito CASCADE;
+DROP TABLE IF EXISTS experiencia CASCADE;
+
 DROP PROCEDURE IF EXISTS reemplazar_itinerario(text, text, text, jsonb);
 DROP FUNCTION IF EXISTS bloquear_cambios_itinerario() CASCADE;
 DROP FUNCTION IF EXISTS verificar_catalogo_en_rutas() CASCADE;

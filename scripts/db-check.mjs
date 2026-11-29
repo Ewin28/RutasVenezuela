@@ -534,6 +534,55 @@ for (const [name, sql, constraint] of [
 }
 
 
+await expectCount("semilla: dos experiencias", "SELECT count(*) FROM experiencia", 2);
+await expectCount("semilla: cada experiencia incluye dos hitos", "SELECT count(*) FROM experiencia_incluye_hito", 4);
+await expectCount("semilla: credencial pasada figura vencida", `SELECT count(*) FROM credencial
+  WHERE codigo = 'CR-DEMO-03' AND estado_credencial(estado, fecha_hora_visita) = 'Vencido'`, 1);
+
+for (const [name, sql, constraint] of [
+  ["M22: el vencimiento debe ser posterior a la activación",
+    "UPDATE experiencia SET fecha_vencimiento = fecha_activacion", "m22_experiencia_vigencia"],
+  ["M25: un código promocional no se repite en fechas solapadas",
+    "UPDATE experiencia SET codigo_promocional = 'CASCO-10' WHERE codigo_promocional = 'CAOBOS-5'",
+    "m25_experiencia_codigo_vigente"],
+  ["M26: el guía debe acompañar la ruta",
+    "UPDATE experiencia SET id_guia = 'G-002' WHERE codigo_promocional = 'CAOBOS-5'", "m26_experiencia_guia"],
+  ["M27: un cambio de ruta no puede sacar un hito de una experiencia",
+    "DELETE FROM ruta_punto WHERE nombre_ruta = 'Bellas Artes y Los Caobos' AND orden = 3",
+    "m27_experiencia_hito_ruta"],
+  ["T14: una experiencia debe tener hitos",
+    "DELETE FROM experiencia_incluye_hito WHERE id_experiencia = (SELECT id_experiencia FROM experiencia WHERE codigo_promocional = 'CAOBOS-5')",
+    "t14_experiencia_hitos"],
+  ["M30: marcar canjeada requiere validador y hora",
+    "UPDATE credencial SET estado = 'Canjeado' WHERE codigo = 'CR-DEMO-01'", "m30_credencial_canje"],
+  ["M31: un canje se rechaza fuera de la fecha de visita",
+    "UPDATE credencial SET estado = 'Canjeado', id_validador = 'VAL-001', fecha_hora_canje = fecha_hora_visita + interval '1 day' WHERE codigo = 'CR-DEMO-01'",
+    "m31_credencial_horario_canje"],
+  ["M31: un canje se rechaza fuera del horario del hito",
+    `UPDATE credencial SET nombre_hito = 'Casa Natal Bolívar', id_experiencia = NULL,
+        estado = 'Canjeado', id_validador = 'VAL-001',
+        fecha_hora_canje = fecha_hora_visita::date + time '03:00'
+      WHERE codigo = 'CR-DEMO-01'`, "m31_credencial_horario_canje"],
+  ["M32: no se emite una credencial para un hito cerrado",
+    `UPDATE credencial SET (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado, id_experiencia) =
+      ('Antigua Aduana de Coro', 'San Gabriel', 'Miranda', 'Falcón', NULL) WHERE codigo = 'CR-DEMO-01'`,
+    "m32_credencial_hito_cerrado"],
+  ["Solo se borra una credencial cancelada",
+    "DELETE FROM credencial WHERE codigo = 'CR-DEMO-02'", "ck_credencial_baja"],
+  ["Canje no reversible",
+    "UPDATE credencial SET estado = 'Emitido', id_validador = NULL, fecha_hora_canje = NULL WHERE codigo = 'CR-DEMO-02'",
+    "ck_credencial_transicion"],
+]) {
+  await expectError(name, `BEGIN; ${sql}; COMMIT;`, constraint);
+}
+
+await db.exec("CALL canjear_credencial('CR-DEMO-01', 'VAL-003')");
+await expectCount("Canje: guarda una vez el validador y la hora",
+  `SELECT count(*) FROM credencial WHERE codigo = 'CR-DEMO-01'
+    AND estado = 'Canjeado' AND id_validador = 'VAL-003' AND fecha_hora_canje IS NOT NULL`, 1);
+await expectError("Canje: rechaza reutilización", "CALL canjear_credencial('CR-DEMO-01', 'VAL-003')",
+  "ck_credencial_canje_disponible");
+
 await db.close();
 
 const failed = results.filter((result) => !result.ok);
