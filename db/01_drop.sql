@@ -6,6 +6,18 @@
 
 SET client_encoding = 'UTF8';
 
+DROP PROCEDURE IF EXISTS reemplazar_itinerario(text, text, text, jsonb);
+DROP FUNCTION IF EXISTS bloquear_cambios_itinerario() CASCADE;
+DROP FUNCTION IF EXISTS verificar_catalogo_en_rutas() CASCADE;
+DROP FUNCTION IF EXISTS verificar_cambio_ruta() CASCADE;
+DROP FUNCTION IF EXISTS validar_ruta(text, text, text) CASCADE;
+DROP TABLE IF EXISTS dinamica_preferencia_transporte CASCADE;
+DROP TABLE IF EXISTS ruta_punto CASCADE;
+DROP TABLE IF EXISTS ruta_via CASCADE;
+DROP TABLE IF EXISTS ruta_guia CASCADE;
+DROP TABLE IF EXISTS ruta_categoria CASCADE;
+DROP TABLE IF EXISTS ruta CASCADE;
+
 DROP TABLE IF EXISTS usuario CASCADE;
 DROP TABLE IF EXISTS validador CASCADE;
 DROP TABLE IF EXISTS guia_idioma CASCADE;

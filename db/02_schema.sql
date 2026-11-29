@@ -8,8 +8,8 @@
 -- documento "Restricciones del ERE y Modelo Relacional" (v7). Cada CHECK y
 -- trigger cita el identificador que implementa.
 --
--- Puntos de participación (T01–T03), movilidad y actores ya están. Ruta,
--- Experiencia, Credencial, Incidencia y Evaluación llegan en las siguientes
+-- Incluye territorio (T01–T03), movilidad, actores y rutas (T04–T08).
+-- Experiencia, Credencial, Incidencia y Evaluación llegan en siguientes
 -- iteraciones.
 -- ============================================================================
 
@@ -712,3 +712,300 @@ CREATE TABLE usuario (
 );
 
 CREATE INDEX ix_usuario_tipo ON usuario (tipo);
+
+-- Rutas e itinerarios (T04). Mantenido por el módulo de Axel.
+-- El discriminador representa la especialización total y disjunta (T06).
+CREATE TABLE ruta (
+  nombre_ruta varchar(80) NOT NULL CHECK (btrim(nombre_ruta) <> ''),
+  municipio_ruta varchar(60) NOT NULL,
+  estado_ruta varchar(60) NOT NULL,
+  tipo text NOT NULL CHECK (tipo IN ('Fija', 'Dinámica')),
+  duracion_estimada integer NOT NULL CHECK (duracion_estimada > 0),
+  mejor_horario_inicio time NOT NULL CHECK (mejor_horario_inicio < TIME '24:00'),
+  nivel_dificultad text NOT NULL CHECK (nivel_dificultad IN ('Baja', 'Media', 'Alta')),
+  nro_documento varchar(30) REFERENCES visitante ON UPDATE CASCADE ON DELETE RESTRICT,
+  PRIMARY KEY (nombre_ruta, municipio_ruta, estado_ruta),
+  FOREIGN KEY (municipio_ruta, estado_ruta) REFERENCES municipio
+    ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT ck_ruta_creador CHECK ((tipo = 'Dinámica') = (nro_documento IS NOT NULL))
+);
+
+CREATE TABLE ruta_categoria (
+  nombre_ruta varchar(80) NOT NULL,
+  municipio_ruta varchar(60) NOT NULL,
+  estado_ruta varchar(60) NOT NULL,
+  nombre_categoria varchar(40) REFERENCES categoria ON UPDATE CASCADE ON DELETE RESTRICT,
+  PRIMARY KEY (nombre_ruta, municipio_ruta, estado_ruta, nombre_categoria),
+  FOREIGN KEY (nombre_ruta, municipio_ruta, estado_ruta) REFERENCES ruta
+    ON UPDATE CASCADE ON DELETE CASCADE
+);
+
+CREATE TABLE ruta_guia (
+  nombre_ruta varchar(80) NOT NULL,
+  municipio_ruta varchar(60) NOT NULL,
+  estado_ruta varchar(60) NOT NULL,
+  id_guia varchar(20) REFERENCES guia ON UPDATE CASCADE ON DELETE RESTRICT,
+  PRIMARY KEY (nombre_ruta, municipio_ruta, estado_ruta, id_guia),
+  FOREIGN KEY (nombre_ruta, municipio_ruta, estado_ruta) REFERENCES ruta
+    ON UPDATE CASCADE ON DELETE CASCADE
+);
+
+CREATE TABLE ruta_via (
+  nombre_ruta varchar(80) NOT NULL,
+  municipio_ruta varchar(60) NOT NULL,
+  estado_ruta varchar(60) NOT NULL,
+  codigo_via varchar(20) REFERENCES via ON UPDATE CASCADE ON DELETE RESTRICT,
+  PRIMARY KEY (nombre_ruta, municipio_ruta, estado_ruta, codigo_via),
+  FOREIGN KEY (nombre_ruta, municipio_ruta, estado_ruta) REFERENCES ruta
+    ON UPDATE CASCADE ON DELETE CASCADE
+);
+
+CREATE TABLE dinamica_preferencia_transporte (
+  nombre_ruta varchar(80) NOT NULL,
+  municipio_ruta varchar(60) NOT NULL,
+  estado_ruta varchar(60) NOT NULL,
+  modo varchar(30) CHECK (modo IN (
+    'a pie', 'bicicleta', 'transporte público', 'vehículo adaptado', 'vehículo particular'
+  )),
+  PRIMARY KEY (nombre_ruta, municipio_ruta, estado_ruta, modo),
+  FOREIGN KEY (nombre_ruta, municipio_ruta, estado_ruta) REFERENCES ruta
+    ON UPDATE CASCADE ON DELETE CASCADE
+);
+
+-- Cada posición pertenece a una ruta y apunta a exactamente un hito o una parada.
+CREATE TABLE ruta_punto (
+  nombre_ruta varchar(80) NOT NULL,
+  municipio_ruta varchar(60) NOT NULL,
+  estado_ruta varchar(60) NOT NULL,
+  orden integer NOT NULL CHECK (orden > 0),
+  nombre_hito varchar(80),
+  nombre_parroquia varchar(60),
+  nombre_municipio varchar(60),
+  nombre_estado varchar(60),
+  codigo_oficial varchar(30) REFERENCES parada ON UPDATE CASCADE ON DELETE RESTRICT,
+  PRIMARY KEY (nombre_ruta, municipio_ruta, estado_ruta, orden),
+  FOREIGN KEY (nombre_ruta, municipio_ruta, estado_ruta) REFERENCES ruta
+    ON UPDATE CASCADE ON DELETE CASCADE,
+  FOREIGN KEY (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado)
+    REFERENCES hito MATCH FULL ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT ck_ruta_punto_destino CHECK ((nombre_hito IS NULL) <> (codigo_oficial IS NULL))
+);
+
+CREATE INDEX ix_ruta_punto_hito ON ruta_punto (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado);
+CREATE INDEX ix_ruta_punto_parada ON ruta_punto (codigo_oficial);
+CREATE INDEX ix_ruta_via_codigo ON ruta_via (codigo_via);
+CREATE INDEX ix_ruta_categoria_nombre ON ruta_categoria (nombre_categoria);
+
+-- Serializa cambios que puedan invalidar itinerarios en sesiones concurrentes.
+-- Se toma antes de tocar filas y se libera al terminar la transacción.
+CREATE FUNCTION bloquear_cambios_itinerario() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM pg_advisory_xact_lock(562840, 4);
+  RETURN NULL;
+END;
+$$;
+
+CREATE TRIGGER bloquear_ruta BEFORE INSERT OR UPDATE OR DELETE ON ruta
+  FOR EACH STATEMENT EXECUTE FUNCTION bloquear_cambios_itinerario();
+CREATE TRIGGER bloquear_ruta_puntos BEFORE INSERT OR UPDATE OR DELETE ON ruta_punto
+  FOR EACH STATEMENT EXECUTE FUNCTION bloquear_cambios_itinerario();
+CREATE TRIGGER bloquear_ruta_vias BEFORE INSERT OR UPDATE OR DELETE ON ruta_via
+  FOR EACH STATEMENT EXECUTE FUNCTION bloquear_cambios_itinerario();
+CREATE TRIGGER bloquear_ruta_categorias BEFORE INSERT OR UPDATE OR DELETE ON ruta_categoria
+  FOR EACH STATEMENT EXECUTE FUNCTION bloquear_cambios_itinerario();
+CREATE TRIGGER bloquear_ruta_preferencias BEFORE INSERT OR UPDATE OR DELETE ON dinamica_preferencia_transporte
+  FOR EACH STATEMENT EXECUTE FUNCTION bloquear_cambios_itinerario();
+CREATE TRIGGER bloquear_cierre_hito_en_rutas BEFORE UPDATE OF estado_operativo ON hito
+  FOR EACH STATEMENT EXECUTE FUNCTION bloquear_cambios_itinerario();
+CREATE TRIGGER bloquear_cambio_via_parada_en_rutas BEFORE UPDATE OF codigo_via ON parada
+  FOR EACH STATEMENT EXECUTE FUNCTION bloquear_cambios_itinerario();
+CREATE TRIGGER bloquear_modo_via_en_rutas BEFORE UPDATE OR DELETE ON via_modo_permitido
+  FOR EACH STATEMENT EXECUTE FUNCTION bloquear_cambios_itinerario();
+
+
+-- Las reglas cruzadas comprueban el estado final de la transacción.
+CREATE FUNCTION validar_ruta(p_nombre text, p_municipio text, p_estado text)
+RETURNS void LANGUAGE plpgsql AS $$
+DECLARE
+  ruta_tipo text;
+  cantidad bigint;
+  primer_punto ruta_punto%ROWTYPE;
+  ultimo_punto ruta_punto%ROWTYPE;
+BEGIN
+  SELECT tipo INTO ruta_tipo FROM ruta r
+    WHERE (r.nombre_ruta, r.municipio_ruta, r.estado_ruta) = (p_nombre, p_municipio, p_estado);
+  IF NOT FOUND THEN RETURN; END IF;
+
+  SELECT count(*) INTO cantidad FROM ruta_punto p
+    WHERE (p.nombre_ruta, p.municipio_ruta, p.estado_ruta) = (p_nombre, p_municipio, p_estado);
+  IF cantidad < 2 THEN
+    RAISE EXCEPTION 'La ruta debe tener al menos dos posiciones.'
+      USING ERRCODE = '23514', CONSTRAINT = 't04_ruta_min_puntos';
+  END IF;
+
+  SELECT * INTO primer_punto FROM ruta_punto p
+    WHERE (p.nombre_ruta, p.municipio_ruta, p.estado_ruta, p.orden) = (p_nombre, p_municipio, p_estado, 1);
+  IF NOT FOUND OR EXISTS (
+    SELECT 1 FROM ruta_punto p
+    WHERE (p.nombre_ruta, p.municipio_ruta, p.estado_ruta) = (p_nombre, p_municipio, p_estado)
+      AND p.orden > cantidad
+  ) THEN
+    RAISE EXCEPTION 'Las posiciones deben comenzar en 1 y continuar sin saltos.'
+      USING ERRCODE = '23514', CONSTRAINT = 'm10_ruta_orden';
+  END IF;
+
+  SELECT * INTO ultimo_punto FROM ruta_punto p
+    WHERE (p.nombre_ruta, p.municipio_ruta, p.estado_ruta, p.orden) = (p_nombre, p_municipio, p_estado, cantidad);
+  IF ROW(primer_punto.nombre_hito, primer_punto.nombre_parroquia, primer_punto.nombre_municipio,
+         primer_punto.nombre_estado, primer_punto.codigo_oficial)
+     IS NOT DISTINCT FROM
+     ROW(ultimo_punto.nombre_hito, ultimo_punto.nombre_parroquia, ultimo_punto.nombre_municipio,
+         ultimo_punto.nombre_estado, ultimo_punto.codigo_oficial) THEN
+    RAISE EXCEPTION 'El origen y el destino deben ser lugares distintos.'
+      USING ERRCODE = '23514', CONSTRAINT = 'm11_ruta_extremos';
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM ruta_categoria c
+    WHERE (c.nombre_ruta, c.municipio_ruta, c.estado_ruta) = (p_nombre, p_municipio, p_estado)) THEN
+    RAISE EXCEPTION 'Selecciona al menos una categoría para la ruta.'
+      USING ERRCODE = '23514', CONSTRAINT = 'ck_ruta_min_categoria';
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM ruta_via v
+    WHERE (v.nombre_ruta, v.municipio_ruta, v.estado_ruta) = (p_nombre, p_municipio, p_estado)) THEN
+    RAISE EXCEPTION 'La ruta debe transitar al menos una vía.'
+      USING ERRCODE = '23514', CONSTRAINT = 't05_ruta_min_via';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM ruta_punto p JOIN parada s USING (codigo_oficial)
+    WHERE (p.nombre_ruta, p.municipio_ruta, p.estado_ruta) = (p_nombre, p_municipio, p_estado)
+      AND NOT EXISTS (
+        SELECT 1 FROM ruta_via v
+        WHERE (v.nombre_ruta, v.municipio_ruta, v.estado_ruta, v.codigo_via) =
+              (p_nombre, p_municipio, p_estado, s.codigo_via)
+      )
+  ) THEN
+    RAISE EXCEPTION 'La ruta debe incluir la vía de cada parada del itinerario.'
+      USING ERRCODE = '23514', CONSTRAINT = 'm14_ruta_via_parada';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM ruta_punto p JOIN hito h
+      USING (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado)
+    WHERE (p.nombre_ruta, p.municipio_ruta, p.estado_ruta) = (p_nombre, p_municipio, p_estado)
+      AND h.estado_operativo = 'cerrado permanentemente'
+  ) THEN
+    RAISE EXCEPTION 'El itinerario incluye un hito cerrado permanentemente.'
+      USING ERRCODE = '23514', CONSTRAINT = 'm15_ruta_hito_cerrado';
+  END IF;
+
+  IF ruta_tipo = 'Fija' AND EXISTS (
+    SELECT 1 FROM dinamica_preferencia_transporte d
+    WHERE (d.nombre_ruta, d.municipio_ruta, d.estado_ruta) = (p_nombre, p_municipio, p_estado)
+  ) THEN
+    RAISE EXCEPTION 'Solo las rutas dinámicas tienen preferencias de transporte.'
+      USING ERRCODE = '23514', CONSTRAINT = 'ck_ruta_tipo_preferencias';
+  END IF;
+
+  IF ruta_tipo = 'Dinámica' AND EXISTS (
+    SELECT 1 FROM ruta_via v
+    WHERE (v.nombre_ruta, v.municipio_ruta, v.estado_ruta) = (p_nombre, p_municipio, p_estado)
+      AND NOT EXISTS (
+        SELECT 1 FROM via_modo_permitido m
+        JOIN dinamica_preferencia_transporte d USING (modo)
+        WHERE m.codigo_via = v.codigo_via
+          AND (d.nombre_ruta, d.municipio_ruta, d.estado_ruta) = (p_nombre, p_municipio, p_estado)
+      )
+  ) THEN
+    RAISE EXCEPTION 'Cada vía de la ruta dinámica debe admitir algún modo preferido.'
+      USING ERRCODE = '23514', CONSTRAINT = 'm21_ruta_modo';
+  END IF;
+END;
+$$;
+
+CREATE FUNCTION verificar_cambio_ruta() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP <> 'DELETE' THEN
+    PERFORM validar_ruta(NEW.nombre_ruta, NEW.municipio_ruta, NEW.estado_ruta);
+  END IF;
+  IF TG_OP = 'DELETE' OR (TG_OP = 'UPDATE' AND
+    (OLD.nombre_ruta, OLD.municipio_ruta, OLD.estado_ruta) IS DISTINCT FROM
+    (NEW.nombre_ruta, NEW.municipio_ruta, NEW.estado_ruta)) THEN
+    PERFORM validar_ruta(OLD.nombre_ruta, OLD.municipio_ruta, OLD.estado_ruta);
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
+CREATE CONSTRAINT TRIGGER validar_ruta_final AFTER INSERT OR UPDATE ON ruta
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION verificar_cambio_ruta();
+CREATE CONSTRAINT TRIGGER validar_ruta_puntos AFTER INSERT OR UPDATE OR DELETE ON ruta_punto
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION verificar_cambio_ruta();
+CREATE CONSTRAINT TRIGGER validar_ruta_vias AFTER INSERT OR UPDATE OR DELETE ON ruta_via
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION verificar_cambio_ruta();
+CREATE CONSTRAINT TRIGGER validar_ruta_categorias AFTER INSERT OR UPDATE OR DELETE ON ruta_categoria
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION verificar_cambio_ruta();
+CREATE CONSTRAINT TRIGGER validar_ruta_preferencias AFTER INSERT OR UPDATE OR DELETE ON dinamica_preferencia_transporte
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION verificar_cambio_ruta();
+
+CREATE FUNCTION verificar_catalogo_en_rutas() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  afectada record;
+BEGIN
+  IF TG_TABLE_NAME = 'hito' THEN
+    FOR afectada IN
+      SELECT DISTINCT nombre_ruta, municipio_ruta, estado_ruta FROM ruta_punto
+      WHERE (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado) =
+            (NEW.nombre_hito, NEW.nombre_parroquia, NEW.nombre_municipio, NEW.nombre_estado)
+    LOOP
+      PERFORM validar_ruta(afectada.nombre_ruta, afectada.municipio_ruta, afectada.estado_ruta);
+    END LOOP;
+  ELSIF TG_TABLE_NAME = 'parada' THEN
+    FOR afectada IN
+      SELECT DISTINCT nombre_ruta, municipio_ruta, estado_ruta FROM ruta_punto
+      WHERE codigo_oficial = NEW.codigo_oficial
+    LOOP
+      PERFORM validar_ruta(afectada.nombre_ruta, afectada.municipio_ruta, afectada.estado_ruta);
+    END LOOP;
+  ELSE
+    FOR afectada IN
+      SELECT nombre_ruta, municipio_ruta, estado_ruta FROM ruta_via
+      WHERE codigo_via = OLD.codigo_via
+    LOOP
+      PERFORM validar_ruta(afectada.nombre_ruta, afectada.municipio_ruta, afectada.estado_ruta);
+    END LOOP;
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
+CREATE CONSTRAINT TRIGGER validar_cierre_hito_en_rutas AFTER UPDATE ON hito
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
+  WHEN (OLD.estado_operativo IS DISTINCT FROM NEW.estado_operativo)
+  EXECUTE FUNCTION verificar_catalogo_en_rutas();
+CREATE CONSTRAINT TRIGGER validar_cambio_via_parada_en_rutas AFTER UPDATE ON parada
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
+  WHEN (OLD.codigo_via IS DISTINCT FROM NEW.codigo_via)
+  EXECUTE FUNCTION verificar_catalogo_en_rutas();
+CREATE CONSTRAINT TRIGGER validar_modo_via_en_rutas AFTER UPDATE OR DELETE ON via_modo_permitido
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION verificar_catalogo_en_rutas();
+
+CREATE PROCEDURE reemplazar_itinerario(p_nombre text, p_municipio text, p_estado text, p_puntos jsonb)
+LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM 1 FROM ruta WHERE (nombre_ruta, municipio_ruta, estado_ruta) =
+    (p_nombre, p_municipio, p_estado) FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'La ruta del itinerario no existe.' USING ERRCODE = '23503';
+  END IF;
+
+  DELETE FROM ruta_punto WHERE (nombre_ruta, municipio_ruta, estado_ruta) =
+    (p_nombre, p_municipio, p_estado);
+  INSERT INTO ruta_punto (nombre_ruta, municipio_ruta, estado_ruta, orden,
+    nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado, codigo_oficial)
+  SELECT p_nombre, p_municipio, p_estado, posicion,
+    punto->'hito'->>0, punto->'hito'->>1, punto->'hito'->>2, punto->'hito'->>3, punto->>'parada'
+  FROM jsonb_array_elements(p_puntos) WITH ORDINALITY AS puntos(punto, posicion);
+END;
+$$;

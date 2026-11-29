@@ -231,4 +231,45 @@ INSERT INTO usuario (id_usuario, contrasena, tipo, rif_comercio, id_guia,
   ('USR-008', '$2b$10$CwTycUXWue0Thq9StjUM0uJ8uz1s4vLZ2Qv1Ff3g9H0iJkLmNoPqR',
    'INSTITUCION', NULL, NULL, NULL, 'G-20023456-2');
 
+-- Rutas e itinerarios de demostración.
+INSERT INTO ruta (nombre_ruta, municipio_ruta, estado_ruta, tipo,
+                  duracion_estimada, mejor_horario_inicio, nivel_dificultad, nro_documento) VALUES
+  ('Centro Histórico de Caracas', 'Libertador', 'Distrito Capital', 'Fija', 90, '09:00', 'Baja', NULL),
+  ('Bellas Artes y Los Caobos', 'Libertador', 'Distrito Capital', 'Fija', 100, '10:00', 'Baja', NULL),
+  ('Un paseo por Bellas Artes', 'Libertador', 'Distrito Capital', 'Dinámica', 60, '10:30', 'Baja', 'V-12345678');
+
+INSERT INTO ruta_categoria VALUES
+  ('Centro Histórico de Caracas', 'Libertador', 'Distrito Capital', 'Histórico'),
+  ('Bellas Artes y Los Caobos', 'Libertador', 'Distrito Capital', 'Cultural'),
+  ('Bellas Artes y Los Caobos', 'Libertador', 'Distrito Capital', 'Natural'),
+  ('Un paseo por Bellas Artes', 'Libertador', 'Distrito Capital', 'Museo');
+
+INSERT INTO ruta_via VALUES
+  ('Centro Histórico de Caracas', 'Libertador', 'Distrito Capital', 'V-001'),
+  ('Bellas Artes y Los Caobos', 'Libertador', 'Distrito Capital', 'V-001'),
+  ('Un paseo por Bellas Artes', 'Libertador', 'Distrito Capital', 'V-001');
+
+INSERT INTO ruta_guia VALUES
+  ('Centro Histórico de Caracas', 'Libertador', 'Distrito Capital', 'G-001'),
+  ('Bellas Artes y Los Caobos', 'Libertador', 'Distrito Capital', 'G-001');
+
+INSERT INTO dinamica_preferencia_transporte VALUES
+  ('Un paseo por Bellas Artes', 'Libertador', 'Distrito Capital', 'a pie');
+
+CALL reemplazar_itinerario('Centro Histórico de Caracas', 'Libertador', 'Distrito Capital', '[
+  {"hito":["Plaza Bolívar","Catedral","Libertador","Distrito Capital"]},
+  {"hito":["Casa Natal Bolívar","Catedral","Libertador","Distrito Capital"]},
+  {"hito":["Panteón Nacional","Altagracia","Libertador","Distrito Capital"]}
+]');
+CALL reemplazar_itinerario('Bellas Artes y Los Caobos', 'Libertador', 'Distrito Capital', '[
+  {"parada":"P-001"},
+  {"hito":["Museo de Bellas Artes","El Recreo","Libertador","Distrito Capital"]},
+  {"hito":["Parque Los Caobos","El Recreo","Libertador","Distrito Capital"]}
+]');
+CALL reemplazar_itinerario('Un paseo por Bellas Artes', 'Libertador', 'Distrito Capital', '[
+  {"hito":["Parque Los Caobos","El Recreo","Libertador","Distrito Capital"]},
+  {"parada":"P-001"},
+  {"hito":["Museo de Bellas Artes","El Recreo","Libertador","Distrito Capital"]}
+]');
+
 COMMIT;

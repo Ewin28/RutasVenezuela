@@ -501,6 +501,39 @@ await expectError(
   "fk_usuario_visitante",
 );
 
+await expectCount("semilla: 3 rutas", "SELECT count(*) FROM ruta", 3);
+await expectCount("semilla: 9 posiciones", "SELECT count(*) FROM ruta_punto", 9);
+
+for (const [name, sql, constraint] of [
+  ["T04: la ruta no puede perder todas sus posiciones",
+    "DELETE FROM ruta_punto WHERE nombre_ruta = 'Centro Histórico de Caracas'", "t04_ruta_min_puntos"],
+  ["M10: el orden no admite saltos",
+    "UPDATE ruta_punto SET orden = 5 WHERE nombre_ruta = 'Centro Histórico de Caracas' AND orden = 3",
+    "m10_ruta_orden"],
+  ["M11: el origen y destino se comparan por lugar",
+    `UPDATE ruta_punto SET nombre_hito = 'Plaza Bolívar', nombre_parroquia = 'Catedral'
+      WHERE nombre_ruta = 'Centro Histórico de Caracas' AND orden = 3`, "m11_ruta_extremos"],
+  ["T05: la ruta no puede perder todas sus vías",
+    "DELETE FROM ruta_via WHERE nombre_ruta = 'Centro Histórico de Caracas'", "t05_ruta_min_via"],
+  ["M14: cambiar la vía de una parada revalida los itinerarios",
+    "UPDATE parada SET codigo_via = 'V-002' WHERE codigo_oficial = 'P-001'", "m14_ruta_via_parada"],
+  ["M15: el catálogo no puede cerrar definitivamente un hito del itinerario",
+    "UPDATE hito SET estado_operativo = 'cerrado permanentemente' WHERE nombre_hito = 'Parque Los Caobos'",
+    "m15_ruta_hito_cerrado"],
+  ["M21: quitar el único modo compatible revalida las rutas dinámicas",
+    "DELETE FROM via_modo_permitido WHERE codigo_via = 'V-001' AND modo = 'a pie'", "m21_ruta_modo"],
+  ["Clasificación: una ruta conserva al menos una categoría",
+    "DELETE FROM ruta_categoria WHERE nombre_ruta = 'Centro Histórico de Caracas'", "ck_ruta_min_categoria"],
+  ["T06: una ruta dinámica requiere un visitante creador",
+    "UPDATE ruta SET nro_documento = NULL WHERE tipo = 'Dinámica'", "ck_ruta_creador"],
+  ["T07: un punto no puede ser a la vez un hito y una parada",
+    "UPDATE ruta_punto SET codigo_oficial = 'P-001' WHERE nombre_ruta = 'Centro Histórico de Caracas' AND orden = 1",
+    "ck_ruta_punto_destino"],
+]) {
+  await expectError(name, `BEGIN; ${sql}; COMMIT;`, constraint);
+}
+
+
 await db.close();
 
 const failed = results.filter((result) => !result.ok);
