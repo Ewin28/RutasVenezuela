@@ -149,8 +149,9 @@ npm run api:check    # 71 comprobaciones de la API contra Next + PGlite
 ```
 
 `db:check` cubre el esquema completo, incluidas las reglas de rutas e itinerarios. Además, los tres scripts se
-aplicaron contra PostgreSQL 17.10 instalado (clúster temporal en el puerto 55433) el 25/11:
-esa versión contenía 22 tablas. Las ampliaciones de Rutas y Comercial se verificaron con PGlite.
+aplicaron contra PostgreSQL 17.10 instalado en un clúster temporal del puerto 55433: el 25/11
+la versión de 22 tablas y el 29/11 la de 35 tablas. La versión completa se aplicó dos veces
+seguidas sin errores.
 
 `npm run dev:local` usa el mismo motor con almacenamiento en `./.pglite` para desarrollar sin
 instalar PostgreSQL. No reemplaza la entrega: sirve para no bloquear el trabajo del back.

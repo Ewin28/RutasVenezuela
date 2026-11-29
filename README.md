@@ -252,7 +252,9 @@ El esquema actual incluye 35 tablas de territorio, patrimonio, movilidad, actore
 El detalle está en [`db/README.md`](db/README.md).
 
 Restricciones implementadas: R01–R05, R07–R09, R16–R20, T09–T11, T19 y M01–M05,
-M07–M09, M16–M20, M46. R06 calcula el promedio de los hitos a partir de las evaluaciones guardadas.
+M07–M09, M16–M20, M46 en territorio, patrimonio, movilidad y actores; R10–R15,
+R21–R45, T04–T08, T12–T18 y M10–M15, M21–M45 en rutas, comercial, monitoreo y
+comunidad. R06 calcula el promedio de los hitos a partir de las evaluaciones guardadas.
 Las que cruzan dos tablas —como M03 (libre acceso si y solo si no tiene horarios)— se
 resuelven con triggers, y M03 se valida en el `COMMIT`, por eso el alta y la edición van en
 una transacción.
@@ -267,7 +269,9 @@ npm run api:check     # 71/71 casos de la API (requiere el build anterior)
 ```
 
 `db:check` y `api:check` usan PGlite, el mismo motor PostgreSQL compilado a WebAssembly.
-La versión del esquema del 25/11 se probó además en **PostgreSQL 17.10 instalado**. Las ampliaciones de Rutas y Comercial se verificaron con PGlite.
+El esquema completo se probó además en **PostgreSQL 17.10 instalado** (clúster temporal en
+el puerto 55433): el 25/11 la versión de 22 tablas y el 29/11 la de 35 tablas, con los tres
+scripts aplicados dos veces seguidas sin errores.
 
 ## Estado y pendientes
 
@@ -275,10 +279,10 @@ Hecho:
 
 - Documentación de la Primera Entrega en `docs/`.
 - Pantallas de los módulos 3.1–3.5 y reportes 3.6–3.8.
-- Esquema PostgreSQL de territorio, patrimonio, movilidad y actores, con sus restricciones.
+- Esquema PostgreSQL de territorio, patrimonio, movilidad, actores, rutas, comercial, monitoreo y comunidad, con sus restricciones.
 - Hitos, Rutas, Experiencias, Credenciales, Incidencias y Evaluaciones conectados a PostgreSQL.
 - Verificación automática del esquema (98 casos) y de la API (71 casos).
-- Prueba del esquema del 25/11 contra PostgreSQL 17.10 instalado.
+- Prueba del esquema completo (35 tablas) contra PostgreSQL 17.10 instalado el 29/11.
 
 Pendiente:
 

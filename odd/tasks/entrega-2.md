@@ -86,3 +86,13 @@ L6 — 25/11: agregadas las 9 relaciones de actores (`visitante`, `visitante_acc
 también contra PostgreSQL 17.10 instalado en un clúster temporal: 22 tablas y la semilla
 completa. M34, M36 y M37 dependen de `incidencia`, así que se implementan en T06. T01 queda
 cerrada con esa prueba y el README actualizado.
+
+L7 — 29/11: revisión de las ramas de Axel (`axel/rutas-itinerarios`,
+`axel/experiencias-credenciales`, `axel/incidencias-evaluaciones`), apiladas sobre
+`6743654`. Verificación: `db:check` 98/98, `api:check` 71/71, `typecheck` y `build`
+limpios; los tres scripts se aplicaron dos veces seguidas contra PostgreSQL 17.10 real
+(clúster temporal en 55433) con 35 tablas y la semilla completa. Integración con
+`git merge --ff-only` de la punta `02969e7`, que conserva los 8 commits de Axel con su
+autoría. README raíz y `db/README.md` actualizados con las reglas de rutas, comercial,
+monitoreo y comunidad y con la prueba en motor real. R06 queda para T07: el modelo pide el
+atributo `hito.calificacion_promedio` y hoy solo se calcula al consultar.
