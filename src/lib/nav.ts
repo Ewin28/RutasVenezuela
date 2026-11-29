@@ -16,7 +16,10 @@ export const NAV: NavSection[] = [
   },
   {
     title: "Comercial",
-    items: [{ href: "/comercial/credenciales", label: "Credenciales" }],
+    items: [
+      { href: "/comercial/experiencias", label: "Experiencias" },
+      { href: "/comercial/credenciales", label: "Credenciales" },
+    ],
   },
   {
     title: "Comunidad",
@@ -36,7 +39,7 @@ export const PENDING: string[] = [
   "Territorio: Estado, Municipio, Parroquia",
   "Movilidad: Vía, Parada",
   "Actores: Usuario, Visitante, Guía, Comercio, Institución",
-  "Experiencias y recorridos",
+  "Recorridos",
   "Valor agregado: VA-01 a VA-06",
   "Reportes R-03, R-04, R-06, R-07, R-08",
 ];

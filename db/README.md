@@ -90,19 +90,45 @@ Si ya existe una base local con una versión anterior, crea una base de desarrol
 antes de aplicar los scripts. Para PGlite, detén la aplicación y renombra `.pglite`
 para conservar la copia anterior. `npm run dev:local` inicializa la base nueva.
 
+## Experiencias y credenciales (Axel)
+
+- Una experiencia toma su ruta, comercio y guía de los catálogos existentes. La clave
+  alterna es `(titulo, fecha_activacion)` (T18). El guía acompaña la ruta (M26) y
+  los hitos incluidos pertenecen a su itinerario (T14, M27). Si cambia el itinerario,
+  el trigger comprueba que las experiencias sigan teniendo sus hitos.
+- La vigencia incluye ambas fechas y el vencimiento es posterior a la activación.
+  Dos experiencias pueden reutilizar un código promocional en períodos disjuntos
+  (M22, M25). El cupo es por grupo y el mínimo es una persona (M23). El precio
+  y el descuento se validan en la base (M24).
+- La credencial reserva un hito para un visitante. Si se vincula a una experiencia,
+  el hito debe formar parte de ella y el grupo y la fecha deben caber en sus
+  condiciones. Se usa la clave de Visitante vigente en el repositorio.
+- `canjear_credencial` guarda el validador y la hora del servidor en Caracas, en
+  una sola operación. Una credencial finalizada conserva su estado. Se valida
+  el día y el horario del hito al canjear (M28–M32). Una credencial emitida se
+  muestra como vencida si pasó el día de visita. Solo se borran las canceladas.
+- Las pantallas de Comercial consumen la API. La selección del validador registra
+  el actor del canje. La autenticación y los permisos por rol corresponden a T09.
+  La firma del código y la bitácora de intentos de VA-03, y el reporte R-05,
+  corresponden a tareas posteriores del plan.
+
+La semilla deja `CR-DEMO-01` emitida para hoy, en la Plaza Bolívar de libre acceso.
+Sirve para probar el canje desde la ficha con cualquiera de los validadores registrados.
+
+
 ## Verificación automatizada
 
 `db:check` aplica los tres scripts sobre PGlite (PostgreSQL compilado a WebAssembly) y prueba
 que cada restricción acepte lo válido y rechace lo inválido:
 
 ```bash
-npm run db:check     # 69 comprobaciones sobre el esquema
-npm run api:check    # 44 comprobaciones de la API contra Next + PGlite
+npm run db:check     # 85 comprobaciones sobre el esquema
+npm run api:check    # 57 comprobaciones de la API contra Next + PGlite
 ```
 
 `db:check` cubre el esquema completo, incluidas las reglas de rutas e itinerarios. Además, los tres scripts se
 aplicaron contra PostgreSQL 17.10 instalado (clúster temporal en el puerto 55433) el 25/11:
-esa versión contenía 22 tablas. Las seis tablas de Rutas se verificaron con PGlite.
+esa versión contenía 22 tablas. Las ampliaciones de Rutas y Comercial se verificaron con PGlite.
 
 `npm run dev:local` usa el mismo motor con almacenamiento en `./.pglite` para desarrollar sin
 instalar PostgreSQL. No reemplaza la entrega: sirve para no bloquear el trabajo del back.
@@ -121,6 +147,10 @@ instalar PostgreSQL. No reemplaza la entrega: sirve para no bloquear el trabajo 
 | GET | `/api/rutas/catalogos` | Municipios, categorías, puntos de itinerario, vías, guías y creadores. |
 | GET / POST | `/api/rutas` | Listado y alta transaccional de rutas. |
 | GET / PUT / DELETE | `/api/rutas/:clave` | Consulta, edición (incluye reordenamiento) y baja. |
+| GET | `/api/comercial/catalogos` | Rutas, hitos, guías, comercios, visitantes y validadores. |
+| GET / POST | `/api/experiencias` y `/api/credenciales` | Listado y alta. |
+| GET / PUT / DELETE | `/api/experiencias/:id` y `/api/credenciales/:codigo` | Consulta, edición y baja. |
+| PATCH | `/api/credenciales/:codigo` | Canje con validador o cancelación. |
 
 En Rutas, el campo `id` es la clave compuesta serializada como arreglo JSON.
 El cliente usa `encodeURIComponent(id)` al colocarlo en la URL.
@@ -136,6 +166,5 @@ respuesta, así que un rechazo de la base se puede rastrear hasta la regla del E
 
 ## Siguiente iteración
 
-1. Comercial, monitoreo y comunidad: experiencias, credenciales, incidencias,
-   evaluaciones, recorridos y visitas.
+1. Monitoreo y comunidad: incidencias, evaluaciones, recorridos y visitas.
 2. Funciones de los reportes R-01 a R-08 y seguridad (roles, cuentas y privilegios).
