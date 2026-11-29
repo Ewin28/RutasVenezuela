@@ -6,6 +6,19 @@
 
 SET client_encoding = 'UTF8';
 
+DROP PROCEDURE IF EXISTS gestionar_incidencia(integer, text, text, text, timestamp, text);
+DROP PROCEDURE IF EXISTS completar_recorrido(text, timestamp);
+DROP FUNCTION IF EXISTS comprobar_evidencia_evaluacion() CASCADE;
+DROP FUNCTION IF EXISTS controlar_incidencia() CASCADE;
+DROP FUNCTION IF EXISTS validar_incidencias_usuario() CASCADE;
+DROP FUNCTION IF EXISTS validar_reportante_incidencia(text, text, boolean);
+DROP FUNCTION IF EXISTS incidencia_en_plazo(timestamp, timestamp);
+DROP FUNCTION IF EXISTS evaluacion_tiene_evidencia(evaluacion);
+DROP TABLE IF EXISTS evaluacion CASCADE;
+DROP TABLE IF EXISTS visita CASCADE;
+DROP TABLE IF EXISTS recorrido CASCADE;
+DROP TABLE IF EXISTS incidencia CASCADE;
+
 DROP PROCEDURE IF EXISTS canjear_credencial(text, text);
 DROP FUNCTION IF EXISTS verificar_credencial() CASCADE;
 DROP FUNCTION IF EXISTS estado_credencial(text, timestamp);
