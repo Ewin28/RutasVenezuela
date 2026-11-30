@@ -50,7 +50,7 @@ y el enlace al repositorio dentro del plazo.
 | T03 | Actores: 9 relaciones, T09–T11, T19, M46 | S3, S4 | Edwin | 25/11 | hecho — `db:check` 57/57 |
 | T04 | Rutas e itinerarios: T04–T08, M10–M15 y M21 | S3, S4 | Axel | 26/11 | hecho: esquema, API y pantalla; Recorrido pasa a T06 |
 | T05 | Comercial: experiencias y credenciales, R22–R32 | S3, S4 | Axel | 27/11 | hecho: esquema, API y pantallas |
-| T06 | Monitoreo y comunidad: incidencia, evaluación, recorrido y visita, R33–R45, M34, M36–M37 | S3, S4 | Axel | 27–28/11 | pendiente |
+| T06 | Monitoreo y comunidad: incidencias, evaluaciones, recorridos y visitas, R33–R45 | S3, S4 | Axel | 27–28/11 | hecho: esquema, API y pantallas |
 | T07 | Procedimientos y funciones de negocio | S3, S4 | Edwin, Axel | 29/11 | pendiente |
 | T08 | Funciones de los reportes R-01 a R-08 | S3 | Edwin, Axel | 30/11 | pendiente |
 | T09 | Seguridad: roles, cuentas y privilegios; seed completo | S3 | Edwin, Axel | 30/11 | pendiente |

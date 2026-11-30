@@ -9,8 +9,7 @@
 -- trigger cita el identificador que implementa.
 --
 -- Incluye territorio (T01–T03), movilidad, actores y rutas (T04–T08).
--- Incidencia y Evaluación llegan en siguientes
--- iteraciones.
+-- Incluye también Comercial, Monitoreo y Comunidad.
 -- ============================================================================
 
 SET client_encoding = 'UTF8';
@@ -1249,6 +1248,245 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'La credencial ya fue utilizada, venció, se canceló o no existe.'
       USING ERRCODE = '23514', CONSTRAINT = 'ck_credencial_canje_disponible';
+  END IF;
+END;
+$$;
+
+-- Monitoreo y comunidad (T06).
+CREATE TABLE incidencia (
+  nro_reporte integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  id_usuario_reporta varchar(30) NOT NULL REFERENCES usuario ON UPDATE CASCADE ON DELETE RESTRICT,
+  nombre_hito varchar(80), nombre_parroquia varchar(60), nombre_municipio varchar(60), nombre_estado varchar(60),
+  codigo_via varchar(20) REFERENCES via ON UPDATE CASCADE ON DELETE RESTRICT,
+  FOREIGN KEY (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado) REFERENCES hito MATCH FULL ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT ck_incidencia_objetivo CHECK ((nombre_hito IS NULL) <> (codigo_via IS NULL)),
+  narrativa text NOT NULL CHECK (btrim(narrativa) <> ''),
+  severidad text NOT NULL CHECK (severidad IN ('Bajo','Medio','Crítico')),
+  estado text NOT NULL CHECK (estado IN ('Preliminar','Activa','Resuelta')),
+  fecha_hora_deteccion timestamp NOT NULL CHECK (isfinite(fecha_hora_deteccion)),
+  fecha_estimada_resolucion timestamp NOT NULL CHECK (isfinite(fecha_estimada_resolucion)),
+  fecha_prorroga timestamp CHECK (isfinite(fecha_prorroga)),
+  justificacion text,
+  rif_institucion_confirma varchar(20) REFERENCES institucion ON UPDATE CASCADE ON DELETE RESTRICT,
+  fecha_hora_confirmacion timestamp,
+  rif_institucion_cierra varchar(20) REFERENCES institucion ON UPDATE CASCADE ON DELETE RESTRICT,
+  fecha_hora_cierre timestamp,
+  CONSTRAINT m35_incidencia_fechas CHECK (fecha_estimada_resolucion > fecha_hora_deteccion
+    AND (fecha_prorroga IS NULL OR fecha_prorroga > fecha_estimada_resolucion)),
+  CONSTRAINT t17_incidencia_prorroga CHECK ((fecha_prorroga IS NULL) = (justificacion IS NULL)
+    AND (justificacion IS NULL OR btrim(justificacion) <> '')),
+  CONSTRAINT t16_incidencia_actos CHECK (
+    (rif_institucion_confirma IS NULL) = (fecha_hora_confirmacion IS NULL)
+    AND (rif_institucion_cierra IS NULL) = (fecha_hora_cierre IS NULL)),
+  CONSTRAINT m39_incidencia_cierre CHECK ((estado = 'Resuelta') = (rif_institucion_cierra IS NOT NULL)),
+  CONSTRAINT m40_incidencia_cronologia CHECK (
+    (fecha_hora_confirmacion IS NULL OR (isfinite(fecha_hora_confirmacion) AND fecha_hora_confirmacion > fecha_hora_deteccion))
+    AND (fecha_hora_cierre IS NULL OR (isfinite(fecha_hora_cierre) AND fecha_hora_cierre > fecha_hora_deteccion
+      AND (fecha_hora_confirmacion IS NULL OR fecha_hora_cierre > fecha_hora_confirmacion)))),
+  CONSTRAINT m41_incidencia_misma_institucion CHECK (
+    rif_institucion_confirma IS NULL OR rif_institucion_cierra IS NULL OR rif_institucion_confirma = rif_institucion_cierra)
+);
+CREATE INDEX ix_incidencia_reportante ON incidencia (id_usuario_reporta);
+
+CREATE FUNCTION incidencia_en_plazo(p_estimada timestamp, p_prorroga timestamp) RETURNS boolean
+LANGUAGE sql STABLE AS $$
+  SELECT coalesce(p_prorroga, p_estimada)::date >= (CURRENT_TIMESTAMP AT TIME ZONE 'America/Caracas')::date
+$$;
+
+CREATE FUNCTION validar_reportante_incidencia(p_tipo text, p_estado text, p_confirmada boolean)
+RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  IF p_tipo = 'COMERCIO' THEN
+    RAISE EXCEPTION 'Un comercio no puede reportar incidencias.'
+      USING ERRCODE = '23514', CONSTRAINT = 'm34_incidencia_reportante';
+  END IF;
+  IF p_tipo IN ('VISITANTE','GUIA') AND (p_estado = 'Preliminar') = p_confirmada THEN
+    RAISE EXCEPTION 'Los reportes de visitantes o guías requieren confirmación institucional.'
+      USING ERRCODE = '23514', CONSTRAINT = 'm36_incidencia_confirmacion';
+  END IF;
+  IF p_tipo = 'INSTITUCION' AND p_estado = 'Preliminar' THEN
+    RAISE EXCEPTION 'Un reporte institucional comienza activo.'
+      USING ERRCODE = '23514', CONSTRAINT = 'm37_incidencia_estado_inicial';
+  END IF;
+END;
+$$;
+
+CREATE FUNCTION controlar_incidencia() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE tipo_reportante text;
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    IF OLD.estado <> 'Resuelta' THEN
+      RAISE EXCEPTION 'Solo se pueden borrar incidencias resueltas.'
+        USING ERRCODE = '23514', CONSTRAINT = 'ck_incidencia_baja';
+    END IF;
+    RETURN OLD;
+  END IF;
+
+  SELECT tipo INTO tipo_reportante FROM usuario WHERE id_usuario = NEW.id_usuario_reporta;
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.rif_institucion_confirma IS NOT NULL OR NEW.rif_institucion_cierra IS NOT NULL THEN
+      RAISE EXCEPTION 'Los actos institucionales se registran después del reporte.'
+        USING ERRCODE = '23514', CONSTRAINT = 'ck_incidencia_registro';
+    END IF;
+    NEW.estado := CASE WHEN tipo_reportante = 'INSTITUCION' THEN 'Activa' ELSE 'Preliminar' END;
+  ELSIF (OLD.estado = 'Resuelta' AND NEW.estado <> 'Resuelta')
+      OR (OLD.estado = 'Activa' AND NEW.estado = 'Preliminar')
+      OR (OLD.fecha_hora_confirmacion IS NOT NULL AND OLD.fecha_hora_confirmacion IS DISTINCT FROM NEW.fecha_hora_confirmacion)
+      OR (OLD.fecha_hora_cierre IS NOT NULL AND OLD.fecha_hora_cierre IS DISTINCT FROM NEW.fecha_hora_cierre) THEN
+    RAISE EXCEPTION 'Una confirmación o un cierre registrado no se puede revertir.'
+      USING ERRCODE = '23514', CONSTRAINT = 'ck_incidencia_transicion';
+  END IF;
+
+  PERFORM validar_reportante_incidencia(tipo_reportante, NEW.estado, NEW.rif_institucion_confirma IS NOT NULL);
+  IF NEW.estado = 'Activa' AND NOT incidencia_en_plazo(NEW.fecha_estimada_resolucion, NEW.fecha_prorroga) THEN
+    RAISE EXCEPTION 'Para activar la incidencia, la resolución estimada o la prórroga debe estar vigente.'
+      USING ERRCODE = '23514', CONSTRAINT = 'm38_incidencia_vigencia';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION validar_incidencias_usuario() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE reporte record;
+BEGIN
+  FOR reporte IN SELECT estado, rif_institucion_confirma FROM incidencia WHERE id_usuario_reporta = NEW.id_usuario
+  LOOP
+    PERFORM validar_reportante_incidencia(NEW.tipo, reporte.estado, reporte.rif_institucion_confirma IS NOT NULL);
+  END LOOP;
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER controlar_incidencia_cambio BEFORE INSERT OR UPDATE OR DELETE ON incidencia
+  FOR EACH ROW EXECUTE FUNCTION controlar_incidencia();
+CREATE TRIGGER verificar_tipo_reportante AFTER UPDATE ON usuario FOR EACH ROW
+  WHEN (OLD.tipo IS DISTINCT FROM NEW.tipo) EXECUTE FUNCTION validar_incidencias_usuario();
+CREATE TRIGGER bloquear_incidencia BEFORE INSERT OR UPDATE OR DELETE ON incidencia
+  FOR EACH STATEMENT EXECUTE FUNCTION bloquear_cambios_itinerario();
+CREATE TRIGGER bloquear_tipo_reportante BEFORE UPDATE OF tipo ON usuario
+  FOR EACH STATEMENT EXECUTE FUNCTION bloquear_cambios_itinerario();
+
+CREATE PROCEDURE gestionar_incidencia(p_reporte integer, p_accion text, p_institucion text,
+  p_severidad text, p_prorroga timestamp, p_justificacion text)
+LANGUAGE plpgsql AS $$
+DECLARE ahora timestamp := clock_timestamp() AT TIME ZONE 'America/Caracas';
+BEGIN
+  CASE p_accion
+    WHEN 'confirmar' THEN
+      UPDATE incidencia SET estado = 'Activa', rif_institucion_confirma = p_institucion,
+        fecha_hora_confirmacion = ahora, severidad = p_severidad
+      WHERE nro_reporte = p_reporte AND estado = 'Preliminar';
+    WHEN 'prorrogar' THEN
+      IF p_prorroga IS NULL OR nullif(btrim(p_justificacion),'') IS NULL OR NOT EXISTS (
+        SELECT 1 FROM institucion WHERE rif = p_institucion
+      ) THEN
+        RAISE EXCEPTION 'Selecciona una institución y justifica la fecha de prórroga.'
+          USING ERRCODE = '23514', CONSTRAINT = 't17_incidencia_prorroga';
+      END IF;
+      UPDATE incidencia SET fecha_prorroga = p_prorroga, justificacion = p_justificacion
+      WHERE nro_reporte = p_reporte AND estado IN ('Preliminar','Activa')
+        AND (fecha_prorroga IS NULL OR p_prorroga > fecha_prorroga)
+        AND (rif_institucion_confirma IS NULL OR rif_institucion_confirma = p_institucion);
+    WHEN 'cerrar' THEN
+      UPDATE incidencia SET estado = 'Resuelta', rif_institucion_cierra = p_institucion,
+        fecha_hora_cierre = greatest(ahora, fecha_hora_confirmacion + interval '1 microsecond')
+      WHERE nro_reporte = p_reporte AND estado = 'Activa';
+    ELSE
+      RAISE EXCEPTION 'Acción inválida.'
+        USING ERRCODE = '23514', CONSTRAINT = 'ck_incidencia_accion';
+  END CASE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'La acción no corresponde al estado de la incidencia o a la institución.'
+      USING ERRCODE = '23514', CONSTRAINT = 'ck_incidencia_accion';
+  END IF;
+END;
+$$;
+
+CREATE TABLE recorrido (
+  nro_documento varchar(30) REFERENCES visitante ON UPDATE CASCADE ON DELETE RESTRICT,
+  fecha_hora timestamp(0) CHECK (isfinite(fecha_hora)),
+  nombre_ruta varchar(80) NOT NULL, municipio_ruta varchar(60) NOT NULL, estado_ruta varchar(60) NOT NULL,
+  fecha_completado timestamp CHECK (isfinite(fecha_completado) AND fecha_completado > fecha_hora),
+  PRIMARY KEY (nro_documento, fecha_hora),
+  FOREIGN KEY (nombre_ruta, municipio_ruta, estado_ruta) REFERENCES ruta ON UPDATE CASCADE ON DELETE RESTRICT
+);
+CREATE TABLE visita (
+  nro_documento varchar(30) REFERENCES visitante ON UPDATE CASCADE ON DELETE RESTRICT,
+  nombre_hito varchar(80), nombre_parroquia varchar(60), nombre_municipio varchar(60), nombre_estado varchar(60),
+  fecha_hora timestamp(0) CHECK (isfinite(fecha_hora)),
+  PRIMARY KEY (nro_documento, nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado, fecha_hora),
+  FOREIGN KEY (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado) REFERENCES hito ON UPDATE CASCADE ON DELETE RESTRICT
+);
+
+CREATE TABLE evaluacion (
+  codigo integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  nro_documento varchar(30) NOT NULL REFERENCES visitante ON UPDATE CASCADE ON DELETE RESTRICT,
+  nombre_hito varchar(80), nombre_parroquia varchar(60), nombre_municipio varchar(60), nombre_estado varchar(60),
+  nombre_ruta varchar(80), municipio_ruta varchar(60), estado_ruta varchar(60),
+  FOREIGN KEY (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado) REFERENCES hito MATCH FULL ON UPDATE CASCADE ON DELETE RESTRICT,
+  FOREIGN KEY (nombre_ruta, municipio_ruta, estado_ruta) REFERENCES ruta MATCH FULL ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT ck_evaluacion_objetivo CHECK ((nombre_hito IS NULL) <> (nombre_ruta IS NULL)),
+  calificacion smallint NOT NULL CHECK (calificacion BETWEEN 1 AND 5),
+  indice_seguridad smallint NOT NULL CHECK (indice_seguridad BETWEEN 1 AND 5),
+  fecha_emision timestamp NOT NULL DEFAULT (CURRENT_TIMESTAMP AT TIME ZONE 'America/Caracas') CHECK (isfinite(fecha_emision)),
+  opinion text NOT NULL CHECK (btrim(opinion) <> ''),
+  verificado boolean NOT NULL DEFAULT true CHECK (verificado)
+);
+CREATE INDEX ix_evaluacion_hito ON evaluacion (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado);
+CREATE INDEX ix_recorrido_ruta ON recorrido (nombre_ruta, municipio_ruta, estado_ruta);
+
+CREATE FUNCTION evaluacion_tiene_evidencia(e evaluacion) RETURNS boolean LANGUAGE sql STABLE AS $$
+  SELECT CASE WHEN e.nombre_ruta IS NOT NULL THEN EXISTS (
+    SELECT 1 FROM recorrido r WHERE r.nro_documento = e.nro_documento
+      AND (r.nombre_ruta,r.municipio_ruta,r.estado_ruta) = (e.nombre_ruta,e.municipio_ruta,e.estado_ruta)
+      AND r.fecha_completado <= e.fecha_emision
+  ) ELSE EXISTS (
+    SELECT 1 FROM visita v WHERE v.nro_documento = e.nro_documento
+      AND (v.nombre_hito,v.nombre_parroquia,v.nombre_municipio,v.nombre_estado) =
+          (e.nombre_hito,e.nombre_parroquia,e.nombre_municipio,e.nombre_estado)
+      AND v.fecha_hora <= e.fecha_emision
+  ) OR EXISTS (
+    SELECT 1 FROM recorrido r JOIN ruta_punto p USING (nombre_ruta, municipio_ruta, estado_ruta)
+    WHERE r.nro_documento = e.nro_documento AND r.fecha_completado <= e.fecha_emision
+      AND (p.nombre_hito,p.nombre_parroquia,p.nombre_municipio,p.nombre_estado) =
+          (e.nombre_hito,e.nombre_parroquia,e.nombre_municipio,e.nombre_estado)
+  ) END
+$$;
+
+CREATE FUNCTION comprobar_evidencia_evaluacion() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM evaluacion e WHERE NOT evaluacion_tiene_evidencia(e)
+      AND (TG_TABLE_NAME <> 'evaluacion' OR e.codigo = (to_jsonb(NEW)->>'codigo')::integer)) THEN
+    RAISE EXCEPTION 'La evaluación requiere una visita o un recorrido completado anterior a su emisión.'
+      USING ERRCODE = '23514', CONSTRAINT = 'm43_m44_evaluacion_verificada';
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
+CREATE CONSTRAINT TRIGGER verificar_evaluacion_evidencia AFTER INSERT OR UPDATE ON evaluacion
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION comprobar_evidencia_evaluacion();
+CREATE CONSTRAINT TRIGGER verificar_recorrido_evidencia AFTER UPDATE OR DELETE ON recorrido
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION comprobar_evidencia_evaluacion();
+CREATE CONSTRAINT TRIGGER verificar_visita_evidencia AFTER UPDATE OR DELETE ON visita
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION comprobar_evidencia_evaluacion();
+CREATE CONSTRAINT TRIGGER verificar_itinerario_evidencia AFTER UPDATE OR DELETE ON ruta_punto
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION comprobar_evidencia_evaluacion();
+
+CREATE TRIGGER bloquear_evaluacion BEFORE INSERT OR UPDATE OR DELETE ON evaluacion
+  FOR EACH STATEMENT EXECUTE FUNCTION bloquear_cambios_itinerario();
+CREATE TRIGGER bloquear_recorrido BEFORE INSERT OR UPDATE OR DELETE ON recorrido
+  FOR EACH STATEMENT EXECUTE FUNCTION bloquear_cambios_itinerario();
+CREATE TRIGGER bloquear_visita BEFORE INSERT OR UPDATE OR DELETE ON visita
+  FOR EACH STATEMENT EXECUTE FUNCTION bloquear_cambios_itinerario();
+
+CREATE PROCEDURE completar_recorrido(p_visitante text, p_inicio timestamp) LANGUAGE plpgsql AS $$
+BEGIN
+  UPDATE recorrido SET fecha_completado = clock_timestamp() AT TIME ZONE 'America/Caracas'
+  WHERE nro_documento = p_visitante AND fecha_hora = p_inicio AND fecha_completado IS NULL;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'El recorrido ya se completó o no existe.'
+      USING ERRCODE = '23514', CONSTRAINT = 'ck_recorrido_completar';
   END IF;
 END;
 $$;

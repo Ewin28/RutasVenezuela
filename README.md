@@ -135,8 +135,8 @@ npm start
 | `npm run build` | Build de producción y prerender de las pantallas. | — |
 | `npm start` | Sirve el build de producción. | `npm run build` antes. |
 | `npm run typecheck` | TypeScript estricto sin emitir archivos. | — |
-| `npm run db:check` | Aplica los tres SQL en PGlite y prueba cada restricción (85 casos). | — |
-| `npm run api:check` | Levanta PGlite + `next start` y ejerce la API (57 casos). | `npm run build` antes. |
+| `npm run db:check` | Aplica los tres SQL en PGlite y prueba cada restricción (98 casos). | — |
+| `npm run api:check` | Levanta PGlite + `next start` y ejerce la API (71 casos). | `npm run build` antes. |
 
 ## Pantallas
 
@@ -145,10 +145,10 @@ npm start
 | `/` | Panel inicial | Datos en memoria. |
 | `/patrimonio/hitos` | 3.1 Hito turístico | **Persiste en PostgreSQL** (listar, crear, editar, borrar). |
 | `/rutas` | 3.2 Ruta turística | Persiste en PostgreSQL e incluye itinerarios ordenados, categorías, vías y guías. |
-| `/monitoreo/incidencias` | 3.3 Incidencia | Datos en memoria. |
+| `/monitoreo/incidencias` | 3.3 Incidencia | Guarda reportes, confirmaciones, prórrogas y cierres. |
 | `/comercial/experiencias` | Experiencias promocionales | Persiste en PostgreSQL y enlaza rutas, guías, comercios e hitos. |
 | `/comercial/credenciales` | 3.4 Credencial digital | Persiste emisión, edición, cancelación y canje en PostgreSQL. |
-| `/comunidad/evaluaciones` | 3.5 Evaluación | Datos en memoria. |
+| `/comunidad/evaluaciones` | 3.5 Evaluación | Guarda evaluaciones y su actividad verificable. |
 | `/reportes/r-01` | 3.6 Afluencia por ruta | Datos en memoria + export CSV. |
 | `/reportes/r-02` | 3.7 Incidencias por zona | Datos en memoria + export CSV. |
 | `/reportes/r-05` | 3.8 Experiencias vigentes | Datos en memoria + export CSV. |
@@ -248,11 +248,11 @@ regla del ERE que lo origina.
 Los scripts se aplican siempre en este orden: `01_drop.sql` → `02_schema.sql` →
 `03_seed.sql`. El detalle de cada tabla y restricción está en [`db/README.md`](db/README.md).
 
-El esquema actual incluye 31 tablas de territorio, patrimonio, movilidad, actores, rutas y comercial.
+El esquema actual incluye 35 tablas de territorio, patrimonio, movilidad, actores, rutas, comercial, monitoreo y comunidad.
 El detalle está en [`db/README.md`](db/README.md).
 
 Restricciones implementadas: R01–R05, R07–R09, R16–R20, T09–T11, T19 y M01–M05,
-M07–M09, M16–M20, M46. R06 se calcula con las evaluaciones cuando exista esa tabla (T06).
+M07–M09, M16–M20, M46. R06 calcula el promedio de los hitos a partir de las evaluaciones guardadas.
 Las que cruzan dos tablas —como M03 (libre acceso si y solo si no tiene horarios)— se
 resuelven con triggers, y M03 se valida en el `COMMIT`, por eso el alta y la edición van en
 una transacción.
@@ -261,9 +261,9 @@ una transacción.
 
 ```bash
 npm run typecheck     # TypeScript estricto
-npm run db:check      # 85/85 comprobaciones del esquema
+npm run db:check      # 98/98 comprobaciones del esquema
 npm run build         # build de producción
-npm run api:check     # 57/57 casos de la API (requiere el build anterior)
+npm run api:check     # 71/71 casos de la API (requiere el build anterior)
 ```
 
 `db:check` y `api:check` usan PGlite, el mismo motor PostgreSQL compilado a WebAssembly.
@@ -276,13 +276,12 @@ Hecho:
 - Documentación de la Primera Entrega en `docs/`.
 - Pantallas de los módulos 3.1–3.5 y reportes 3.6–3.8.
 - Esquema PostgreSQL de territorio, patrimonio, movilidad y actores, con sus restricciones.
-- Hitos, Rutas, Experiencias y Credenciales conectados a PostgreSQL mediante sus API y catálogos.
-- Verificación automática del esquema (85 casos) y de la API (57 casos).
+- Hitos, Rutas, Experiencias, Credenciales, Incidencias y Evaluaciones conectados a PostgreSQL.
+- Verificación automática del esquema (98 casos) y de la API (71 casos).
 - Prueba del esquema del 25/11 contra PostgreSQL 17.10 instalado.
 
 Pendiente:
 
-- Resto de las entidades: Evaluación, Incidencia y Recorrido (T06).
 - Conectar los demás módulos del front a la API.
 - Roles y privilegios a nivel de base (T09) y procedimientos de los reportes R-01 a R-08.
 - Pantallas que el documento pide y que todavía no están.

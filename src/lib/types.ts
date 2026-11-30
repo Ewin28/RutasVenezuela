@@ -19,40 +19,13 @@ export type Hito = {
   nombreEstado: string;
   estado: EstadoHito;
   categorias: string[];
-  /** null mientras no exista la tabla EVALUACION en el esquema. */
+  /** null para hitos sin evaluaciones. */
   calificacionPromedio: number | null;
   libreAcceso: boolean;
   latitud: string;
   longitud: string;
   elevacion: string;
   horarios: Horario[];
-};
-
-export type Severidad = "Bajo" | "Medio" | "Crítico";
-export type EstadoIncidencia = "Preliminar" | "Activa" | "Resuelta";
-
-export type Incidencia = {
-  id: string;
-  numero: string;
-  narrativa: string;
-  elemento: string;
-  severidad: Severidad;
-  estado: EstadoIncidencia;
-  detectada: string;
-  fechaEstimada: string;
-  prorroga: string;
-  justificacion: string;
-};
-
-export type Evaluacion = {
-  id: string;
-  codigo: string;
-  visitante: string;
-  elemento: string;
-  calificacion: number;
-  seguridad: number;
-  opinion: string;
-  verificado: boolean;
 };
 
 export type AfluenciaRow = {

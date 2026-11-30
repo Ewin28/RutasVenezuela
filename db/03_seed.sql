@@ -311,4 +311,41 @@ UPDATE credencial SET estado = 'Canjeado', id_validador = 'VAL-001',
   fecha_hora_canje = fecha_hora_visita WHERE codigo = 'CR-DEMO-02';
 UPDATE credencial SET estado = 'Cancelado' WHERE codigo = 'CR-DEMO-04';
 
+-- Incidencias y actividad verificable, con fechas relativas al día de la demo.
+INSERT INTO incidencia (id_usuario_reporta, nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado,
+  narrativa, severidad, fecha_hora_deteccion, fecha_estimada_resolucion)
+VALUES ('USR-001', 'Plaza Bolívar', 'Catedral', 'Libertador', 'Distrito Capital',
+  'Una luminaria está apagada en el acceso norte.', 'Bajo',
+  (CURRENT_TIMESTAMP AT TIME ZONE 'America/Caracas') - interval '2 hours',
+  (CURRENT_TIMESTAMP AT TIME ZONE 'America/Caracas') + interval '2 days');
+
+INSERT INTO incidencia (id_usuario_reporta, codigo_via, narrativa, severidad,
+  fecha_hora_deteccion, fecha_estimada_resolucion)
+VALUES
+  ('USR-007', 'V-001', 'Reducción temporal de un carril por mantenimiento.', 'Medio',
+   (CURRENT_TIMESTAMP AT TIME ZONE 'America/Caracas') - interval '1 day',
+   (CURRENT_TIMESTAMP AT TIME ZONE 'America/Caracas') + interval '3 days'),
+  ('USR-008', 'V-002', 'Retiro de señalización provisional.', 'Bajo',
+   (CURRENT_TIMESTAMP AT TIME ZONE 'America/Caracas') - interval '2 days',
+   (CURRENT_TIMESTAMP AT TIME ZONE 'America/Caracas') + interval '1 day');
+CALL gestionar_incidencia(3, 'cerrar', 'G-20023456-2', NULL, NULL, NULL);
+
+INSERT INTO recorrido (nro_documento, fecha_hora, nombre_ruta, municipio_ruta, estado_ruta, fecha_completado)
+VALUES ('V-12345678', date_trunc('second', CURRENT_TIMESTAMP AT TIME ZONE 'America/Caracas') - interval '2 days',
+  'Centro Histórico de Caracas', 'Libertador', 'Distrito Capital',
+  (CURRENT_TIMESTAMP AT TIME ZONE 'America/Caracas') - interval '2 days' + interval '90 minutes');
+
+INSERT INTO visita (nro_documento, nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado, fecha_hora)
+VALUES ('V-23456789', 'Museo de Bellas Artes', 'El Recreo', 'Libertador', 'Distrito Capital',
+  date_trunc('second', CURRENT_TIMESTAMP AT TIME ZONE 'America/Caracas') - interval '1 day');
+
+INSERT INTO evaluacion (nro_documento, nombre_ruta, municipio_ruta, estado_ruta, calificacion, indice_seguridad, opinion)
+VALUES ('V-12345678', 'Centro Histórico de Caracas', 'Libertador', 'Distrito Capital', 5, 4,
+  'Recorrido claro, con paradas de interés histórico.');
+
+INSERT INTO evaluacion (nro_documento, nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado,
+  calificacion, indice_seguridad, opinion)
+VALUES ('V-23456789', 'Museo de Bellas Artes', 'El Recreo', 'Libertador', 'Distrito Capital', 4, 5,
+  'La visita al museo fue agradable.');
+
 COMMIT;

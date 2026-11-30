@@ -583,6 +583,38 @@ await expectCount("Canje: guarda una vez el validador y la hora",
 await expectError("Canje: rechaza reutilización", "CALL canjear_credencial('CR-DEMO-01', 'VAL-003')",
   "ck_credencial_canje_disponible");
 
+await expectCount("semilla: incidencia preliminar de visitante",
+  "SELECT count(*) FROM incidencia WHERE nro_reporte = 1 AND estado = 'Preliminar'", 1);
+await expectCount("semilla: incidencia institucional activa",
+  "SELECT count(*) FROM incidencia WHERE nro_reporte = 2 AND estado = 'Activa'", 1);
+await expectCount("semilla: cierre institucional registrado",
+  "SELECT count(*) FROM incidencia WHERE nro_reporte = 3 AND estado = 'Resuelta' AND fecha_hora_cierre IS NOT NULL", 1);
+
+for (const [name, sql, constraint] of [
+  ["M34: un comercio no puede reportar", "UPDATE incidencia SET id_usuario_reporta = 'USR-005' WHERE nro_reporte = 1", "m34_incidencia_reportante"],
+  ["M36: reporte de visitante no se activa sin confirmación", "UPDATE incidencia SET estado = 'Activa' WHERE nro_reporte = 1", "m36_incidencia_confirmacion"],
+  ["M38: reporte activo requiere resolución o prórroga vigente",
+    "UPDATE incidencia SET fecha_hora_deteccion = now() - interval '3 days', fecha_estimada_resolucion = now() - interval '2 days' WHERE nro_reporte = 2",
+    "m38_incidencia_vigencia"],
+  ["Incidencias: se borran solo resueltas", "DELETE FROM incidencia WHERE nro_reporte = 2", "ck_incidencia_baja"],
+  ["M43: la evaluación de ruta requiere recorrido del visitante", "UPDATE evaluacion SET nro_documento = 'P-9988776' WHERE codigo = 1",
+    "m43_m44_evaluacion_verificada"],
+  ["M44: una visita posterior no sirve de evidencia", "UPDATE evaluacion SET fecha_emision = fecha_emision - interval '10 days' WHERE codigo = 2",
+    "m43_m44_evaluacion_verificada"],
+  ["M44: se protege la visita que respalda una evaluación", "DELETE FROM visita WHERE nro_documento = 'V-23456789'",
+    "m43_m44_evaluacion_verificada"],
+  ["M43: se protege el recorrido que respalda una evaluación", "DELETE FROM recorrido WHERE nro_documento = 'V-12345678'",
+    "m43_m44_evaluacion_verificada"],
+]) await expectError(name, `BEGIN; ${sql}; COMMIT;`, constraint);
+
+await db.exec("CALL gestionar_incidencia(1, 'confirmar', 'G-20012345-1', 'Medio', NULL, NULL)");
+await expectError("M41: cierra la institución que confirmó",
+  "CALL gestionar_incidencia(1, 'cerrar', 'G-20023456-2', NULL, NULL, NULL)", "m41_incidencia_misma_institucion");
+await db.exec("CALL gestionar_incidencia(1, 'cerrar', 'G-20012345-1', NULL, NULL, NULL)");
+await expectCount("Confirmación y cierre registran la institución y su fecha",
+  "SELECT count(*) FROM incidencia WHERE nro_reporte = 1 AND estado = 'Resuelta' AND fecha_hora_cierre > fecha_hora_confirmacion", 1);
+
+
 await db.close();
 
 const failed = results.filter((result) => !result.ok);
