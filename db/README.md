@@ -138,13 +138,22 @@ Sirve para probar el canje desde la ficha con cualquiera de los validadores regi
   por credencial, e informes con datos reales corresponden a sus propias tareas.
 
 
+## Procedimientos y funciones de negocio (T07)
+
+- R06: `hito.calificacion_promedio` guarda el promedio de las evaluaciones del hito. El
+  trigger `trg_evaluacion_actualiza_promedio` lo recalcula al insertar, editar o borrar una
+  evaluación, y `calcular_calificacion_promedio(...)` resuelve la consulta puntual.
+- R03–R05: `reemplazar_horarios_hito(...)` reemplaza el conjunto de horarios de un hito en
+  una sola operación. Los triggers existentes validan libre acceso, rango y día único, y la
+  API lo usa al crear y editar hitos.
+
 ## Verificación automatizada
 
 `db:check` aplica los tres scripts sobre PGlite (PostgreSQL compilado a WebAssembly) y prueba
 que cada restricción acepte lo válido y rechace lo inválido:
 
 ```bash
-npm run db:check     # 98 comprobaciones sobre el esquema
+npm run db:check     # 105 comprobaciones sobre el esquema
 npm run api:check    # 71 comprobaciones de la API contra Next + PGlite
 ```
 

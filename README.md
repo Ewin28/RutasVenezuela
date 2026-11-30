@@ -135,7 +135,7 @@ npm start
 | `npm run build` | Build de producción y prerender de las pantallas. | — |
 | `npm start` | Sirve el build de producción. | `npm run build` antes. |
 | `npm run typecheck` | TypeScript estricto sin emitir archivos. | — |
-| `npm run db:check` | Aplica los tres SQL en PGlite y prueba cada restricción (98 casos). | — |
+| `npm run db:check` | Aplica los tres SQL en PGlite y prueba cada restricción (105 casos). | — |
 | `npm run api:check` | Levanta PGlite + `next start` y ejerce la API (71 casos). | `npm run build` antes. |
 
 ## Pantallas
@@ -254,8 +254,9 @@ El detalle está en [`db/README.md`](db/README.md).
 Restricciones implementadas: R01–R05, R07–R09, R16–R20, T09–T11, T19 y M01–M05,
 M07–M09, M16–M20, M46 en territorio, patrimonio, movilidad y actores; R10–R15,
 R21–R45, T04–T08, T12–T18 y M10–M15, M21–M45 en rutas, comercial, monitoreo y
-comunidad. R06 calcula el promedio de los hitos a partir de las evaluaciones guardadas.
-Las que cruzan dos tablas —como M03 (libre acceso si y solo si no tiene horarios)— se
+comunidad. R06 mantiene el atributo `hito.calificacion_promedio` con un trigger sobre
+`evaluacion`, y `reemplazar_horarios_hito(...)` reemplaza los horarios de un hito en una
+sola operación. Las que cruzan dos tablas —como M03 (libre acceso si y solo si no tiene horarios)— se
 resuelven con triggers, y M03 se valida en el `COMMIT`, por eso el alta y la edición van en
 una transacción.
 
@@ -263,7 +264,7 @@ una transacción.
 
 ```bash
 npm run typecheck     # TypeScript estricto
-npm run db:check      # 98/98 comprobaciones del esquema
+npm run db:check      # 105/105 comprobaciones del esquema
 npm run build         # build de producción
 npm run api:check     # 71/71 casos de la API (requiere el build anterior)
 ```
@@ -281,7 +282,7 @@ Hecho:
 - Pantallas de los módulos 3.1–3.5 y reportes 3.6–3.8.
 - Esquema PostgreSQL de territorio, patrimonio, movilidad, actores, rutas, comercial, monitoreo y comunidad, con sus restricciones.
 - Hitos, Rutas, Experiencias, Credenciales, Incidencias y Evaluaciones conectados a PostgreSQL.
-- Verificación automática del esquema (98 casos) y de la API (71 casos).
+- Verificación automática del esquema (105 casos) y de la API (71 casos).
 - Prueba del esquema completo (35 tablas) contra PostgreSQL 17.10 instalado el 29/11.
 
 Pendiente:

@@ -6,6 +6,9 @@
 
 SET client_encoding = 'UTF8';
 
+DROP PROCEDURE IF EXISTS reemplazar_horarios_hito(text, text, text, text, jsonb);
+DROP FUNCTION IF EXISTS fn_evaluacion_actualiza_promedio() CASCADE;
+DROP FUNCTION IF EXISTS calcular_calificacion_promedio(text, text, text, text);
 DROP PROCEDURE IF EXISTS gestionar_incidencia(integer, text, text, text, timestamp, text);
 DROP PROCEDURE IF EXISTS completar_recorrido(text, timestamp);
 DROP FUNCTION IF EXISTS comprobar_evidencia_evaluacion() CASCADE;

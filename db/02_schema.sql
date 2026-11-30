@@ -67,6 +67,10 @@ CREATE TABLE hito (
   latitud          numeric(9, 6) NOT NULL,
   longitud         numeric(9, 6) NOT NULL,
   elevacion        numeric(8, 2),
+  -- R06: promedio de las evaluaciones del hito, mantenido por trigger.
+  calificacion_promedio numeric(3, 2)
+    CONSTRAINT ck_hito_calificacion_promedio
+    CHECK (calificacion_promedio IS NULL OR calificacion_promedio BETWEEN 1 AND 5),
   CONSTRAINT pk_hito
     PRIMARY KEY (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado),
   CONSTRAINT fk_hito_parroquia
@@ -1488,5 +1492,91 @@ BEGIN
     RAISE EXCEPTION 'El recorrido ya se completó o no existe.'
       USING ERRCODE = '23514', CONSTRAINT = 'ck_recorrido_completar';
   END IF;
+END;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- T07: procedimientos y funciones de negocio de territorio, patrimonio,
+-- movilidad y actores.
+-- ---------------------------------------------------------------------------
+
+-- R06: el promedio se guarda en la fila del hito y se recalcula cuando cambian
+-- sus evaluaciones. La función también resuelve consultas puntuales.
+CREATE OR REPLACE FUNCTION calcular_calificacion_promedio(
+  p_nombre_hito text,
+  p_nombre_parroquia text,
+  p_nombre_municipio text,
+  p_nombre_estado text
+) RETURNS numeric
+LANGUAGE sql STABLE AS $$
+  SELECT round(avg(e.calificacion)::numeric, 2)
+    FROM evaluacion e
+   WHERE (e.nombre_hito, e.nombre_parroquia, e.nombre_municipio, e.nombre_estado)
+       = (p_nombre_hito, p_nombre_parroquia, p_nombre_municipio, p_nombre_estado)
+$$;
+
+CREATE OR REPLACE FUNCTION fn_evaluacion_actualiza_promedio()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF TG_OP <> 'DELETE' AND NEW.nombre_hito IS NOT NULL THEN
+    UPDATE hito
+       SET calificacion_promedio = calcular_calificacion_promedio(
+             NEW.nombre_hito, NEW.nombre_parroquia, NEW.nombre_municipio, NEW.nombre_estado)
+     WHERE (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado)
+         = (NEW.nombre_hito, NEW.nombre_parroquia, NEW.nombre_municipio, NEW.nombre_estado);
+  END IF;
+
+  IF TG_OP <> 'INSERT' AND OLD.nombre_hito IS NOT NULL
+     AND (TG_OP = 'DELETE'
+          OR (OLD.nombre_hito, OLD.nombre_parroquia, OLD.nombre_municipio, OLD.nombre_estado)
+             IS DISTINCT FROM
+             (NEW.nombre_hito, NEW.nombre_parroquia, NEW.nombre_municipio, NEW.nombre_estado)) THEN
+    UPDATE hito
+       SET calificacion_promedio = calcular_calificacion_promedio(
+             OLD.nombre_hito, OLD.nombre_parroquia, OLD.nombre_municipio, OLD.nombre_estado)
+     WHERE (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado)
+         = (OLD.nombre_hito, OLD.nombre_parroquia, OLD.nombre_municipio, OLD.nombre_estado);
+  END IF;
+
+  RETURN NULL;
+END;
+$$;
+
+CREATE TRIGGER trg_evaluacion_actualiza_promedio
+  AFTER INSERT OR UPDATE OR DELETE ON evaluacion
+  FOR EACH ROW
+  EXECUTE FUNCTION fn_evaluacion_actualiza_promedio();
+
+-- R03–R05: reemplaza los horarios de un hito en una sola operación. Los
+-- triggers existentes validan libre_acceso, rango y día único.
+CREATE OR REPLACE PROCEDURE reemplazar_horarios_hito(
+  p_nombre_hito text,
+  p_nombre_parroquia text,
+  p_nombre_municipio text,
+  p_nombre_estado text,
+  p_horarios jsonb
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  PERFORM 1 FROM hito
+   WHERE (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado)
+       = (p_nombre_hito, p_nombre_parroquia, p_nombre_municipio, p_nombre_estado)
+   FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'El hito de los horarios no existe.' USING ERRCODE = '23503';
+  END IF;
+
+  DELETE FROM hito_horario
+   WHERE (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado)
+       = (p_nombre_hito, p_nombre_parroquia, p_nombre_municipio, p_nombre_estado);
+
+  INSERT INTO hito_horario
+    (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado, dia, apertura, cierre)
+  SELECT p_nombre_hito, p_nombre_parroquia, p_nombre_municipio, p_nombre_estado,
+         horario->>'dia', (horario->>'apertura')::time, (horario->>'cierre')::time
+    FROM jsonb_array_elements(coalesce(p_horarios, '[]'::jsonb)) AS horario;
 END;
 $$;

@@ -51,7 +51,7 @@ y el enlace al repositorio dentro del plazo.
 | T04 | Rutas e itinerarios: T04–T08, M10–M15 y M21 | S3, S4 | Axel | 26/11 | hecho: esquema, API y pantalla; Recorrido pasa a T06 |
 | T05 | Comercial: experiencias y credenciales, R22–R32 | S3, S4 | Axel | 27/11 | hecho: esquema, API y pantallas |
 | T06 | Monitoreo y comunidad: incidencias, evaluaciones, recorridos y visitas, R33–R45 | S3, S4 | Axel | 27–28/11 | hecho: esquema, API y pantallas |
-| T07 | Procedimientos y funciones de negocio | S3, S4 | Edwin, Axel | 29/11 | pendiente |
+| T07 | Procedimientos y funciones de negocio | S3, S4 | Edwin, Axel | 29/11 | hecho — Axel: `reemplazar_itinerario`, `canjear_credencial`, `gestionar_incidencia`, `completar_recorrido`; Edwin: R06 con atributo y trigger, `reemplazar_horarios_hito`; `db:check` 105/105 |
 | T08 | Funciones de los reportes R-01 a R-08 | S3 | Edwin, Axel | 30/11 | pendiente |
 | T09 | Seguridad: roles, cuentas y privilegios; seed completo | S3 | Edwin, Axel | 30/11 | pendiente |
 | T10 | API y pantallas por módulo, con paginado, búsqueda y orden | S1, S6 | Edwin, Axel | 01–05/12 | pendiente |
@@ -96,3 +96,13 @@ limpios; los tres scripts se aplicaron dos veces seguidas contra PostgreSQL 17.1
 autoría. README raíz y `db/README.md` actualizados con las reglas de rutas, comercial,
 monitoreo y comunidad y con la prueba en motor real. R06 queda para T07: el modelo pide el
 atributo `hito.calificacion_promedio` y hoy solo se calcula al consultar.
+
+L8 — 29/11: T07 de Edwin. R06 pasa a ser un atributo real: `hito.calificacion_promedio`
+con `CHECK` de rango y el trigger `trg_evaluacion_actualiza_promedio` sobre `evaluacion`,
+que lo recalcula al insertar, editar o borrar; `calcular_calificacion_promedio(...)` queda
+como función de consulta. Se agrega el procedimiento `reemplazar_horarios_hito(...)` para
+reemplazar los horarios en una sola operación, y la API de hitos lo usa al crear y editar.
+Verificación: `db:check` 105/105, `api:check` 71/71, `typecheck` y `build` limpios; en
+PostgreSQL 17.10 real el promedio pasa de 4.00 a 3.00 al insertar una evaluación y vuelve a
+4.00 al borrarla, y el procedimiento deja un solo horario. Los tres scripts se aplicaron dos
+veces seguidas sin errores.

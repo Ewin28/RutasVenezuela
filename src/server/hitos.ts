@@ -99,11 +99,7 @@ const COLUMNAS = `
   trim_scale(h.latitud)::text   AS latitud,
   trim_scale(h.longitud)::text  AS longitud,
   trim_scale(h.elevacion)::text AS elevacion,
-  (
-    SELECT avg(e.calificacion)::float8 FROM evaluacion e
-    WHERE (e.nombre_hito,e.nombre_parroquia,e.nombre_municipio,e.nombre_estado)
-        = (h.nombre_hito,h.nombre_parroquia,h.nombre_municipio,h.nombre_estado)
-  ) AS calificacion_promedio,
+  h.calificacion_promedio::float8 AS calificacion_promedio,
   COALESCE((
     SELECT json_agg(hc.nombre_categoria ORDER BY hc.nombre_categoria)
       FROM hito_categoria hc
@@ -326,7 +322,7 @@ export async function getHito(
   return row ? mapHito(row) : null;
 }
 
-async function insertarHijos(
+async function insertarCategorias(
   tx: Queryable,
   clave: HitoClave,
   datos: DatosHito,
@@ -340,39 +336,25 @@ async function insertarHijos(
       [clave.nombre, clave.parroquia, clave.municipio, clave.estado, datos.categorias],
     );
   }
-
-  if (datos.horarios.length > 0) {
-    await tx.query(
-      `INSERT INTO hito_horario
-         (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado,
-          dia, apertura, cierre)
-       SELECT $1, $2, $3, $4, dia, apertura::time, cierre::time
-         FROM unnest($5::text[], $6::text[], $7::text[]) AS t(dia, apertura, cierre)`,
-      [
-        clave.nombre,
-        clave.parroquia,
-        clave.municipio,
-        clave.estado,
-        datos.horarios.map((horario) => horario.dia),
-        datos.horarios.map((horario) => horario.apertura),
-        datos.horarios.map((horario) => horario.cierre),
-      ],
-    );
-  }
 }
 
-async function borrarHijos(tx: Queryable, clave: HitoClave): Promise<void> {
+async function borrarCategorias(tx: Queryable, clave: HitoClave): Promise<void> {
   await tx.query(
     `DELETE FROM hito_categoria
       WHERE (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado)
           = ($1, $2, $3, $4)`,
     [clave.nombre, clave.parroquia, clave.municipio, clave.estado],
   );
+}
+
+async function reemplazarHorarios(
+  tx: Queryable,
+  clave: HitoClave,
+  horarios: DatosHito["horarios"],
+): Promise<void> {
   await tx.query(
-    `DELETE FROM hito_horario
-      WHERE (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado)
-          = ($1, $2, $3, $4)`,
-    [clave.nombre, clave.parroquia, clave.municipio, clave.estado],
+    "CALL reemplazar_horarios_hito($1, $2, $3, $4, $5::jsonb)",
+    [clave.nombre, clave.parroquia, clave.municipio, clave.estado, JSON.stringify(horarios)],
   );
 }
 
@@ -402,7 +384,8 @@ async function crearEnTx(tx: Queryable, datos: DatosHito): Promise<HitoDto> {
     estado: datos.estadoGeografico,
   };
 
-  await insertarHijos(tx, clave, datos);
+  await insertarCategorias(tx, clave, datos);
+  await reemplazarHorarios(tx, clave, datos.horarios);
 
   const creado = await getHito(clave, tx);
   if (!creado) {
@@ -466,8 +449,9 @@ async function actualizarEnTx(
     estado: datos.estadoGeografico,
   };
 
-  await borrarHijos(tx, claveNueva);
-  await insertarHijos(tx, claveNueva, datos);
+  await borrarCategorias(tx, claveNueva);
+  await insertarCategorias(tx, claveNueva, datos);
+  await reemplazarHorarios(tx, claveNueva, datos.horarios);
 
   return getHito(claveNueva, tx);
 }

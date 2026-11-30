@@ -614,6 +614,82 @@ await db.exec("CALL gestionar_incidencia(1, 'cerrar', 'G-20012345-1', NULL, NULL
 await expectCount("Confirmación y cierre registran la institución y su fecha",
   "SELECT count(*) FROM incidencia WHERE nro_reporte = 1 AND estado = 'Resuelta' AND fecha_hora_cierre > fecha_hora_confirmacion", 1);
 
+await expectCount(
+  "R06: la semilla guarda el promedio del hito evaluado",
+  `SELECT count(*) FROM hito
+    WHERE nombre_hito = 'Museo de Bellas Artes'
+      AND nombre_parroquia = 'El Recreo'
+      AND nombre_municipio = 'Libertador'
+      AND nombre_estado = 'Distrito Capital'
+      AND calificacion_promedio = 4.00`,
+  1,
+);
+await expectCount(
+  "R06: un hito sin evaluaciones no tiene promedio",
+  `SELECT count(*) FROM hito
+    WHERE nombre_hito = 'Plaza Bolívar'
+      AND nombre_parroquia = 'Catedral'
+      AND nombre_municipio = 'Libertador'
+      AND nombre_estado = 'Distrito Capital'
+      AND calificacion_promedio IS NULL`,
+  1,
+);
+await db.exec(`INSERT INTO evaluacion (nro_documento, nombre_hito, nombre_parroquia,
+    nombre_municipio, nombre_estado, calificacion, indice_seguridad, opinion)
+  VALUES ('V-23456789', 'Museo de Bellas Artes', 'El Recreo', 'Libertador',
+    'Distrito Capital', 2, 4, 'Segunda opinión.')`);
+await expectCount(
+  "R06: el promedio se recalcula al agregar una evaluación",
+  `SELECT count(*) FROM hito
+    WHERE nombre_hito = 'Museo de Bellas Artes'
+      AND nombre_parroquia = 'El Recreo'
+      AND nombre_municipio = 'Libertador'
+      AND nombre_estado = 'Distrito Capital'
+      AND calificacion_promedio = 3.00`,
+  1,
+);
+await db.exec(`DELETE FROM evaluacion
+  WHERE nro_documento = 'V-23456789'
+    AND nombre_hito = 'Museo de Bellas Artes'
+    AND calificacion = 2`);
+await expectCount(
+  "R06: el promedio se recalcula al borrar una evaluación",
+  `SELECT count(*) FROM hito
+    WHERE nombre_hito = 'Museo de Bellas Artes'
+      AND nombre_parroquia = 'El Recreo'
+      AND nombre_municipio = 'Libertador'
+      AND nombre_estado = 'Distrito Capital'
+      AND calificacion_promedio = 4.00`,
+  1,
+);
+
+await db.exec(`CALL reemplazar_horarios_hito('Casa Natal Bolívar', 'Catedral',
+  'Libertador', 'Distrito Capital',
+  '[{"dia":"lunes","apertura":"09:00","cierre":"17:00"}]'::jsonb)`);
+await expectCount(
+  "T07: reemplazar_horarios_hito reemplaza el conjunto de horarios",
+  `SELECT count(*) FROM hito_horario
+    WHERE nombre_hito = 'Casa Natal Bolívar'
+      AND nombre_parroquia = 'Catedral'
+      AND nombre_municipio = 'Libertador'
+      AND nombre_estado = 'Distrito Capital'
+      AND dia = 'lunes' AND apertura = '09:00' AND cierre = '17:00'`,
+  1,
+);
+await expectError(
+  "T07: reemplazar_horarios_hito valida el rango de apertura y cierre",
+  `CALL reemplazar_horarios_hito('Casa Natal Bolívar', 'Catedral',
+    'Libertador', 'Distrito Capital',
+    '[{"dia":"martes","apertura":"18:00","cierre":"09:00"}]'::jsonb)`,
+  "ck_hito_horario_rango",
+);
+await expectError(
+  "T07: reemplazar_horarios_hito rechaza un hito inexistente",
+  `CALL reemplazar_horarios_hito('No existe', 'Catedral', 'Libertador',
+    'Distrito Capital', '[]'::jsonb)`,
+  "no existe",
+);
+
 
 await db.close();
 
