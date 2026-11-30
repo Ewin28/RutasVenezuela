@@ -52,7 +52,7 @@ y el enlace al repositorio dentro del plazo.
 | T05 | Comercial: experiencias y credenciales, R22–R32 | S3, S4 | Axel | 27/11 | hecho: esquema, API y pantallas |
 | T06 | Monitoreo y comunidad: incidencias, evaluaciones, recorridos y visitas, R33–R45 | S3, S4 | Axel | 27–28/11 | hecho: esquema, API y pantallas |
 | T07 | Procedimientos y funciones de negocio | S3, S4 | Edwin, Axel | 29/11 | hecho — Axel: `reemplazar_itinerario`, `canjear_credencial`, `gestionar_incidencia`, `completar_recorrido`; Edwin: R06 con atributo y trigger, `reemplazar_horarios_hito`; `db:check` 105/105 |
-| T08 | Funciones de los reportes R-01 a R-08 | S3 | Edwin, Axel | 30/11 | pendiente |
+| T08 | Funciones de los reportes R-01 a R-08 | S3 | Edwin, Axel | 30/11 | parcial — Edwin: R-01 a R-04 (`reporte_afluencia_ruta`, `reporte_incidencias_zona`, `reporte_conservacion_hitos`, `reporte_guias_certificados`); `db:check` 118/118. Pendiente de Axel: R-05 a R-08 |
 | T09 | Seguridad: roles, cuentas y privilegios; seed completo | S3 | Edwin, Axel | 30/11 | pendiente |
 | T10 | API y pantallas por módulo, con paginado, búsqueda y orden | S1, S6 | Edwin, Axel | 01–05/12 | pendiente |
 | T11 | Reportes en la app y funcionalidades VA-01, VA-03, VA-04 y VA-06 | S1 | Edwin, Axel | 06/12 | pendiente |
@@ -106,3 +106,13 @@ Verificación: `db:check` 105/105, `api:check` 71/71, `typecheck` y `build` limp
 PostgreSQL 17.10 real el promedio pasa de 4.00 a 3.00 al insertar una evaluación y vuelve a
 4.00 al borrarla, y el procedimiento deja un solo horario. Los tres scripts se aplicaron dos
 veces seguidas sin errores.
+
+L9 — 29/11: T08 de Edwin, reportes R-01 a R-04 como funciones de solo lectura en el esquema.
+R-01 `reporte_afluencia_ruta(desde, hasta)` cuenta recorridos y visitantes distintos, calcula
+la hora pico y compara contra el período anterior de igual duración. R-02
+`reporte_incidencias_zona(estado, municipio)` agrupa las incidencias activas por zona y
+severidad, con los elementos afectados y el promedio de resolución en horas. R-03
+`reporte_conservacion_hitos(estado, parroquia)` cruza estado operativo, visitas, evaluaciones
+e incidencias y clasifica cada hito. R-04 `reporte_guias_certificados(zona, idioma,
+especialidad)` lista los guías con idiomas, especialidades y rutas asignadas. Se agregaron 13
+comprobaciones y `db:check` pasa 118/118. R-05 a R-08 quedan para Axel.

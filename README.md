@@ -135,7 +135,7 @@ npm start
 | `npm run build` | Build de producción y prerender de las pantallas. | — |
 | `npm start` | Sirve el build de producción. | `npm run build` antes. |
 | `npm run typecheck` | TypeScript estricto sin emitir archivos. | — |
-| `npm run db:check` | Aplica los tres SQL en PGlite y prueba cada restricción (105 casos). | — |
+| `npm run db:check` | Aplica los tres SQL en PGlite y prueba cada restricción (118 casos). | — |
 | `npm run api:check` | Levanta PGlite + `next start` y ejerce la API (71 casos). | `npm run build` antes. |
 
 ## Pantallas
@@ -260,11 +260,15 @@ sola operación. Las que cruzan dos tablas —como M03 (libre acceso si y solo s
 resuelven con triggers, y M03 se valida en el `COMMIT`, por eso el alta y la edición van en
 una transacción.
 
+Las funciones `reporte_afluencia_ruta`, `reporte_incidencias_zona`,
+`reporte_conservacion_hitos` y `reporte_guias_certificados` resuelven los reportes R-01 a R-04
+con datos de las tablas, sin cálculos en la aplicación.
+
 ## Verificación
 
 ```bash
 npm run typecheck     # TypeScript estricto
-npm run db:check      # 105/105 comprobaciones del esquema
+npm run db:check      # 118/118 comprobaciones del esquema
 npm run build         # build de producción
 npm run api:check     # 71/71 casos de la API (requiere el build anterior)
 ```
@@ -282,13 +286,14 @@ Hecho:
 - Pantallas de los módulos 3.1–3.5 y reportes 3.6–3.8.
 - Esquema PostgreSQL de territorio, patrimonio, movilidad, actores, rutas, comercial, monitoreo y comunidad, con sus restricciones.
 - Hitos, Rutas, Experiencias, Credenciales, Incidencias y Evaluaciones conectados a PostgreSQL.
-- Verificación automática del esquema (105 casos) y de la API (71 casos).
+- Verificación automática del esquema (118 casos) y de la API (71 casos).
 - Prueba del esquema completo (35 tablas) contra PostgreSQL 17.10 instalado el 29/11.
+- Funciones de los reportes R-01 a R-04 en el esquema (`reporte_*`), con 13 comprobaciones nuevas.
 
 Pendiente:
 
 - Conectar los demás módulos del front a la API.
-- Roles y privilegios a nivel de base (T09) y procedimientos de los reportes R-01 a R-08.
+- Roles y privilegios a nivel de base (T09) y procedimientos de los reportes R-05 a R-08 (R-01 a R-04 ya están en el esquema).
 - Pantallas que el documento pide y que todavía no están.
 
 ## Problemas comunes

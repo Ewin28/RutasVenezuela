@@ -147,13 +147,31 @@ Sirve para probar el canje desde la ficha con cualquiera de los validadores regi
   una sola operación. Los triggers existentes validan libre acceso, rango y día único, y la
   API lo usa al crear y editar hitos.
 
+## Reportes (T08)
+
+Cuatro funciones de solo lectura resuelven los reportes del módulo de Edwin:
+
+| Reporte | Función | Salida |
+| --- | --- | --- |
+| R-01 Afluencia por ruta | `reporte_afluencia_ruta(desde, hasta)` | recorridos, visitantes distintos, completados, hora pico, promedio diario y variación contra el período anterior |
+| R-02 Incidencias por zona | `reporte_incidencias_zona(estado, municipio)` | incidencias activas por zona y severidad, elementos afectados y promedio de resolución en horas |
+| R-03 Conservación de hitos | `reporte_conservacion_hitos(estado, parroquia)` | estado operativo, promedio de evaluaciones, visitas, incidencias activas y clasificación de conservación |
+| R-04 Guías certificados | `reporte_guias_certificados(zona, idioma, especialidad)` | datos del guía, idiomas, especialidades y rutas asignadas |
+
+R-01 compara contra el período anterior de igual duración y devuelve `NULL` en la variación
+cuando ese período no tiene recorridos. R-02 usa la parroquia como zona de un hito y la propia
+vía como zona de una incidencia vial, porque una vía no tiene parroquia en el modelo. R-03
+clasifica cada hito como `Fuera de servicio`, `Crítico`, `En restauración`, `Clausurado`,
+`En observación` u `Óptimo`. R-04 concatena idiomas y especialidades para mostrarlos en una
+sola fila.
+
 ## Verificación automatizada
 
 `db:check` aplica los tres scripts sobre PGlite (PostgreSQL compilado a WebAssembly) y prueba
 que cada restricción acepte lo válido y rechace lo inválido:
 
 ```bash
-npm run db:check     # 105 comprobaciones sobre el esquema
+npm run db:check     # 118 comprobaciones sobre el esquema
 npm run api:check    # 71 comprobaciones de la API contra Next + PGlite
 ```
 

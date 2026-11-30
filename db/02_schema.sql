@@ -1580,3 +1580,309 @@ BEGIN
     FROM jsonb_array_elements(coalesce(p_horarios, '[]'::jsonb)) AS horario;
 END;
 $$;
+
+-- ---------------------------------------------------------------------------
+-- Reportes R-01 a R-04
+-- Cada reporte es una función de solo lectura sobre las tablas del negocio.
+-- ---------------------------------------------------------------------------
+
+-- R-01: afluencia por ruta. Cuenta los recorridos del período, los visitantes
+-- distintos, la hora de mayor demanda y la variación contra el período anterior
+-- de igual duración.
+CREATE OR REPLACE FUNCTION reporte_afluencia_ruta(
+  p_desde date DEFAULT (CURRENT_TIMESTAMP AT TIME ZONE 'America/Caracas')::date - 29,
+  p_hasta date DEFAULT (CURRENT_TIMESTAMP AT TIME ZONE 'America/Caracas')::date
+)
+RETURNS TABLE (
+  nombre_ruta          text,
+  municipio_ruta       text,
+  estado_ruta          text,
+  total_recorridos     bigint,
+  visitantes           bigint,
+  completados          bigint,
+  hora_pico            integer,
+  recorridos_hora_pico bigint,
+  promedio_diario      numeric,
+  variacion_porcentual numeric
+)
+LANGUAGE plpgsql STABLE AS $$
+BEGIN
+  IF p_desde IS NULL OR p_hasta IS NULL THEN
+    RAISE EXCEPTION 'El reporte requiere las dos fechas del período.'
+      USING ERRCODE = '22023';
+  END IF;
+  IF p_desde > p_hasta THEN
+    RAISE EXCEPTION 'La fecha inicial del reporte es posterior a la final.'
+      USING ERRCODE = '22023';
+  END IF;
+
+  RETURN QUERY
+  WITH periodos AS (
+    SELECT p_desde AS desde, p_hasta AS hasta,
+           p_desde - (p_hasta - p_desde + 1) AS desde_previo,
+           p_desde - 1 AS hasta_previo
+  ),
+  actual AS (
+    SELECT r.nombre_ruta, r.municipio_ruta, r.estado_ruta,
+           count(*) AS total,
+           count(DISTINCT r.nro_documento) AS visitantes,
+           count(*) FILTER (WHERE r.fecha_completado IS NOT NULL) AS completados
+      FROM recorrido r
+      CROSS JOIN periodos p
+     WHERE r.fecha_hora::date BETWEEN p.desde AND p.hasta
+     GROUP BY r.nombre_ruta, r.municipio_ruta, r.estado_ruta
+  ),
+  previo AS (
+    SELECT r.nombre_ruta, r.municipio_ruta, r.estado_ruta, count(*) AS total
+      FROM recorrido r
+      CROSS JOIN periodos p
+     WHERE r.fecha_hora::date BETWEEN p.desde_previo AND p.hasta_previo
+     GROUP BY r.nombre_ruta, r.municipio_ruta, r.estado_ruta
+  ),
+  pico AS (
+    SELECT DISTINCT ON (r.nombre_ruta, r.municipio_ruta, r.estado_ruta)
+           r.nombre_ruta, r.municipio_ruta, r.estado_ruta,
+           extract(hour FROM r.fecha_hora)::integer AS hora,
+           count(*) AS total
+      FROM recorrido r
+      CROSS JOIN periodos p
+     WHERE r.fecha_hora::date BETWEEN p.desde AND p.hasta
+     GROUP BY r.nombre_ruta, r.municipio_ruta, r.estado_ruta,
+              extract(hour FROM r.fecha_hora)
+     ORDER BY r.nombre_ruta, r.municipio_ruta, r.estado_ruta,
+              count(*) DESC, extract(hour FROM r.fecha_hora)
+  )
+  SELECT a.nombre_ruta::text, a.municipio_ruta::text, a.estado_ruta::text,
+         a.total, a.visitantes, a.completados,
+         pico.hora, pico.total,
+         round(a.total::numeric / (p.hasta - p.desde + 1), 2),
+         CASE WHEN coalesce(prev.total, 0) = 0 THEN NULL
+              ELSE round((a.total - prev.total) * 100.0 / prev.total, 2)
+         END
+    FROM actual a
+    CROSS JOIN periodos p
+    LEFT JOIN previo prev
+      ON (prev.nombre_ruta, prev.municipio_ruta, prev.estado_ruta)
+       = (a.nombre_ruta, a.municipio_ruta, a.estado_ruta)
+    LEFT JOIN pico
+      ON (pico.nombre_ruta, pico.municipio_ruta, pico.estado_ruta)
+       = (a.nombre_ruta, a.municipio_ruta, a.estado_ruta)
+   ORDER BY a.total DESC, a.nombre_ruta;
+END;
+$$;
+
+-- R-02: incidencias activas por zona. La zona de una incidencia sobre un hito es
+-- su parroquia; una vía no tiene parroquia en el modelo, así que su zona es la
+-- propia vía. El promedio de resolución usa las incidencias ya resueltas de la
+-- zona, para priorizar intervenciones con historia de demora.
+CREATE OR REPLACE FUNCTION reporte_incidencias_zona(
+  p_estado    text DEFAULT NULL,
+  p_municipio text DEFAULT NULL
+)
+RETURNS TABLE (
+  zona                      text,
+  nombre_estado             text,
+  nombre_municipio          text,
+  nombre_parroquia          text,
+  severidad                 text,
+  incidencias_activas       bigint,
+  elementos_afectados       text,
+  total_zona                bigint,
+  promedio_resolucion_horas numeric
+)
+LANGUAGE sql STABLE AS $$
+  WITH base AS (
+    SELECT
+      CASE WHEN i.nombre_hito IS NOT NULL
+           THEN i.nombre_parroquia || ', ' || i.nombre_municipio || ', ' || i.nombre_estado
+           ELSE 'Vía ' || v.nombre
+      END AS zona,
+      i.nombre_estado    AS estado_zona,
+      i.nombre_municipio AS municipio_zona,
+      i.nombre_parroquia AS parroquia_zona,
+      CASE WHEN i.nombre_hito IS NOT NULL
+           THEN 'Hito: ' || i.nombre_hito
+           ELSE 'Vía: ' || v.nombre
+      END AS elemento,
+      i.severidad AS severidad_incidencia,
+      i.estado    AS estado_incidencia,
+      i.fecha_hora_deteccion,
+      i.fecha_hora_cierre
+    FROM incidencia i
+    LEFT JOIN via v ON v.codigo = i.codigo_via
+  ),
+  activas AS (
+    SELECT b.zona, b.estado_zona, b.municipio_zona, b.parroquia_zona,
+           b.severidad_incidencia,
+           count(*) AS incidencias,
+           string_agg(DISTINCT b.elemento, ', ' ORDER BY b.elemento) AS elementos
+      FROM base b
+     WHERE b.estado_incidencia IN ('Preliminar', 'Activa')
+     GROUP BY b.zona, b.estado_zona, b.municipio_zona, b.parroquia_zona,
+              b.severidad_incidencia
+  ),
+  resolucion AS (
+    SELECT b.zona,
+           round(avg(extract(epoch FROM (b.fecha_hora_cierre - b.fecha_hora_deteccion))
+                     / 3600), 2) AS promedio
+      FROM base b
+     WHERE b.estado_incidencia = 'Resuelta'
+       AND b.fecha_hora_cierre IS NOT NULL
+     GROUP BY b.zona
+  )
+  SELECT a.zona, a.estado_zona, a.municipio_zona, a.parroquia_zona,
+         a.severidad_incidencia, a.incidencias, a.elementos,
+         sum(a.incidencias) OVER (PARTITION BY a.zona),
+         r.promedio
+    FROM activas a
+    LEFT JOIN resolucion r ON r.zona = a.zona
+   WHERE (p_estado IS NULL OR a.estado_zona = p_estado)
+     AND (p_municipio IS NULL OR a.municipio_zona = p_municipio)
+   ORDER BY sum(a.incidencias) OVER (PARTITION BY a.zona) DESC,
+            a.zona,
+            CASE a.severidad_incidencia
+              WHEN 'Crítico' THEN 1
+              WHEN 'Medio'   THEN 2
+              ELSE 3
+            END;
+$$;
+
+-- R-03: estado de conservación de los hitos. Cruza el estado operativo con las
+-- visitas, las evaluaciones y las incidencias para clasificar cada hito.
+CREATE OR REPLACE FUNCTION reporte_conservacion_hitos(
+  p_estado    text DEFAULT NULL,
+  p_parroquia text DEFAULT NULL
+)
+RETURNS TABLE (
+  nombre_hito           text,
+  nombre_parroquia      text,
+  nombre_municipio      text,
+  nombre_estado         text,
+  estado_operativo      text,
+  calificacion_promedio numeric,
+  total_visitas         bigint,
+  total_evaluaciones    bigint,
+  incidencias_activas   bigint,
+  incidencias_criticas  bigint,
+  ultima_incidencia     timestamp,
+  estado_conservacion   text
+)
+LANGUAGE sql STABLE AS $$
+  WITH visitas AS (
+    SELECT v.nombre_hito, v.nombre_parroquia, v.nombre_municipio, v.nombre_estado,
+           count(*) AS total
+      FROM visita v
+     GROUP BY v.nombre_hito, v.nombre_parroquia, v.nombre_municipio, v.nombre_estado
+  ),
+  evaluaciones AS (
+    SELECT e.nombre_hito, e.nombre_parroquia, e.nombre_municipio, e.nombre_estado,
+           count(*) AS total
+      FROM evaluacion e
+     WHERE e.nombre_hito IS NOT NULL
+     GROUP BY e.nombre_hito, e.nombre_parroquia, e.nombre_municipio, e.nombre_estado
+  ),
+  incidencias AS (
+    SELECT i.nombre_hito, i.nombre_parroquia, i.nombre_municipio, i.nombre_estado,
+           count(*) FILTER (WHERE i.estado IN ('Preliminar', 'Activa')) AS activas,
+           count(*) FILTER (WHERE i.estado IN ('Preliminar', 'Activa')
+                              AND i.severidad = 'Crítico') AS criticas,
+           max(i.fecha_hora_deteccion) AS ultima
+      FROM incidencia i
+     WHERE i.nombre_hito IS NOT NULL
+     GROUP BY i.nombre_hito, i.nombre_parroquia, i.nombre_municipio, i.nombre_estado
+  ),
+  base AS (
+    SELECT h.nombre_hito, h.nombre_parroquia, h.nombre_municipio, h.nombre_estado,
+           h.estado_operativo, h.calificacion_promedio,
+           coalesce(v.total, 0) AS visitas,
+           coalesce(e.total, 0) AS evaluaciones,
+           coalesce(i.activas, 0) AS activas,
+           coalesce(i.criticas, 0) AS criticas,
+           i.ultima
+      FROM hito h
+      LEFT JOIN visitas v
+        ON (v.nombre_hito, v.nombre_parroquia, v.nombre_municipio, v.nombre_estado)
+         = (h.nombre_hito, h.nombre_parroquia, h.nombre_municipio, h.nombre_estado)
+      LEFT JOIN evaluaciones e
+        ON (e.nombre_hito, e.nombre_parroquia, e.nombre_municipio, e.nombre_estado)
+         = (h.nombre_hito, h.nombre_parroquia, h.nombre_municipio, h.nombre_estado)
+      LEFT JOIN incidencias i
+        ON (i.nombre_hito, i.nombre_parroquia, i.nombre_municipio, i.nombre_estado)
+         = (h.nombre_hito, h.nombre_parroquia, h.nombre_municipio, h.nombre_estado)
+  )
+  SELECT b.nombre_hito, b.nombre_parroquia, b.nombre_municipio, b.nombre_estado,
+         b.estado_operativo, b.calificacion_promedio,
+         b.visitas, b.evaluaciones, b.activas, b.criticas, b.ultima,
+         CASE
+           WHEN b.estado_operativo = 'cerrado permanentemente' THEN 'Fuera de servicio'
+           WHEN b.criticas > 0 THEN 'Crítico'
+           WHEN b.estado_operativo = 'en restauración' THEN 'En restauración'
+           WHEN b.estado_operativo = 'clausurado temporalmente' THEN 'Clausurado'
+           WHEN b.activas > 0 THEN 'En observación'
+           ELSE 'Óptimo'
+         END
+    FROM base b
+   WHERE (p_estado IS NULL OR b.nombre_estado = p_estado)
+     AND (p_parroquia IS NULL OR b.nombre_parroquia = p_parroquia)
+   ORDER BY CASE
+              WHEN b.estado_operativo = 'cerrado permanentemente' THEN 1
+              WHEN b.criticas > 0 THEN 2
+              WHEN b.estado_operativo = 'en restauración' THEN 3
+              WHEN b.estado_operativo = 'clausurado temporalmente' THEN 4
+              WHEN b.activas > 0 THEN 5
+              ELSE 6
+            END,
+            b.nombre_hito;
+$$;
+
+-- R-04: guías certificados. Lista los guías con sus idiomas, especialidades y
+-- rutas asignadas, con filtros opcionales por zona, idioma y especialidad.
+CREATE OR REPLACE FUNCTION reporte_guias_certificados(
+  p_zona         text DEFAULT NULL,
+  p_idioma       text DEFAULT NULL,
+  p_especialidad text DEFAULT NULL
+)
+RETURNS TABLE (
+  id_guia          text,
+  rtn              text,
+  licencia         text,
+  acreditacion     text,
+  zona_asignada    text,
+  tarifa_hora      numeric,
+  anios_trayectoria integer,
+  idiomas          text,
+  especialidades   text,
+  rutas_asignadas  bigint
+)
+LANGUAGE sql STABLE AS $$
+  SELECT g.id_guia, g.rtn, g.licencia, g.acreditacion, g.zona_asignada,
+         g.tarifa_hora, g.anios_trayectoria,
+         coalesce(idi.idiomas, ''),
+         coalesce(esp.especialidades, ''),
+         coalesce(rg.total, 0)
+    FROM guia g
+    LEFT JOIN (
+      SELECT i.id_guia, string_agg(i.idioma, ', ' ORDER BY i.idioma) AS idiomas
+        FROM guia_idioma i
+       GROUP BY i.id_guia
+    ) idi ON idi.id_guia = g.id_guia
+    LEFT JOIN (
+      SELECT e.id_guia,
+             string_agg(e.especialidad, ', ' ORDER BY e.especialidad) AS especialidades
+        FROM guia_especialidad e
+       GROUP BY e.id_guia
+    ) esp ON esp.id_guia = g.id_guia
+    LEFT JOIN (
+      SELECT rg.id_guia, count(*) AS total
+        FROM ruta_guia rg
+       GROUP BY rg.id_guia
+    ) rg ON rg.id_guia = g.id_guia
+   WHERE (p_zona IS NULL OR g.zona_asignada = p_zona)
+     AND (p_idioma IS NULL OR EXISTS (
+           SELECT 1 FROM guia_idioma i
+            WHERE i.id_guia = g.id_guia AND i.idioma = p_idioma))
+     AND (p_especialidad IS NULL OR EXISTS (
+           SELECT 1 FROM guia_especialidad e
+            WHERE e.id_guia = g.id_guia AND e.especialidad = p_especialidad))
+   ORDER BY g.zona_asignada, g.id_guia;
+$$;

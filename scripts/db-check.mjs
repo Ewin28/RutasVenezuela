@@ -690,6 +690,149 @@ await expectError(
   "no existe",
 );
 
+// ---------------------------------------------------------------------------
+// Reportes R-01 a R-04
+// ---------------------------------------------------------------------------
+
+await db.exec("BEGIN");
+await db.exec(`INSERT INTO recorrido
+    (nro_documento, fecha_hora, nombre_ruta, municipio_ruta, estado_ruta, fecha_completado)
+  VALUES
+    ('V-12345678', '2026-01-04 10:00:00', 'Centro Histórico de Caracas',
+     'Libertador', 'Distrito Capital', '2026-01-04 11:30:00'),
+    ('V-12345678', '2026-01-05 09:10:00', 'Centro Histórico de Caracas',
+     'Libertador', 'Distrito Capital', '2026-01-05 10:40:00'),
+    ('V-23456789', '2026-01-05 09:50:00', 'Centro Histórico de Caracas',
+     'Libertador', 'Distrito Capital', '2026-01-05 11:20:00'),
+    ('P-9988776',  '2026-01-06 15:30:00', 'Centro Histórico de Caracas',
+     'Libertador', 'Distrito Capital', '2026-01-06 17:00:00')`);
+await expectCount(
+  "R-01: afluencia por ruta del período",
+  `SELECT count(*) FROM reporte_afluencia_ruta('2026-01-05', '2026-01-06')
+    WHERE nombre_ruta = 'Centro Histórico de Caracas'
+      AND total_recorridos = 3 AND visitantes = 3 AND completados = 3
+      AND hora_pico = 9 AND recorridos_hora_pico = 2
+      AND promedio_diario = 1.50 AND variacion_porcentual = 200.00`,
+  1,
+);
+await db.exec("ROLLBACK");
+await expectError(
+  "R-01: rechaza un rango de fechas invertido",
+  "SELECT * FROM reporte_afluencia_ruta('2026-01-06', '2026-01-05')",
+  "posterior a la final",
+);
+await expectCount(
+  "R-01: el período por defecto cubre los últimos 30 días",
+  `SELECT count(*) FROM reporte_afluencia_ruta()
+    WHERE total_recorridos = 1 AND visitantes = 1`,
+  1,
+);
+
+await db.exec("BEGIN");
+await db.exec(`INSERT INTO incidencia
+    (id_usuario_reporta, codigo_via, narrativa, severidad,
+     fecha_hora_deteccion, fecha_estimada_resolucion)
+  VALUES ('USR-007', 'V-001', 'Cierre de prueba R-02', 'Bajo', '2026-01-02 08:00:00',
+    (CURRENT_TIMESTAMP AT TIME ZONE 'America/Caracas') + interval '1 day')`);
+await db.exec(`UPDATE incidencia
+    SET estado = 'Resuelta', rif_institucion_cierra = 'G-20012345-1',
+        fecha_hora_cierre = '2026-01-02 10:00:00'
+  WHERE narrativa = 'Cierre de prueba R-02'`);
+await expectCount(
+  "R-02: la zona de una vía y su tiempo promedio de resolución",
+  `SELECT count(*) FROM reporte_incidencias_zona()
+    WHERE zona = 'Vía Avenida Bolívar'
+      AND promedio_resolucion_horas = 2.00`,
+  1,
+);
+await db.exec(`INSERT INTO incidencia
+    (id_usuario_reporta, nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado,
+     narrativa, severidad, fecha_hora_deteccion, fecha_estimada_resolucion)
+  VALUES ('USR-007', 'Parque Los Caobos', 'El Recreo', 'Libertador', 'Distrito Capital',
+    'Luminaria de prueba R-02', 'Crítico',
+    (CURRENT_TIMESTAMP AT TIME ZONE 'America/Caracas') - interval '3 hours',
+    (CURRENT_TIMESTAMP AT TIME ZONE 'America/Caracas') + interval '2 days')`);
+await expectCount(
+  "R-02: la zona de un hito agrupa severidad y elemento afectado",
+  `SELECT count(*) FROM reporte_incidencias_zona('Distrito Capital', 'Libertador')
+    WHERE zona = 'El Recreo, Libertador, Distrito Capital'
+      AND severidad = 'Crítico'
+      AND incidencias_activas = 1
+      AND elementos_afectados = 'Hito: Parque Los Caobos'
+      AND total_zona = 1`,
+  1,
+);
+await db.exec("ROLLBACK");
+
+await expectCount(
+  "R-03: el inventario clasifica los hitos de la semilla",
+  `SELECT count(*) FROM reporte_conservacion_hitos()
+    WHERE (nombre_hito = 'Antigua Aduana de Coro' AND estado_conservacion = 'Fuera de servicio')
+       OR (nombre_hito = 'Teléfono Waraira' AND estado_conservacion = 'En restauración')
+       OR (nombre_hito = 'Jardín Botánico' AND estado_conservacion = 'Clausurado')
+       OR (nombre_hito = 'Museo de Bellas Artes' AND estado_conservacion = 'Óptimo'
+           AND total_visitas = 1 AND total_evaluaciones = 1
+           AND calificacion_promedio = 4.00)`,
+  4,
+);
+await expectCount(
+  "R-03: el filtro por parroquia acota el inventario",
+  "SELECT count(*) FROM reporte_conservacion_hitos(NULL, 'San Gabriel')",
+  1,
+);
+await db.exec("BEGIN");
+await db.exec(`INSERT INTO incidencia
+    (id_usuario_reporta, nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado,
+     narrativa, severidad, fecha_hora_deteccion, fecha_estimada_resolucion)
+  VALUES
+    ('USR-007', 'Parque Los Caobos', 'El Recreo', 'Libertador', 'Distrito Capital',
+     'Vidrio roto en el acceso.', 'Crítico',
+     (CURRENT_TIMESTAMP AT TIME ZONE 'America/Caracas') - interval '4 hours',
+     (CURRENT_TIMESTAMP AT TIME ZONE 'America/Caracas') + interval '2 days'),
+    ('USR-007', 'Panteón Nacional', 'Altagracia', 'Libertador', 'Distrito Capital',
+     'Señalización desgastada.', 'Medio',
+     (CURRENT_TIMESTAMP AT TIME ZONE 'America/Caracas') - interval '5 hours',
+     (CURRENT_TIMESTAMP AT TIME ZONE 'America/Caracas') + interval '3 days')`);
+await expectCount(
+  "R-03: una incidencia activa crítica marca el hito como crítico",
+  `SELECT count(*) FROM reporte_conservacion_hitos()
+    WHERE nombre_hito = 'Parque Los Caobos'
+      AND estado_conservacion = 'Crítico' AND incidencias_criticas = 1`,
+  1,
+);
+await expectCount(
+  "R-03: una incidencia activa no crítica deja el hito en observación",
+  `SELECT count(*) FROM reporte_conservacion_hitos()
+    WHERE nombre_hito = 'Panteón Nacional'
+      AND estado_conservacion = 'En observación' AND incidencias_activas = 1`,
+  1,
+);
+await db.exec("ROLLBACK");
+
+await expectCount(
+  "R-04: lista los guías certificados con idiomas y especialidades",
+  `SELECT count(*) FROM reporte_guias_certificados()
+    WHERE id_guia = 'G-001'
+      AND idiomas = 'español, inglés'
+      AND especialidades = 'arquitectura, gastronomía, historia'
+      AND rutas_asignadas = 2`,
+  1,
+);
+await expectCount(
+  "R-04: el filtro por idioma devuelve solo los guías que lo hablan",
+  "SELECT count(*) FROM reporte_guias_certificados(NULL, 'inglés')",
+  1,
+);
+await expectCount(
+  "R-04: los filtros por zona y especialidad se combinan",
+  "SELECT count(*) FROM reporte_guias_certificados('Coro', NULL, 'patrimonio')",
+  1,
+);
+await expectCount(
+  "R-04: un filtro sin coincidencias devuelve cero filas",
+  "SELECT count(*) FROM reporte_guias_certificados('Coro', 'inglés')",
+  0,
+);
 
 await db.close();
 

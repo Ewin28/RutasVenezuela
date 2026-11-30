@@ -6,6 +6,10 @@
 
 SET client_encoding = 'UTF8';
 
+DROP FUNCTION IF EXISTS reporte_guias_certificados(text, text, text);
+DROP FUNCTION IF EXISTS reporte_conservacion_hitos(text, text);
+DROP FUNCTION IF EXISTS reporte_incidencias_zona(text, text);
+DROP FUNCTION IF EXISTS reporte_afluencia_ruta(date, date);
 DROP PROCEDURE IF EXISTS reemplazar_horarios_hito(text, text, text, text, jsonb);
 DROP FUNCTION IF EXISTS fn_evaluacion_actualiza_promedio() CASCADE;
 DROP FUNCTION IF EXISTS calcular_calificacion_promedio(text, text, text, text);
