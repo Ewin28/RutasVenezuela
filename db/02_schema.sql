@@ -9,7 +9,7 @@
 -- trigger cita el identificador que implementa.
 --
 -- Incluye territorio (T01–T03), movilidad, actores y rutas (T04–T08).
--- Experiencia, Credencial, Incidencia y Evaluación llegan en siguientes
+-- Incidencia y Evaluación llegan en siguientes
 -- iteraciones.
 -- ============================================================================
 
@@ -1007,5 +1007,248 @@ BEGIN
   SELECT p_nombre, p_municipio, p_estado, posicion,
     punto->'hito'->>0, punto->'hito'->>1, punto->'hito'->>2, punto->'hito'->>3, punto->>'parada'
   FROM jsonb_array_elements(p_puntos) WITH ORDINALITY AS puntos(punto, posicion);
+END;
+$$;
+
+-- Comercial (T05): experiencias promocionales y credenciales para hitos.
+CREATE TABLE experiencia (
+  id_experiencia integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  titulo varchar(120) NOT NULL CHECK (btrim(titulo) <> ''),
+  fecha_activacion date NOT NULL,
+  fecha_vencimiento date NOT NULL,
+  descripcion text NOT NULL CHECK (btrim(descripcion) <> ''),
+  precio_total numeric(12, 2) NOT NULL CHECK (precio_total >= 0),
+  cupo_max integer NOT NULL CHECK (cupo_max >= 1),
+  porcentaje_descuento numeric(5, 2) NOT NULL CHECK (porcentaje_descuento BETWEEN 0 AND 100),
+  codigo_promocional varchar(30) CHECK (codigo_promocional ~ '^[A-Z0-9]+(-[A-Z0-9]+)*$'),
+  rif_comercio varchar(20) NOT NULL REFERENCES comercio ON UPDATE CASCADE ON DELETE RESTRICT,
+  id_guia varchar(20) NOT NULL,
+  nombre_ruta varchar(80) NOT NULL,
+  municipio_ruta varchar(60) NOT NULL,
+  estado_ruta varchar(60) NOT NULL,
+  CONSTRAINT ak_experiencia_titulo_fecha UNIQUE (titulo, fecha_activacion),
+  CONSTRAINT m22_experiencia_vigencia CHECK (fecha_vencimiento > fecha_activacion),
+  CONSTRAINT m26_experiencia_guia FOREIGN KEY (nombre_ruta, municipio_ruta, estado_ruta, id_guia)
+    REFERENCES ruta_guia ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED
+);
+
+CREATE INDEX ix_experiencia_promocion ON experiencia (codigo_promocional)
+  WHERE codigo_promocional IS NOT NULL;
+CREATE INDEX ix_experiencia_ruta ON experiencia (nombre_ruta, municipio_ruta, estado_ruta, id_guia);
+
+CREATE TABLE experiencia_incluye_hito (
+  id_experiencia integer REFERENCES experiencia ON DELETE CASCADE,
+  nombre_hito varchar(80),
+  nombre_parroquia varchar(60),
+  nombre_municipio varchar(60),
+  nombre_estado varchar(60),
+  PRIMARY KEY (id_experiencia, nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado),
+  FOREIGN KEY (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado)
+    REFERENCES hito ON UPDATE CASCADE ON DELETE RESTRICT
+);
+
+CREATE TABLE credencial (
+  codigo varchar(40) PRIMARY KEY CHECK (codigo ~ '^[A-Z0-9]+(-[A-Z0-9]+)*$'),
+  fecha_hora_visita timestamp(0) NOT NULL CHECK (isfinite(fecha_hora_visita)),
+  monto numeric(12, 2) NOT NULL CHECK (monto >= 0),
+  cantidad_beneficiarios integer NOT NULL CHECK (cantidad_beneficiarios >= 1),
+  estado text NOT NULL DEFAULT 'Emitido' CHECK (estado IN ('Emitido', 'Canjeado', 'Cancelado', 'Vencido')),
+  nro_documento varchar(30) NOT NULL REFERENCES visitante ON UPDATE CASCADE ON DELETE RESTRICT,
+  nombre_hito varchar(80) NOT NULL,
+  nombre_parroquia varchar(60) NOT NULL,
+  nombre_municipio varchar(60) NOT NULL,
+  nombre_estado varchar(60) NOT NULL,
+  id_experiencia integer,
+  id_validador varchar(20) REFERENCES validador ON UPDATE CASCADE ON DELETE RESTRICT,
+  fecha_hora_canje timestamp(0) CHECK (isfinite(fecha_hora_canje)),
+  CONSTRAINT fk_credencial_hito FOREIGN KEY (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado)
+    REFERENCES hito ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT fk_credencial_experiencia_hito
+    FOREIGN KEY (id_experiencia, nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado)
+    REFERENCES experiencia_incluye_hito ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+  CONSTRAINT m30_credencial_canje CHECK (
+    (estado = 'Canjeado' AND id_validador IS NOT NULL AND fecha_hora_canje IS NOT NULL)
+    OR (estado <> 'Canjeado' AND id_validador IS NULL AND fecha_hora_canje IS NULL)
+  )
+);
+
+CREATE INDEX ix_credencial_experiencia ON credencial (id_experiencia);
+CREATE INDEX ix_credencial_hito ON credencial (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado);
+
+-- El cupo máximo se aplica al grupo de cada credencial. Las fechas de la
+-- promoción se cuentan de manera inclusiva, incluso para detectar solapamientos.
+CREATE FUNCTION validar_experiencia(p_id integer) RETURNS void LANGUAGE plpgsql AS $$
+DECLARE
+  e experiencia%ROWTYPE;
+BEGIN
+  SELECT * INTO e FROM experiencia WHERE id_experiencia = p_id;
+  IF NOT FOUND THEN RETURN; END IF;
+
+  IF e.codigo_promocional IS NOT NULL AND EXISTS (
+    SELECT 1 FROM experiencia otra WHERE otra.id_experiencia <> p_id
+      AND otra.codigo_promocional = e.codigo_promocional
+      AND otra.fecha_activacion <= e.fecha_vencimiento
+      AND e.fecha_activacion <= otra.fecha_vencimiento
+  ) THEN
+    RAISE EXCEPTION 'El código promocional ya se usa durante ese período.'
+      USING ERRCODE = '23514', CONSTRAINT = 'm25_experiencia_codigo_vigente';
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM experiencia_incluye_hito WHERE id_experiencia = p_id) THEN
+    RAISE EXCEPTION 'La experiencia debe incluir al menos un hito.'
+      USING ERRCODE = '23514', CONSTRAINT = 't14_experiencia_hitos';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM experiencia_incluye_hito h
+    WHERE h.id_experiencia = p_id AND NOT EXISTS (
+      SELECT 1 FROM ruta_punto p
+      WHERE (p.nombre_ruta, p.municipio_ruta, p.estado_ruta) =
+            (e.nombre_ruta, e.municipio_ruta, e.estado_ruta)
+        AND (p.nombre_hito, p.nombre_parroquia, p.nombre_municipio, p.nombre_estado) =
+            (h.nombre_hito, h.nombre_parroquia, h.nombre_municipio, h.nombre_estado)
+    )
+  ) THEN
+    RAISE EXCEPTION 'Todos los hitos de la experiencia deben figurar en el itinerario de su ruta.'
+      USING ERRCODE = '23514', CONSTRAINT = 'm27_experiencia_hito_ruta';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM credencial c WHERE c.id_experiencia = p_id AND c.estado IN ('Emitido', 'Canjeado')
+      AND (c.fecha_hora_visita::date NOT BETWEEN e.fecha_activacion AND e.fecha_vencimiento
+        OR c.cantidad_beneficiarios > e.cupo_max)
+  ) THEN
+    RAISE EXCEPTION 'La vigencia o el cupo no corresponde a una credencial de la experiencia.'
+      USING ERRCODE = '23514', CONSTRAINT = 'ck_credencial_experiencia_cupo_vigencia';
+  END IF;
+END;
+$$;
+
+CREATE FUNCTION verificar_cambio_experiencia() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP <> 'DELETE' THEN PERFORM validar_experiencia(NEW.id_experiencia); END IF;
+  IF TG_OP = 'DELETE' OR (TG_OP = 'UPDATE' AND OLD.id_experiencia <> NEW.id_experiencia) THEN
+    PERFORM validar_experiencia(OLD.id_experiencia);
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
+CREATE FUNCTION verificar_itinerario_experiencias() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  afectada integer;
+BEGIN
+  FOR afectada IN SELECT id_experiencia FROM experiencia e
+    WHERE (e.nombre_ruta, e.municipio_ruta, e.estado_ruta) =
+          (OLD.nombre_ruta, OLD.municipio_ruta, OLD.estado_ruta)
+  LOOP
+    PERFORM validar_experiencia(afectada);
+  END LOOP;
+  RETURN NULL;
+END;
+$$;
+
+CREATE TRIGGER bloquear_experiencia BEFORE INSERT OR UPDATE OR DELETE ON experiencia
+  FOR EACH STATEMENT EXECUTE FUNCTION bloquear_cambios_itinerario();
+CREATE TRIGGER bloquear_experiencia_hito BEFORE INSERT OR UPDATE OR DELETE ON experiencia_incluye_hito
+  FOR EACH STATEMENT EXECUTE FUNCTION bloquear_cambios_itinerario();
+CREATE TRIGGER bloquear_credencial BEFORE INSERT OR UPDATE OR DELETE ON credencial
+  FOR EACH STATEMENT EXECUTE FUNCTION bloquear_cambios_itinerario();
+CREATE TRIGGER bloquear_horario_para_canje BEFORE INSERT OR UPDATE OR DELETE ON hito_horario
+  FOR EACH STATEMENT EXECUTE FUNCTION bloquear_cambios_itinerario();
+
+CREATE CONSTRAINT TRIGGER verificar_experiencia AFTER INSERT OR UPDATE ON experiencia
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION verificar_cambio_experiencia();
+CREATE CONSTRAINT TRIGGER verificar_experiencia_hito AFTER INSERT OR UPDATE OR DELETE ON experiencia_incluye_hito
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION verificar_cambio_experiencia();
+CREATE CONSTRAINT TRIGGER verificar_experiencias_en_ruta AFTER UPDATE OR DELETE ON ruta_punto
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION verificar_itinerario_experiencias();
+
+CREATE FUNCTION estado_credencial(p_estado text, p_visita timestamp) RETURNS text
+LANGUAGE sql STABLE AS $$
+  SELECT CASE WHEN p_estado = 'Emitido'
+     AND p_visita::date < (CURRENT_TIMESTAMP AT TIME ZONE 'America/Caracas')::date
+    THEN 'Vencido' ELSE p_estado END
+$$;
+
+CREATE FUNCTION verificar_credencial() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  reservada hito%ROWTYPE;
+  promo experiencia%ROWTYPE;
+  dias text[] := ARRAY['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    IF OLD.estado <> 'Cancelado' THEN
+      RAISE EXCEPTION 'Solo se puede borrar una credencial cancelada.'
+        USING ERRCODE = '23514', CONSTRAINT = 'ck_credencial_baja';
+    END IF;
+    RETURN OLD;
+  END IF;
+
+  IF TG_OP = 'UPDATE' AND OLD.codigo IS DISTINCT FROM NEW.codigo THEN
+    RAISE EXCEPTION 'El código de una credencial es permanente.'
+      USING ERRCODE = '23514', CONSTRAINT = 'ck_credencial_codigo_permanente';
+  END IF;
+  IF TG_OP = 'INSERT' AND NEW.estado <> 'Emitido' THEN
+    RAISE EXCEPTION 'Una credencial nueva debe quedar emitida.'
+      USING ERRCODE = '23514', CONSTRAINT = 'ck_credencial_emision';
+  END IF;
+  IF TG_OP = 'UPDATE' AND OLD.estado <> 'Emitido' AND
+    (NEW.estado, NEW.fecha_hora_visita, NEW.monto, NEW.cantidad_beneficiarios, NEW.fecha_hora_canje)
+    IS DISTINCT FROM
+    (OLD.estado, OLD.fecha_hora_visita, OLD.monto, OLD.cantidad_beneficiarios, OLD.fecha_hora_canje) THEN
+    RAISE EXCEPTION 'Una credencial finalizada no puede reabrirse ni cambiar su visita o canje.'
+      USING ERRCODE = '23514', CONSTRAINT = 'ck_credencial_transicion';
+  END IF;
+
+  IF NEW.estado IN ('Emitido', 'Canjeado') THEN
+    SELECT * INTO reservada FROM hito WHERE
+      (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado) =
+      (NEW.nombre_hito, NEW.nombre_parroquia, NEW.nombre_municipio, NEW.nombre_estado);
+    IF (TG_OP = 'INSERT' OR OLD.estado = 'Emitido') AND
+        reservada.estado_operativo = 'cerrado permanentemente' THEN
+      RAISE EXCEPTION 'El hito está cerrado permanentemente.'
+        USING ERRCODE = '23514', CONSTRAINT = 'm32_credencial_hito_cerrado';
+    END IF;
+    IF NEW.id_experiencia IS NOT NULL THEN
+      SELECT * INTO promo FROM experiencia WHERE id_experiencia = NEW.id_experiencia;
+      IF FOUND AND (NEW.fecha_hora_visita::date NOT BETWEEN promo.fecha_activacion AND promo.fecha_vencimiento
+                    OR NEW.cantidad_beneficiarios > promo.cupo_max) THEN
+        RAISE EXCEPTION 'La fecha o la cantidad de beneficiarios está fuera de la vigencia o del cupo de la experiencia.'
+          USING ERRCODE = '23514', CONSTRAINT = 'ck_credencial_experiencia_cupo_vigencia';
+      END IF;
+    END IF;
+  END IF;
+
+  IF TG_OP = 'UPDATE' AND OLD.estado = 'Emitido' AND NEW.estado = 'Canjeado' AND
+    (NEW.fecha_hora_canje::date <> NEW.fecha_hora_visita::date OR
+      (reservada.libre_acceso IS FALSE AND NOT EXISTS (
+        SELECT 1 FROM hito_horario h
+        WHERE (h.nombre_hito, h.nombre_parroquia, h.nombre_municipio, h.nombre_estado) =
+              (NEW.nombre_hito, NEW.nombre_parroquia, NEW.nombre_municipio, NEW.nombre_estado)
+          AND h.dia = dias[extract(isodow FROM NEW.fecha_hora_canje)::integer]
+          AND NEW.fecha_hora_canje::time BETWEEN h.apertura AND h.cierre
+      ))) THEN
+    RAISE EXCEPTION 'El canje debe ser el día de la visita y dentro del horario autorizado del hito.'
+      USING ERRCODE = '23514', CONSTRAINT = 'm31_credencial_horario_canje';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER verificar_credencial_cambio BEFORE INSERT OR UPDATE OR DELETE ON credencial
+  FOR EACH ROW EXECUTE FUNCTION verificar_credencial();
+
+-- La hora del canje la asigna el servidor en la zona de la visita.
+CREATE PROCEDURE canjear_credencial(p_codigo text, p_validador text)
+LANGUAGE plpgsql AS $$
+BEGIN
+  UPDATE credencial SET estado = 'Canjeado', id_validador = p_validador,
+    fecha_hora_canje = date_trunc('second', clock_timestamp() AT TIME ZONE 'America/Caracas')
+  WHERE codigo = p_codigo AND estado_credencial(estado, fecha_hora_visita) = 'Emitido';
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'La credencial ya fue utilizada, venció, se canceló o no existe.'
+      USING ERRCODE = '23514', CONSTRAINT = 'ck_credencial_canje_disponible';
+  END IF;
 END;
 $$;

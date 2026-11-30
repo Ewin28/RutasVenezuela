@@ -29,6 +29,12 @@ export function claveRuta(valor: string): ClaveRuta {
   return [nombre, municipio, estado];
 }
 
+export function claveHitoRuta(valor: unknown): ClaveHito {
+  const [hito, parroquia, municipio, estado] =
+    partesDeClave(valor, "hito", [80, 60, 60, 60]);
+  return [hito, parroquia, municipio, estado];
+}
+
 function validarRuta(body: Record<string, unknown>) {
   const nombre = requiredString(body.nombre, "nombre", 80);
   const municipio = requiredString(body.municipio, "municipio", 60);

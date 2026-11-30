@@ -272,4 +272,43 @@ CALL reemplazar_itinerario('Un paseo por Bellas Artes', 'Libertador', 'Distrito 
   {"hito":["Museo de Bellas Artes","El Recreo","Libertador","Distrito Capital"]}
 ]');
 
+-- El ejemplo de canje puede probarse hoy en el hito de libre acceso.
+INSERT INTO experiencia
+  (titulo, fecha_activacion, fecha_vencimiento, descripcion, precio_total, cupo_max,
+   porcentaje_descuento, codigo_promocional, rif_comercio, id_guia, nombre_ruta, municipio_ruta, estado_ruta)
+VALUES
+  ('Paseo patrimonial por Caracas',
+   (CURRENT_TIMESTAMP AT TIME ZONE 'America/Caracas')::date - 30,
+   (CURRENT_TIMESTAMP AT TIME ZONE 'America/Caracas')::date + 90,
+   'Visita guiada por la Plaza Bolívar y el Panteón Nacional.', 450, 8, 10,
+   'CASCO-10', 'J-41001010-1', 'G-001', 'Centro Histórico de Caracas', 'Libertador', 'Distrito Capital'),
+  ('Arte y naturaleza en Los Caobos',
+   (CURRENT_TIMESTAMP AT TIME ZONE 'America/Caracas')::date - 10,
+   (CURRENT_TIMESTAMP AT TIME ZONE 'America/Caracas')::date + 45,
+   'Paseo guiado entre el museo y el parque.', 320, 6, 5,
+   'CAOBOS-5', 'J-41002020-2', 'G-001', 'Bellas Artes y Los Caobos', 'Libertador', 'Distrito Capital');
+
+INSERT INTO experiencia_incluye_hito
+SELECT e.id_experiencia, p.nombre_hito, p.nombre_parroquia, p.nombre_municipio, p.nombre_estado
+FROM experiencia e JOIN ruta_punto p
+  USING (nombre_ruta, municipio_ruta, estado_ruta)
+WHERE p.nombre_hito IN ('Plaza Bolívar', 'Panteón Nacional', 'Museo de Bellas Artes', 'Parque Los Caobos');
+
+INSERT INTO credencial (codigo, fecha_hora_visita, monto, cantidad_beneficiarios, nro_documento,
+  nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado, id_experiencia)
+SELECT datos.codigo, (CURRENT_TIMESTAMP AT TIME ZONE 'America/Caracas')::date + datos.dia + time '10:00',
+  datos.monto, datos.cantidad, datos.documento,
+  'Plaza Bolívar', 'Catedral', 'Libertador', 'Distrito Capital', e.id_experiencia
+FROM experiencia e CROSS JOIN (VALUES
+  ('CR-DEMO-01',  0, 450, 2, 'V-12345678'),
+  ('CR-DEMO-02', -2, 225, 1, 'V-23456789'),
+  ('CR-DEMO-03', -1, 450, 2, 'P-9988776'),
+  ('CR-DEMO-04',  3, 225, 1, 'V-12345678')
+) AS datos(codigo, dia, monto, cantidad, documento)
+WHERE e.titulo = 'Paseo patrimonial por Caracas';
+
+UPDATE credencial SET estado = 'Canjeado', id_validador = 'VAL-001',
+  fecha_hora_canje = fecha_hora_visita WHERE codigo = 'CR-DEMO-02';
+UPDATE credencial SET estado = 'Cancelado' WHERE codigo = 'CR-DEMO-04';
+
 COMMIT;

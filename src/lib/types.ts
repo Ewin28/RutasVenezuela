@@ -44,19 +44,6 @@ export type Incidencia = {
   justificacion: string;
 };
 
-export type EstadoCredencial = "Emitido" | "Canjeado" | "Cancelado" | "Vencido";
-
-export type Credencial = {
-  id: string;
-  codigo: string;
-  visitante: string;
-  experiencia: string;
-  fechaHoraVisita: string;
-  monto: number;
-  beneficiarios: number;
-  estado: EstadoCredencial;
-};
-
 export type Evaluacion = {
   id: string;
   codigo: string;
