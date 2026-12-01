@@ -65,7 +65,7 @@ npm run dev:local
 Qué hace el script:
 
 1. Crea la base en `./.pglite` (ignorada por git).
-2. Si es la primera vez, aplica `db/01_drop.sql`, `db/02_schema.sql` y `db/03_seed.sql`.
+2. Si es la primera vez, aplica `db/01_drop.sql`, `db/02_schema.sql`, `db/03_seed.sql` y `db/04_seguridad.sql`.
 3. Expone el motor en `postgresql://postgres:postgres@127.0.0.1:55432/postgres`.
 4. Arranca Next con `DATABASE_URL` apuntando a ese motor.
 
@@ -89,6 +89,7 @@ createdb -U postgres rutasvenezuela
 psql -U postgres -d rutasvenezuela -v ON_ERROR_STOP=1 -f db/01_drop.sql
 psql -U postgres -d rutasvenezuela -v ON_ERROR_STOP=1 -f db/02_schema.sql
 psql -U postgres -d rutasvenezuela -v ON_ERROR_STOP=1 -f db/03_seed.sql
+psql -U postgres -d rutasvenezuela -v ON_ERROR_STOP=1 -f db/04_seguridad.sql
 ```
 
 3. Configurá la conexión:
@@ -97,11 +98,16 @@ psql -U postgres -d rutasvenezuela -v ON_ERROR_STOP=1 -f db/03_seed.sql
 cp .env.example .env.local
 ```
 
-Editá `.env.local` con tus credenciales:
+Editá `.env.local` con tus credenciales. La aplicación se conecta con `rv_app`, la cuenta de
+menor privilegio que crea `04_seguridad.sql`:
 
 ```env
-DATABASE_URL=postgresql://postgres:TU_PASSWORD@localhost:5432/rutasvenezuela
+DATABASE_URL=postgresql://rv_app:rv_app_demo@localhost:5432/rutasvenezuela
 ```
+
+Ajustá el puerto al de tu instalación (5432 es el valor por defecto) y cambiá la contraseña
+de demostración en un despliegue real. Las tres cuentas están detalladas en
+[`db/README.md`](db/README.md#seguridad-roles-cuentas-y-privilegios-t09).
 
 4. Arrancá el front:
 
@@ -246,7 +252,7 @@ regla del ERE que lo origina.
 ## Base de datos
 
 Los scripts se aplican siempre en este orden: `01_drop.sql` → `02_schema.sql` →
-`03_seed.sql`. El detalle de cada tabla y restricción está en [`db/README.md`](db/README.md).
+`03_seed.sql` → `04_seguridad.sql`. El detalle de cada tabla y restricción está en [`db/README.md`](db/README.md).
 
 El esquema actual incluye 35 tablas de territorio, patrimonio, movilidad, actores, rutas, comercial, monitoreo y comunidad.
 El detalle está en [`db/README.md`](db/README.md).
@@ -264,19 +270,26 @@ Las funciones `reporte_afluencia_ruta`, `reporte_incidencias_zona`,
 `reporte_conservacion_hitos` y `reporte_guias_certificados` resuelven los reportes R-01 a R-04
 con datos de las tablas, sin cálculos en la aplicación.
 
+`04_seguridad.sql` implementa la seguridad del gestor: roles de grupo por módulo, cuentas
+`rv_app`, `rv_analista` y `rv_admin`, `CONNECT` y `USAGE` como privilegios del sistema y
+`SELECT`/`INSERT`/`UPDATE`/`DELETE`, `TRUNCATE` y `EXECUTE` como privilegios sobre objetos.
+`rv_analista` solo lee y ejecuta los reportes; `rv_app` escribe los ocho módulos pero no puede
+crear objetos. El detalle y la matriz de permisos están en
+[`db/README.md`](db/README.md#seguridad-roles-cuentas-y-privilegios-t09).
+
 ## Verificación
 
 ```bash
 npm run typecheck     # TypeScript estricto
-npm run db:check      # 118/118 comprobaciones del esquema
+npm run db:check      # 134/134 comprobaciones del esquema y la seguridad
 npm run build         # build de producción
 npm run api:check     # 71/71 casos de la API (requiere el build anterior)
 ```
 
 `db:check` y `api:check` usan PGlite, el mismo motor PostgreSQL compilado a WebAssembly.
 El esquema completo se probó además en **PostgreSQL 17.10 instalado** (clúster temporal en
-el puerto 55433): el 25/11 la versión de 22 tablas y el 29/11 la de 35 tablas, con los tres
-scripts aplicados dos veces seguidas sin errores.
+el puerto 55433): el 25/11 la versión de 22 tablas, el 29/11 la de 35 tablas y el 01/12 la
+versión completa con seguridad, con los cuatro scripts aplicados dos veces seguidas sin errores.
 
 ## Estado y pendientes
 
@@ -286,14 +299,15 @@ Hecho:
 - Pantallas de los módulos 3.1–3.5 y reportes 3.6–3.8.
 - Esquema PostgreSQL de territorio, patrimonio, movilidad, actores, rutas, comercial, monitoreo y comunidad, con sus restricciones.
 - Hitos, Rutas, Experiencias, Credenciales, Incidencias y Evaluaciones conectados a PostgreSQL.
-- Verificación automática del esquema (118 casos) y de la API (71 casos).
+- Verificación automática del esquema y la seguridad (134 casos) y de la API (71 casos).
 - Prueba del esquema completo (35 tablas) contra PostgreSQL 17.10 instalado el 29/11.
 - Funciones de los reportes R-01 a R-04 en el esquema (`reporte_*`), con 13 comprobaciones nuevas.
+- Seguridad de la base: roles por módulo, cuentas `rv_app`/`rv_analista`/`rv_admin` y privilegios del sistema y de objetos (T09).
 
 Pendiente:
 
 - Conectar los demás módulos del front a la API.
-- Roles y privilegios a nivel de base (T09) y procedimientos de los reportes R-05 a R-08 (R-01 a R-04 ya están en el esquema).
+- Procedimientos de los reportes R-05 a R-08 (R-01 a R-04 ya están en el esquema).
 - Pantallas que el documento pide y que todavía no están.
 
 ## Problemas comunes

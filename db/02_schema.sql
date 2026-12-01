@@ -995,7 +995,10 @@ CREATE CONSTRAINT TRIGGER validar_modo_via_en_rutas AFTER UPDATE OR DELETE ON vi
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION verificar_catalogo_en_rutas();
 
 CREATE PROCEDURE reemplazar_itinerario(p_nombre text, p_municipio text, p_estado text, p_puntos jsonb)
-LANGUAGE plpgsql AS $$
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
 BEGIN
   PERFORM 1 FROM ruta WHERE (nombre_ruta, municipio_ruta, estado_ruta) =
     (p_nombre, p_municipio, p_estado) FOR UPDATE;
@@ -1244,7 +1247,10 @@ CREATE TRIGGER verificar_credencial_cambio BEFORE INSERT OR UPDATE OR DELETE ON 
 
 -- La hora del canje la asigna el servidor en la zona de la visita.
 CREATE PROCEDURE canjear_credencial(p_codigo text, p_validador text)
-LANGUAGE plpgsql AS $$
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
 BEGIN
   UPDATE credencial SET estado = 'Canjeado', id_validador = p_validador,
     fecha_hora_canje = date_trunc('second', clock_timestamp() AT TIME ZONE 'America/Caracas')
@@ -1372,7 +1378,10 @@ CREATE TRIGGER bloquear_tipo_reportante BEFORE UPDATE OF tipo ON usuario
 
 CREATE PROCEDURE gestionar_incidencia(p_reporte integer, p_accion text, p_institucion text,
   p_severidad text, p_prorroga timestamp, p_justificacion text)
-LANGUAGE plpgsql AS $$
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
 DECLARE ahora timestamp := clock_timestamp() AT TIME ZONE 'America/Caracas';
 BEGIN
   CASE p_accion
@@ -1484,7 +1493,11 @@ CREATE TRIGGER bloquear_recorrido BEFORE INSERT OR UPDATE OR DELETE ON recorrido
 CREATE TRIGGER bloquear_visita BEFORE INSERT OR UPDATE OR DELETE ON visita
   FOR EACH STATEMENT EXECUTE FUNCTION bloquear_cambios_itinerario();
 
-CREATE PROCEDURE completar_recorrido(p_visitante text, p_inicio timestamp) LANGUAGE plpgsql AS $$
+CREATE PROCEDURE completar_recorrido(p_visitante text, p_inicio timestamp)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
 BEGIN
   UPDATE recorrido SET fecha_completado = clock_timestamp() AT TIME ZONE 'America/Caracas'
   WHERE nro_documento = p_visitante AND fecha_hora = p_inicio AND fecha_completado IS NULL;
@@ -1559,6 +1572,8 @@ CREATE OR REPLACE PROCEDURE reemplazar_horarios_hito(
   p_horarios jsonb
 )
 LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
 AS $$
 BEGIN
   PERFORM 1 FROM hito

@@ -117,7 +117,7 @@ let next;
 let salidaNext = "";
 
 try {
-  for (const archivo of ["01_drop.sql", "02_schema.sql", "03_seed.sql"]) {
+  for (const archivo of ["01_drop.sql", "02_schema.sql", "03_seed.sql", "04_seguridad.sql"]) {
     await db.exec(await readFile(path.join(root, "db", archivo), "utf8"));
   }
 

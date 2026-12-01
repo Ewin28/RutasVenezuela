@@ -13,12 +13,14 @@ Se aplican en este orden:
 | `01_drop.sql` | Borra las tablas en orden inverso de dependencias. |
 | `02_schema.sql` | Crea las tablas, claves, `CHECK`, índices y triggers. |
 | `03_seed.sql` | Datos de prueba en una sola transacción. |
+| `04_seguridad.sql` | Roles, cuentas y privilegios del gestor. |
 
 ```bash
 createdb -U postgres rutasvenezuela
 psql -U postgres -d rutasvenezuela -v ON_ERROR_STOP=1 -f db/01_drop.sql
 psql -U postgres -d rutasvenezuela -v ON_ERROR_STOP=1 -f db/02_schema.sql
 psql -U postgres -d rutasvenezuela -v ON_ERROR_STOP=1 -f db/03_seed.sql
+psql -U postgres -d rutasvenezuela -v ON_ERROR_STOP=1 -f db/04_seguridad.sql
 ```
 
 ## Alcance de esta iteración
@@ -165,20 +167,71 @@ clasifica cada hito como `Fuera de servicio`, `Crítico`, `En restauración`, `C
 `En observación` u `Óptimo`. R-04 concatena idiomas y especialidades para mostrarlos en una
 sola fila.
 
+## Seguridad: roles, cuentas y privilegios (T09)
+
+`04_seguridad.sql` implementa la seguridad del gestor sobre el esquema ya cargado.
+Los roles de grupo agrupan permisos por módulo y las cuentas de acceso los heredan:
+
+| Rol de grupo | Privilegios sobre objetos |
+| --- | --- |
+| `rv_lectura` | `SELECT` en las 35 tablas. |
+| `rv_territorio` | `INSERT`, `UPDATE`, `DELETE` en `estado`, `municipio` y `parroquia`. |
+| `rv_patrimonio` | DML en `categoria`, `hito`, `hito_categoria`, `hito_horario`, `evento` y `punto_anclaje`. |
+| `rv_movilidad` | DML en `via`, `via_modo_permitido`, `parada` y `parada_cercana_hito`. |
+| `rv_actores` | DML en las nueve relaciones de actores, de `visitante` a `usuario`. |
+| `rv_rutas` | DML en `ruta`, `ruta_categoria`, `ruta_guia`, `ruta_via`, `dinamica_preferencia_transporte` y `ruta_punto`. |
+| `rv_comercial` | DML en `experiencia`, `experiencia_incluye_hito` y `credencial`. |
+| `rv_monitoreo` | DML en `incidencia`, `recorrido` y `visita`. |
+| `rv_comunidad` | DML en `evaluacion`. |
+| `rv_reporte` | Hereda `rv_lectura` y ejecuta las funciones `reporte_*`. |
+| `rv_operador` | Los ocho módulos y `rv_reporte`. |
+| `rv_administrador` | `rv_operador` y `TRUNCATE` en todas las tablas. |
+
+| Cuenta | Hereda | Uso |
+| --- | --- | --- |
+| `rv_app` | `rv_operador` | Aplicación web: lectura general y escritura de los ocho módulos. |
+| `rv_analista` | `rv_reporte` | Solo lectura y reportes. |
+| `rv_admin` | `rv_administrador` | Mantenimiento, incluido `TRUNCATE`. |
+
+Privilegios del sistema: `CONNECT` solo para las tres cuentas —se revoca de `PUBLIC`— y
+`USAGE` sobre `public` sin `CREATE`. Ninguna cuenta es superusuario ni puede crear bases,
+roles u objetos. Sobre los objetos, cada módulo escribe solo sus tablas; `rv_reporte` ejecuta
+las cuatro funciones de reporte, cada procedimiento de negocio se otorga al módulo que lo
+invoca y `EXECUTE` se revoca de `PUBLIC`. Los procedimientos de negocio son `SECURITY DEFINER`
+con `search_path = public, pg_temp`, así el cuerpo se ejecuta con los privilegios del dueño y
+no depende de los permisos del llamador.
+
+Las contraseñas son de demostración y se cambian en un despliegue real. La conexión de la
+aplicación queda:
+
+```env
+DATABASE_URL=postgresql://rv_app:rv_app_demo@localhost:5432/rutasvenezuela
+```
+
+Ajustá el puerto al de tu instalación. `04_seguridad.sql` se puede aplicar más de una vez, y
+`01_drop.sql` borra las cuentas al final para que la secuencia completa sea repetible.
+
 ## Verificación automatizada
 
-`db:check` aplica los tres scripts sobre PGlite (PostgreSQL compilado a WebAssembly) y prueba
-que cada restricción acepte lo válido y rechace lo inválido:
+`db:check` aplica los cuatro scripts sobre PGlite (PostgreSQL compilado a WebAssembly) y prueba
+que cada restricción acepte lo válido y rechace lo inválido, incluidos los privilegios:
 
 ```bash
-npm run db:check     # 118 comprobaciones sobre el esquema
+npm run db:check     # 134 comprobaciones sobre el esquema y la seguridad
 npm run api:check    # 71 comprobaciones de la API contra Next + PGlite
 ```
 
-`db:check` cubre el esquema completo, incluidas las reglas de rutas e itinerarios. Además, los tres scripts se
-aplicaron contra PostgreSQL 17.10 instalado en un clúster temporal del puerto 55433: el 25/11
-la versión de 22 tablas y el 29/11 la de 35 tablas. La versión completa se aplicó dos veces
+`db:check` cubre el esquema completo, las reglas de rutas e itinerarios y la seguridad:
+comprueba las cuentas, las contraseñas SCRAM, `CONNECT`/`USAGE`, que `rv_app` escribe y no
+puede truncar ni crear tablas, que `rv_analista` solo lee y ejecuta reportes, y que
+`04_seguridad.sql` se aplica dos veces. Las pruebas de permisos usan `SET ROLE` y revierten
+la transacción. Además, los cuatro scripts se aplicaron contra PostgreSQL 17.10 instalado en
+un clúster temporal del puerto 55433: el 25/11 la versión de 22 tablas, el 29/11 la de 35
+tablas y el 01/12 la versión completa con seguridad. La versión completa se aplicó dos veces
 seguidas sin errores.
+
+`api:check` se conecta como `postgres` porque PGlite es de un solo usuario; los privilegios se
+verifican en `db:check` con `SET ROLE`. En PostgreSQL instalado la aplicación usa `rv_app`.
 
 `npm run dev:local` usa el mismo motor con almacenamiento en `./.pglite` para desarrollar sin
 instalar PostgreSQL. No reemplaza la entrega: sirve para no bloquear el trabajo del back.
@@ -221,4 +274,4 @@ respuesta, así que un rechazo de la base se puede rastrear hasta la regla del E
 
 ## Siguiente iteración
 
-1. Funciones de los reportes R-01 a R-08 y seguridad (roles, cuentas y privilegios).
+1. Funciones de los reportes R-05 a R-08 (R-01 a R-04 ya están en el esquema).

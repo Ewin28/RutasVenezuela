@@ -2,9 +2,10 @@
  * dev:local — arranca la app con PostgreSQL embebido (PGlite en WASM).
  *
  * Sirve para trabajar el backend sin instalar PostgreSQL: crea la base en
- * ./.pglite, aplica db/01_drop.sql + 02_schema.sql + 03_seed.sql la primera vez
- * y expone el motor por el puerto 55432 con el protocolo de Postgres. `next dev`
- * se conecta con DATABASE_URL como si fuera un servidor real.
+ * ./.pglite, aplica db/01_drop.sql + 02_schema.sql + 03_seed.sql + 04_seguridad.sql
+ * la primera vez y expone el motor por el puerto 55432 con el protocolo de Postgres.
+ * `next dev` se conecta con DATABASE_URL como si fuera un servidor real. PGlite es
+ * de un solo usuario, así que este atajo se conecta como postgres.
  *
  * La entrega final usa PostgreSQL instalado; esto es solo el atajo de desarrollo.
  */
@@ -26,7 +27,7 @@ const existencia = await db.query(
   "SELECT to_regclass('public.hito') AS tabla, to_regclass('public.hito_horario') AS horarios",
 );
 if (!existencia.rows[0]?.tabla) {
-  for (const archivo of ["01_drop.sql", "02_schema.sql", "03_seed.sql"]) {
+  for (const archivo of ["01_drop.sql", "02_schema.sql", "03_seed.sql", "04_seguridad.sql"]) {
     await db.exec(await readFile(path.join(root, "db", archivo), "utf8"));
   }
   console.log("Base local creada en .pglite con el esquema y la semilla de db/.");

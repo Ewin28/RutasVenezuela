@@ -70,3 +70,23 @@ DROP TABLE IF EXISTS parroquia CASCADE;
 DROP TABLE IF EXISTS municipio CASCADE;
 DROP TABLE IF EXISTS estado CASCADE;
 DROP TABLE IF EXISTS categoria CASCADE;
+
+-- Roles y cuentas creados por 04_seguridad.sql. DROP OWNED revoca los
+-- privilegios otorgados antes de borrar cada rol.
+DO $$
+DECLARE
+  nombre text;
+BEGIN
+  FOREACH nombre IN ARRAY ARRAY[
+    'rv_app', 'rv_analista', 'rv_admin',
+    'rv_administrador', 'rv_operador', 'rv_reporte', 'rv_lectura',
+    'rv_territorio', 'rv_patrimonio', 'rv_movilidad', 'rv_actores',
+    'rv_rutas', 'rv_comercial', 'rv_monitoreo', 'rv_comunidad'
+  ] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = nombre) THEN
+      EXECUTE format('DROP OWNED BY %I', nombre);
+      EXECUTE format('DROP ROLE %I', nombre);
+    END IF;
+  END LOOP;
+END;
+$$;

@@ -1,6 +1,7 @@
 /**
- * db:check — valida db/01_drop.sql, db/02_schema.sql y db/03_seed.sql contra
- * PostgreSQL real compilado a WebAssembly (PGlite), sin necesidad de un servidor.
+ * db:check — valida db/01_drop.sql, db/02_schema.sql, db/03_seed.sql y
+ * db/04_seguridad.sql contra PostgreSQL real compilado a WebAssembly (PGlite),
+ * sin necesidad de un servidor.
  *
  * Aplica los scripts en orden y comprueba que las restricciones del catálogo
  * rechacen los datos inválidos y acepten los válidos. Sirve como red de
@@ -13,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const scripts = ["01_drop.sql", "02_schema.sql", "03_seed.sql"];
+const scripts = ["01_drop.sql", "02_schema.sql", "03_seed.sql", "04_seguridad.sql"];
 
 const db = await new PGlite();
 const results = [];
@@ -52,6 +53,38 @@ async function expectCount(name, sql, expected) {
   const value = Number(Object.values(result.rows[0] ?? {})[0]);
   if (value === expected) pass(name);
   else fail(name, `se esperaban ${expected} y se obtuvieron ${value}`);
+}
+
+// Ejecuta una sentencia con el rol indicado. La transacción se revierte siempre:
+// así una comprobación que espera un rechazo tampoco deja datos ni privilegios.
+async function asRole(role, sql) {
+  await db.exec(`BEGIN; SET ROLE ${role}; ${sql}; ROLLBACK`);
+}
+
+async function expectAllowedAs(name, role, sql) {
+  try {
+    await asRole(role, sql);
+    pass(name);
+  } catch (error) {
+    fail(name, `se esperaba permiso y falló: ${error?.message ?? error}`);
+  } finally {
+    await db.exec("ROLLBACK").catch(() => {});
+    await db.exec("RESET ROLE").catch(() => {});
+  }
+}
+
+async function expectDeniedAs(name, role, sql, expectedFragment = "permission denied") {
+  try {
+    await asRole(role, sql);
+    fail(name, "se esperaba un rechazo de permisos y la sentencia se ejecutó");
+  } catch (error) {
+    const message = String(error?.message ?? error);
+    if (message.includes(expectedFragment)) pass(name);
+    else fail(name, `rechazo inesperado: ${message}`);
+  } finally {
+    await db.exec("ROLLBACK").catch(() => {});
+    await db.exec("RESET ROLE").catch(() => {});
+  }
 }
 
 for (const file of scripts) {
@@ -833,6 +866,122 @@ await expectCount(
   "SELECT count(*) FROM reporte_guias_certificados('Coro', 'inglés')",
   0,
 );
+
+// ---------------------------------------------------------------------------
+// Seguridad (T09): roles, cuentas, privilegios del sistema y de objetos.
+// ---------------------------------------------------------------------------
+
+await expectCount(
+  "seguridad: las cuentas existen, inician sesión y no son superusuarias",
+  `SELECT count(*) FROM pg_roles
+    WHERE rolname IN ('rv_app', 'rv_analista', 'rv_admin')
+      AND rolcanlogin AND NOT rolsuper AND NOT rolcreatedb AND NOT rolcreaterole
+      AND NOT rolbypassrls`,
+  3,
+);
+
+await expectCount(
+  "seguridad: las contraseñas se guardan con SCRAM-SHA-256",
+  `SELECT count(*) FROM pg_authid
+    WHERE rolname IN ('rv_app', 'rv_analista', 'rv_admin')
+      AND rolpassword LIKE 'SCRAM-SHA-256$%'`,
+  3,
+);
+
+await expectCount(
+  "seguridad: rv_analista solo hereda el rol de reportes",
+  `SELECT count(*) FROM pg_auth_members m
+     JOIN pg_roles r ON r.oid = m.member
+    WHERE r.rolname = 'rv_analista'`,
+  1,
+);
+
+await expectCount(
+  "seguridad: rv_operador agrupa los ocho módulos y reportes",
+  `SELECT count(*) FROM pg_auth_members m
+     JOIN pg_roles r ON r.oid = m.member
+    WHERE r.rolname = 'rv_operador'`,
+  9,
+);
+
+await expectCount(
+  "seguridad: las tres cuentas pueden conectarse a la base",
+  `SELECT count(*) FROM pg_roles r
+    WHERE r.rolname IN ('rv_app', 'rv_analista', 'rv_admin')
+      AND has_database_privilege(r.rolname, current_database(), 'CONNECT')`,
+  3,
+);
+
+await expectCount(
+  "seguridad: PUBLIC ya no se conecta a la base",
+  `SELECT count(*) FROM pg_database d, aclexplode(d.datacl) a
+    WHERE d.datname = current_database()
+      AND a.grantee = 0 AND a.privilege_type = 'CONNECT'`,
+  0,
+);
+
+await expectCount(
+  "seguridad: PUBLIC ya no usa el esquema public",
+  `SELECT count(*) FROM pg_namespace n, aclexplode(n.nspacl) a
+    WHERE n.nspname = 'public' AND a.grantee = 0 AND a.privilege_type = 'USAGE'`,
+  0,
+);
+
+await expectAllowedAs(
+  "seguridad: rv_app escribe en las tablas de su módulo",
+  "rv_app",
+  "UPDATE estado SET nombre_estado = nombre_estado WHERE false",
+);
+
+await expectDeniedAs(
+  "seguridad: rv_app no puede truncar tablas",
+  "rv_app",
+  "TRUNCATE estado",
+);
+
+await expectDeniedAs(
+  "seguridad: rv_app no puede crear tablas",
+  "rv_app",
+  "CREATE TABLE zz_seguridad (dato integer)",
+  "permission denied for schema public",
+);
+
+await expectDeniedAs(
+  "seguridad: rv_analista no puede insertar",
+  "rv_analista",
+  "INSERT INTO estado (nombre_estado) VALUES ('ZZ')",
+);
+
+await expectDeniedAs(
+  "seguridad: rv_analista no puede canjear credenciales",
+  "rv_analista",
+  "CALL canjear_credencial('CR-DEMO-01', 'VAL-001')",
+  "permission denied for procedure canjear_credencial",
+);
+
+await expectAllowedAs(
+  "seguridad: rv_analista lee los reportes",
+  "rv_analista",
+  "SELECT count(*) FROM reporte_afluencia_ruta(DATE '2026-01-01', DATE '2026-01-31')",
+);
+
+await expectAllowedAs(
+  "seguridad: rv_admin puede truncar en una transacción",
+  "rv_admin",
+  "TRUNCATE evaluacion",
+);
+
+await expectCount(
+  "seguridad: rv_app ejecuta el procedimiento de horarios",
+  `SELECT count(*) FROM pg_proc p, pg_roles r
+    WHERE p.proname = 'reemplazar_horarios_hito'
+      AND r.rolname = 'rv_app'
+      AND has_function_privilege(r.rolname, p.oid, 'EXECUTE')`,
+  1,
+);
+
+await db.exec(await readFile(path.join(root, "db", "04_seguridad.sql"), "utf8"));
+pass("seguridad: 04_seguridad.sql se puede aplicar dos veces");
 
 await db.close();
 

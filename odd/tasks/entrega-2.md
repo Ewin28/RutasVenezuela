@@ -53,7 +53,7 @@ y el enlace al repositorio dentro del plazo.
 | T06 | Monitoreo y comunidad: incidencias, evaluaciones, recorridos y visitas, R33–R45 | S3, S4 | Axel | 27–28/11 | hecho: esquema, API y pantallas |
 | T07 | Procedimientos y funciones de negocio | S3, S4 | Edwin, Axel | 29/11 | hecho — Axel: `reemplazar_itinerario`, `canjear_credencial`, `gestionar_incidencia`, `completar_recorrido`; Edwin: R06 con atributo y trigger, `reemplazar_horarios_hito`; `db:check` 105/105 |
 | T08 | Funciones de los reportes R-01 a R-08 | S3 | Edwin, Axel | 30/11 | parcial — Edwin: R-01 a R-04 (`reporte_afluencia_ruta`, `reporte_incidencias_zona`, `reporte_conservacion_hitos`, `reporte_guias_certificados`); `db:check` 118/118. Pendiente de Axel: R-05 a R-08 |
-| T09 | Seguridad: roles, cuentas y privilegios; seed completo | S3 | Edwin, Axel | 30/11 | pendiente |
+| T09 | Seguridad: roles, cuentas y privilegios; seed completo | S3 | Edwin, Axel | 01/12 | hecho - `db/04_seguridad.sql`; `db:check` 134/134 |
 | T10 | API y pantallas por módulo, con paginado, búsqueda y orden | S1, S6 | Edwin, Axel | 01–05/12 | pendiente |
 | T11 | Reportes en la app y funcionalidades VA-01, VA-03, VA-04 y VA-06 | S1 | Edwin, Axel | 06/12 | pendiente |
 | T12 | README final, verificación y correo de entrega | S2, S9 | Edwin | 06/12 | pendiente |
@@ -116,3 +116,17 @@ severidad, con los elementos afectados y el promedio de resolución en horas. R-
 e incidencias y clasifica cada hito. R-04 `reporte_guias_certificados(zona, idioma,
 especialidad)` lista los guías con idiomas, especialidades y rutas asignadas. Se agregaron 13
 comprobaciones y `db:check` pasa 118/118. R-05 a R-08 quedan para Axel.
+
+L10 — 01/12: T09 de seguridad. `04_seguridad.sql` crea doce roles de grupo —ocho de módulo
+con DML solo en sus tablas y cuatro de lectura, reportes, operación y administración— y tres
+cuentas sin privilegios de superusuario: `rv_app` (aplicación), `rv_analista` (solo lectura y
+reportes) y `rv_admin` (mantenimiento). Privilegios del sistema: `CONNECT` revocado de `PUBLIC`
+y `USAGE` sobre `public` sin `CREATE`. Privilegios sobre objetos: `SELECT` general, DML por
+módulo, `TRUNCATE` solo para administración, `EXECUTE` de los reportes para `rv_reporte` y de
+cada procedimiento para su módulo, con `EXECUTE` revocado de `PUBLIC`. Los procedimientos de
+negocio pasan a `SECURITY DEFINER` con `search_path = public, pg_temp`. `01_drop.sql` borra las
+cuentas para repetir la secuencia completa. Verificación: 16 comprobaciones nuevas con `SET ROLE`
+y `db:check` 134/134, `api:check` 71/71, `typecheck` y `build` limpios; los cuatro scripts se
+aplicaron dos veces en PostgreSQL 17.10 real y las cuentas se probaron por `psql`: `rv_app` lee,
+reporta y ejecuta el canje pero no puede truncar ni crear tablas; `rv_analista` solo lee y
+reporta; `rv_admin` trunca.
