@@ -54,7 +54,7 @@ y el enlace al repositorio dentro del plazo.
 | T07 | Procedimientos y funciones de negocio | S3, S4 | Edwin, Axel | 29/11 | hecho — Axel: `reemplazar_itinerario`, `canjear_credencial`, `gestionar_incidencia`, `completar_recorrido`; Edwin: R06 con atributo y trigger, `reemplazar_horarios_hito`; `db:check` 105/105 |
 | T08 | Funciones de los reportes R-01 a R-08 | S3 | Edwin, Axel | 30/11 | parcial — Edwin: R-01 a R-04 (`reporte_afluencia_ruta`, `reporte_incidencias_zona`, `reporte_conservacion_hitos`, `reporte_guias_certificados`); `db:check` 118/118. Pendiente de Axel: R-05 a R-08 |
 | T09 | Seguridad: roles, cuentas y privilegios; seed completo | S3 | Edwin, Axel | 01/12 | hecho - `db/04_seguridad.sql`; `db:check` 134/134 |
-| T10 | API y pantallas por módulo, con paginado, búsqueda y orden | S1, S6 | Edwin, Axel | 01–05/12 | parcial — Territorio (estado, municipio, parroquia) con API y pantalla; `api:check` 86/86. Pendiente: movilidad y actores |
+| T10 | API y pantallas por módulo, con paginado, búsqueda y orden | S1, S6 | Edwin, Axel | 01–05/12 | parcial — Territorio y Movilidad con API y pantalla; `api:check` 98/98. Pendiente: actores, evento y punto de anclaje |
 | T11 | Reportes en la app y funcionalidades VA-01, VA-03, VA-04 y VA-06 | S1 | Edwin, Axel | 06/12 | pendiente |
 | T12 | README final, verificación y correo de entrega | S2, S9 | Edwin | 06/12 | pendiente |
 
@@ -143,3 +143,19 @@ municipios, parroquias e hitos por `ON UPDATE CASCADE`. Verificación: `api:chec
 renombre con cascada, movimiento de municipio, borrado protegido, borrado en orden y nivel
 inválido); `db:check` 134/134, `typecheck` y `build` limpios. Se actualizaron el README raíz,
 `db/README.md`, la navegación y el listado de pendientes.
+
+L12 — 01/12: T10 de Edwin, módulo de movilidad. Se agregaron `src/server/movilidad.ts`,
+`src/lib/movilidad-constantes.ts` (dominios de R16, R17 y R20 fuera del acceso a datos para
+poder importarlos desde el cliente) y las rutas `GET /api/movilidad`, `GET`/`PUT`/`DELETE
+/api/movilidad/:recurso/:codigo` y `POST /api/movilidad/:recurso` para vías y paradas. Las
+vías se guardan con sus modos permitidos y las paradas con servicios, tarifa, frecuencia,
+aforo, horario, accesibilidad, vía e hitos cercanos; ambos hijos se reemplazan en la misma
+transacción que la fila principal. La pantalla `/movilidad` tiene una tabla por entidad con
+paginado, búsqueda y orden por columnas, y el borrado de una vía se bloquea si tiene paradas.
+La validación cubre R18 (tarifa, frecuencia, aforo y horario), R01 (coordenadas) y R19: una
+parada activa sobre una vía con cierre total por mantenimiento devuelve 400 con el
+constraint `ck_parada_via_cerrada`. Verificación: `api:check` pasó de 86 a 98
+comprobaciones (12 nuevas: listado con conteos y modos, catálogo de hitos, alta de vía y
+parada, duplicado, R19, edición con cambio de clave y conservación de hitos, 404 de la clave
+anterior, borrados protegidos y en orden, y recurso inválido); `db:check` 134/134,
+`typecheck` y `build` limpios.

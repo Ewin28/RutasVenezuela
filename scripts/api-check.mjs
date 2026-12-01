@@ -479,6 +479,156 @@ try {
       JSON.stringify(nivelInvalido),
     );
 
+    // --- Movilidad ----------------------------------------------------------
+    const movilidad = await call("/api/movilidad");
+    const vias = movilidad.body?.data?.vias ?? [];
+    const paradas = movilidad.body?.data?.paradas ?? [];
+    const hitosCercanos = movilidad.body?.data?.hitos ?? [];
+    assert(
+      "GET /api/movilidad: 5 vías y 5 paradas",
+      movilidad.status === 200 && vias.length === 5 && paradas.length === 5,
+      JSON.stringify(movilidad.body?.data),
+    );
+    assert(
+      "Movilidad: V-001 con 3 modos y 2 paradas",
+      vias.find((via) => via.codigo === "V-001")?.modos.length === 3 &&
+        vias.find((via) => via.codigo === "V-001")?.paradas === 2,
+      JSON.stringify(vias),
+    );
+    assert(
+      "Movilidad: catálogo de hitos para paradas",
+      hitosCercanos.length >= 8 && typeof hitosCercanos[0]?.etiqueta === "string",
+      JSON.stringify(hitosCercanos.slice(0, 2)),
+    );
+
+    const viaCreada = await send("/api/movilidad/vias", "POST", {
+      codigo: "V-900",
+      nombre: "Vía de Prueba",
+      tipo: "sendero",
+      condicionTerreno: "tierra",
+      desnivel: 10.5,
+      estado: "operativa",
+      modos: ["a pie", "bicicleta"],
+    });
+    assert(
+      "POST vía: 201 con modos permitidos",
+      viaCreada.status === 201 && viaCreada.body?.data?.modos?.length === 2,
+      JSON.stringify(viaCreada),
+    );
+    const viaDuplicada = await send("/api/movilidad/vias", "POST", {
+      codigo: "V-900",
+      nombre: "Otra",
+      tipo: "calle",
+      condicionTerreno: "asfalto",
+      estado: "operativa",
+    });
+    assert(
+      "POST vía duplicada: 409",
+      viaDuplicada.status === 409,
+      JSON.stringify(viaDuplicada),
+    );
+
+    const paradaCreada = await send("/api/movilidad/paradas", "POST", {
+      codigoOficial: "P-900",
+      nombre: "Parada de Prueba",
+      modalidad: "embarcadero lacustre",
+      codigoVia: "V-900",
+      tarifa: 1.25,
+      nivelAccesibilidad: 2,
+      estadoOperativo: "activa",
+      frecuenciaMin: 20,
+      aforoMax: 30,
+      apertura: "07:00",
+      cierre: "19:00",
+      latitud: 10.5,
+      longitud: -66.9,
+      elevacion: 12,
+      techo: true,
+      hitos: [hitosCercanos[0].id],
+    });
+    assert(
+      "POST parada: 201 con hito cercano",
+      paradaCreada.status === 201 &&
+        paradaCreada.body?.data?.hitos?.length === 1 &&
+        paradaCreada.body?.data?.techo === true,
+      JSON.stringify(paradaCreada),
+    );
+
+    const paradaEnViaCerrada = await send("/api/movilidad/paradas", "POST", {
+      codigoOficial: "P-901",
+      nombre: "Parada sobre vía cerrada",
+      modalidad: "metro",
+      codigoVia: "V-004",
+      tarifa: 0,
+      nivelAccesibilidad: 3,
+      estadoOperativo: "activa",
+      frecuenciaMin: 10,
+      aforoMax: 50,
+      apertura: "06:00",
+      cierre: "20:00",
+      latitud: 10.5,
+      longitud: -66.9,
+    });
+    assert(
+      "POST parada activa en vía cerrada: 400 por R19",
+      paradaEnViaCerrada.status === 400 &&
+        paradaEnViaCerrada.body?.error?.constraint === "ck_parada_via_cerrada",
+      JSON.stringify(paradaEnViaCerrada),
+    );
+
+    const paradaEditada = await send("/api/movilidad/paradas/P-900", "PUT", {
+      codigoOficial: "P-901",
+      nombre: "Parada de Prueba Renombrada",
+      modalidad: "embarcadero lacustre",
+      codigoVia: "V-900",
+      tarifa: 2,
+      nivelAccesibilidad: 2,
+      estadoOperativo: "en mantenimiento",
+      frecuenciaMin: 25,
+      aforoMax: 35,
+      apertura: "07:30",
+      cierre: "18:30",
+      latitud: 10.5,
+      longitud: -66.9,
+    });
+    assert(
+      "PUT parada: cambia clave y conserva los hitos cercanos",
+      paradaEditada.status === 200 &&
+        paradaEditada.body?.data?.codigoOficial === "P-901" &&
+        paradaEditada.body?.data?.hitos?.length === 1,
+      JSON.stringify(paradaEditada),
+    );
+    assert(
+      "PUT parada: la clave anterior deja de existir",
+      (await call("/api/movilidad/paradas/P-900")).status === 404,
+    );
+
+    const viaConParadas = await send("/api/movilidad/vias/V-900", "DELETE");
+    assert(
+      "DELETE vía con paradas: 400 explicado",
+      viaConParadas.status === 400 &&
+        /paradas/.test(viaConParadas.body?.error?.message ?? ""),
+      JSON.stringify(viaConParadas),
+    );
+
+    const paradaBorrada = await send("/api/movilidad/paradas/P-901", "DELETE");
+    const viaBorrada = await send("/api/movilidad/vias/V-900", "DELETE");
+    assert(
+      "DELETE en orden: parada y luego vía",
+      paradaBorrada.status === 204 && viaBorrada.status === 204,
+      `${paradaBorrada.status}/${viaBorrada.status}`,
+    );
+
+    const recursoInvalido = await send("/api/movilidad/buses", "POST", {
+      codigo: "X",
+    });
+    assert(
+      "POST recurso desconocido: 400",
+      recursoInvalido.status === 400 &&
+        recursoInvalido.body?.error?.field === "recurso",
+      JSON.stringify(recursoInvalido),
+    );
+
     const opcionesRuta = await call("/api/rutas/catalogos");
     const catalogo = opcionesRuta.body?.data;
     const parada = catalogo?.paradas.find((punto) => punto.id === "P-001");

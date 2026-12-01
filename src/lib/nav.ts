@@ -7,6 +7,10 @@ export const NAV: NavSection[] = [
     items: [{ href: "/territorio", label: "Estados, municipios y parroquias" }],
   },
   {
+    title: "Movilidad",
+    items: [{ href: "/movilidad", label: "Vías y paradas" }],
+  },
+  {
     title: "Patrimonio",
     items: [{ href: "/patrimonio/hitos", label: "Hitos turísticos" }],
   },
@@ -40,7 +44,6 @@ export const NAV: NavSection[] = [
 ];
 
 export const PENDING: string[] = [
-  "Movilidad: Vía, Parada",
   "Actores: Usuario, Visitante, Guía, Comercio, Institución",
   "Valor agregado: VA-01 a VA-06",
   "Reportes R-03, R-04, R-06, R-07, R-08",

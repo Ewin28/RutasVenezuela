@@ -142,7 +142,7 @@ npm start
 | `npm start` | Sirve el build de producción. | `npm run build` antes. |
 | `npm run typecheck` | TypeScript estricto sin emitir archivos. | — |
 | `npm run db:check` | Aplica los cuatro SQL en PGlite y prueba cada restricción (134 casos). | — |
-| `npm run api:check` | Levanta PGlite + `next start` y ejerce la API (86 casos). | `npm run build` antes. |
+| `npm run api:check` | Levanta PGlite + `next start` y ejerce la API (98 casos). | `npm run build` antes. |
 
 ## Pantallas
 
@@ -150,6 +150,7 @@ npm start
 | --- | --- | --- |
 | `/` | Panel inicial | Índice de módulos conectados a la API. |
 | `/territorio` | CRUD patrón A | **Persiste en PostgreSQL**: estados, municipios y parroquias con alta, edición, bajas protegidas y cascada de claves. |
+| `/movilidad` | CRUD patrón A | **Persiste en PostgreSQL**: vías con modos permitidos y paradas con accesibilidad, horario y hitos cercanos. |
 | `/patrimonio/hitos` | 3.1 Hito turístico | **Persiste en PostgreSQL** (listar, crear, editar, borrar). |
 | `/rutas` | 3.2 Ruta turística | Persiste en PostgreSQL e incluye itinerarios ordenados, categorías, vías y guías. |
 | `/monitoreo/incidencias` | 3.3 Incidencia | Guarda reportes, confirmaciones, prórrogas y cierres. |
@@ -177,6 +178,12 @@ Todas las rutas devuelven JSON. Base: `http://localhost:3000`.
 | POST | `/api/territorio/:nivel` | Alta en `estados`, `municipios` o `parroquias`. |
 | PUT | `/api/territorio/:nivel/:clave` | Edición; renombrar o mover arrastra los hijos por `ON UPDATE CASCADE`. |
 | DELETE | `/api/territorio/:nivel/:clave` | Baja; responde 400 si hay registros dependientes. |
+| GET | `/api/movilidad` | Vías con sus modos, paradas con su vía e hitos cercanos, y el catálogo de hitos. |
+| GET | `/api/movilidad/:recurso/:codigo` | Vía o parada puntual. |
+| POST | `/api/movilidad/vias` | Alta de vía con sus modos permitidos. |
+| POST | `/api/movilidad/paradas` | Alta de parada con servicios, horario e hitos cercanos. |
+| PUT | `/api/movilidad/:recurso/:codigo` | Edición; la clave puede cambiar y los hijos se arrastran. |
+| DELETE | `/api/movilidad/:recurso/:codigo` | Baja; responde 400 si hay incidencias, rutas u otros dependientes. |
 | GET | `/api/hitos` | Listado de hitos. Acepta `?q=`, `?parroquia=`, `?estado=`, `?categoria=`. |
 | POST | `/api/hitos` | Alta con categorías y horarios en una transacción. |
 | GET | `/api/hitos/:clave` | Ficha por clave compuesta. |
@@ -288,7 +295,7 @@ crear objetos. El detalle y la matriz de permisos están en
 npm run typecheck     # TypeScript estricto
 npm run db:check      # 134/134 comprobaciones del esquema y la seguridad
 npm run build         # build de producción
-npm run api:check     # 86/86 casos de la API (requiere el build anterior)
+npm run api:check     # 98/98 casos de la API (requiere el build anterior)
 ```
 
 `db:check` y `api:check` usan PGlite, el mismo motor PostgreSQL compilado a WebAssembly.
@@ -303,15 +310,16 @@ Hecho:
 - Documentación de la Primera Entrega en `docs/`.
 - Pantallas de los módulos 3.1–3.5 y reportes 3.6–3.8.
 - Esquema PostgreSQL de territorio, patrimonio, movilidad, actores, rutas, comercial, monitoreo y comunidad, con sus restricciones.
-- Hitos, Rutas, Experiencias, Credenciales, Incidencias, Evaluaciones y Territorio conectados a PostgreSQL.
-- Verificación automática del esquema y la seguridad (134 casos) y de la API (86 casos).
+- Hitos, Rutas, Experiencias, Credenciales, Incidencias, Evaluaciones, Territorio y Movilidad conectados a PostgreSQL.
+- Verificación automática del esquema y la seguridad (134 casos) y de la API (98 casos).
 - Prueba del esquema completo (35 tablas) contra PostgreSQL 17.10 instalado el 29/11.
 - Funciones de los reportes R-01 a R-04 en el esquema (`reporte_*`), con 13 comprobaciones nuevas.
 - Seguridad de la base: roles por módulo, cuentas `rv_app`/`rv_analista`/`rv_admin` y privilegios del sistema y de objetos (T09).
+- Pantallas de territorio y movilidad conectadas a la API.
 
 Pendiente:
 
-- Pantallas de movilidad (vías y paradas) y de actores (visitantes, guías, comercios, instituciones, usuarios y validadores).
+- Pantallas de actores (visitantes, guías, comercios, instituciones, usuarios y validadores).
 - Procedimientos de los reportes R-05 a R-08 (R-01 a R-04 ya están en el esquema) y su conexión en la app.
 - Funcionalidades de valor agregado VA-01, VA-03, VA-04 y VA-06.
 
