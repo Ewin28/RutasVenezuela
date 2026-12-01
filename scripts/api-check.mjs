@@ -336,6 +336,149 @@ try {
       JSON.stringify(filtro.body?.data?.map((hito) => hito.nombreHito)),
     );
 
+    // --- Territorio ---------------------------------------------------------
+    const territorio = await call("/api/territorio");
+    const estados = territorio.body?.data?.estados ?? [];
+    const municipios = territorio.body?.data?.municipios ?? [];
+    const parroquias = territorio.body?.data?.parroquias ?? [];
+    assert("GET /api/territorio: 3 estados", territorio.status === 200 && estados.length === 3, JSON.stringify(territorio.body));
+    assert(
+      "GET /api/territorio: 2 municipios y 7 parroquias",
+      municipios.length === 2 && parroquias.length === 7,
+      JSON.stringify(territorio.body?.data),
+    );
+    assert(
+      "Territorio: Distrito Capital con 1 municipio y Libertador con 6 parroquias",
+      estados.find((estado) => estado.nombre === "Distrito Capital")?.municipios === 1 &&
+        municipios.find((municipio) => municipio.nombre === "Libertador")?.parroquias === 6,
+      JSON.stringify(estados),
+    );
+
+    const estadoCreado = await send("/api/territorio/estados", "POST", { nombre: "Nueva Esparta" });
+    assert(
+      "POST estado: 201",
+      estadoCreado.status === 201 && estadoCreado.body?.data?.nombre === "Nueva Esparta",
+      JSON.stringify(estadoCreado),
+    );
+    const estadoDuplicado = await send("/api/territorio/estados", "POST", { nombre: "Nueva Esparta" });
+    assert("POST estado duplicado: 409", estadoDuplicado.status === 409, JSON.stringify(estadoDuplicado));
+    const estadoVacio = await send("/api/territorio/estados", "POST", { nombre: "   " });
+    assert(
+      "POST estado vacío: 400 con campo",
+      estadoVacio.status === 400 && estadoVacio.body?.error?.field === "nombre",
+      JSON.stringify(estadoVacio),
+    );
+
+    const municipioCreado = await send("/api/territorio/municipios", "POST", {
+      nombre: "Maneiro",
+      estado: "Nueva Esparta",
+    });
+    assert(
+      "POST municipio: 201",
+      municipioCreado.status === 201 && municipioCreado.body?.data?.estado === "Nueva Esparta",
+      JSON.stringify(municipioCreado),
+    );
+    const municipioHuerfano = await send("/api/territorio/municipios", "POST", {
+      nombre: "Fantasma",
+      estado: "Atlántida",
+    });
+    assert(
+      "POST municipio sin estado: 409 con la FK real",
+      municipioHuerfano.status === 409 &&
+        municipioHuerfano.body?.error?.constraint === "fk_municipio_estado",
+      JSON.stringify(municipioHuerfano),
+    );
+
+    const parroquiaCreada = await send("/api/territorio/parroquias", "POST", {
+      nombre: "Porlamar",
+      municipio: "Maneiro",
+      estado: "Nueva Esparta",
+    });
+    assert(
+      "POST parroquia: 201",
+      parroquiaCreada.status === 201 && parroquiaCreada.body?.data?.municipio === "Maneiro",
+      JSON.stringify(parroquiaCreada),
+    );
+
+    const renombrado = await send(
+      `/api/territorio/estados/${encodeURIComponent("Nueva Esparta")}`,
+      "PUT",
+      { nombre: "Nva Esparta" },
+    );
+    const trasRenombre = await call("/api/territorio");
+    const parroquiaCascada = trasRenombre.body?.data?.parroquias.find(
+      (parroquia) => parroquia.nombre === "Porlamar",
+    );
+    assert(
+      "PUT estado: renombra y la cascada llega a las parroquias",
+      renombrado.status === 200 && parroquiaCascada?.estado === "Nva Esparta",
+      JSON.stringify(renombrado),
+    );
+
+    const estadoConHijos = await send(
+      `/api/territorio/estados/${encodeURIComponent("Nva Esparta")}`,
+      "DELETE",
+    );
+    assert(
+      "DELETE estado con municipios: 400 explicado",
+      estadoConHijos.status === 400 &&
+        /municipios/.test(estadoConHijos.body?.error?.message ?? ""),
+      JSON.stringify(estadoConHijos),
+    );
+
+    const claveMunicipio = encodeURIComponent("Maneiro~Nva Esparta");
+    const movido = await send(`/api/territorio/municipios/${claveMunicipio}`, "PUT", {
+      nombre: "Maneiro",
+      estado: "Miranda",
+    });
+    const trasMovimiento = await call("/api/territorio");
+    assert(
+      "PUT municipio: cambia de estado y arrastra sus parroquias",
+      movido.status === 200 &&
+        trasMovimiento.body?.data?.parroquias.find(
+          (parroquia) => parroquia.nombre === "Porlamar",
+        )?.estado === "Miranda",
+      JSON.stringify(movido),
+    );
+
+    const parroquiaEditada = await send(
+      `/api/territorio/parroquias/${encodeURIComponent("Porlamar~Maneiro~Miranda")}`,
+      "PUT",
+      { nombre: "Porlamar Norte", municipio: "Maneiro", estado: "Miranda" },
+    );
+    assert(
+      "PUT parroquia: 200",
+      parroquiaEditada.status === 200 && parroquiaEditada.body?.data?.nombre === "Porlamar Norte",
+      JSON.stringify(parroquiaEditada),
+    );
+
+    const parroquiaBorrada = await send(
+      `/api/territorio/parroquias/${encodeURIComponent("Porlamar Norte~Maneiro~Miranda")}`,
+      "DELETE",
+    );
+    const municipioBorrado = await send(
+      `/api/territorio/municipios/${encodeURIComponent("Maneiro~Miranda")}`,
+      "DELETE",
+    );
+    const estadoBorrado = await send(
+      `/api/territorio/estados/${encodeURIComponent("Nva Esparta")}`,
+      "DELETE",
+    );
+    assert(
+      "DELETE en orden: parroquia, municipio y estado",
+      parroquiaBorrada.status === 204 &&
+        municipioBorrado.status === 204 &&
+        estadoBorrado.status === 204,
+      `${parroquiaBorrada.status}/${municipioBorrado.status}/${estadoBorrado.status}`,
+    );
+
+    const nivelInvalido = await send("/api/territorio/barrios", "POST", { nombre: "X" });
+    assert(
+      "POST nivel desconocido: 400",
+      nivelInvalido.status === 400 && nivelInvalido.body?.error?.field === "nivel",
+      JSON.stringify(nivelInvalido),
+    );
+
     const opcionesRuta = await call("/api/rutas/catalogos");
     const catalogo = opcionesRuta.body?.data;
     const parada = catalogo?.paradas.find((punto) => punto.id === "P-001");

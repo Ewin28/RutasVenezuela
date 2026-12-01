@@ -54,7 +54,7 @@ y el enlace al repositorio dentro del plazo.
 | T07 | Procedimientos y funciones de negocio | S3, S4 | Edwin, Axel | 29/11 | hecho — Axel: `reemplazar_itinerario`, `canjear_credencial`, `gestionar_incidencia`, `completar_recorrido`; Edwin: R06 con atributo y trigger, `reemplazar_horarios_hito`; `db:check` 105/105 |
 | T08 | Funciones de los reportes R-01 a R-08 | S3 | Edwin, Axel | 30/11 | parcial — Edwin: R-01 a R-04 (`reporte_afluencia_ruta`, `reporte_incidencias_zona`, `reporte_conservacion_hitos`, `reporte_guias_certificados`); `db:check` 118/118. Pendiente de Axel: R-05 a R-08 |
 | T09 | Seguridad: roles, cuentas y privilegios; seed completo | S3 | Edwin, Axel | 01/12 | hecho - `db/04_seguridad.sql`; `db:check` 134/134 |
-| T10 | API y pantallas por módulo, con paginado, búsqueda y orden | S1, S6 | Edwin, Axel | 01–05/12 | pendiente |
+| T10 | API y pantallas por módulo, con paginado, búsqueda y orden | S1, S6 | Edwin, Axel | 01–05/12 | parcial — Territorio (estado, municipio, parroquia) con API y pantalla; `api:check` 86/86. Pendiente: movilidad y actores |
 | T11 | Reportes en la app y funcionalidades VA-01, VA-03, VA-04 y VA-06 | S1 | Edwin, Axel | 06/12 | pendiente |
 | T12 | README final, verificación y correo de entrega | S2, S9 | Edwin | 06/12 | pendiente |
 
@@ -130,3 +130,16 @@ y `db:check` 134/134, `api:check` 71/71, `typecheck` y `build` limpios; los cuat
 aplicaron dos veces en PostgreSQL 17.10 real y las cuentas se probaron por `psql`: `rv_app` lee,
 reporta y ejecuta el canje pero no puede truncar ni crear tablas; `rv_analista` solo lee y
 reporta; `rv_admin` trunca.
+
+L11 — 01/12: T10 de Edwin, módulo de territorio. Se agregaron `src/server/territorio.ts`,
+`GET /api/territorio`, `POST /api/territorio/:nivel` y `PUT`/`DELETE
+/api/territorio/:nivel/:clave` para estado, municipio y parroquia, con clave compuesta
+codificada igual que la de hito. La pantalla `/territorio` usa tres tablas con paginado,
+búsqueda y orden por columnas; el borrado se deshabilita cuando hay hijos y la API responde
+400 con un mensaje explicado si PostgreSQL rechaza por `ON DELETE RESTRICT` (SQLSTATE 23001,
+además de 23503 para `NO ACTION`). Renombrar un estado o mover un municipio arrastra
+municipios, parroquias e hitos por `ON UPDATE CASCADE`. Verificación: `api:check` pasó de
+71 a 86 comprobaciones (15 nuevas: listados con conteos, altas, duplicados, FK inexistente,
+renombre con cascada, movimiento de municipio, borrado protegido, borrado en orden y nivel
+inválido); `db:check` 134/134, `typecheck` y `build` limpios. Se actualizaron el README raíz,
+`db/README.md`, la navegación y el listado de pendientes.

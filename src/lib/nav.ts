@@ -3,6 +3,10 @@ export type NavSection = { title: string; items: NavItem[] };
 
 export const NAV: NavSection[] = [
   {
+    title: "Territorio",
+    items: [{ href: "/territorio", label: "Estados, municipios y parroquias" }],
+  },
+  {
     title: "Patrimonio",
     items: [{ href: "/patrimonio/hitos", label: "Hitos turísticos" }],
   },
@@ -36,7 +40,6 @@ export const NAV: NavSection[] = [
 ];
 
 export const PENDING: string[] = [
-  "Territorio: Estado, Municipio, Parroquia",
   "Movilidad: Vía, Parada",
   "Actores: Usuario, Visitante, Guía, Comercio, Institución",
   "Valor agregado: VA-01 a VA-06",

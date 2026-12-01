@@ -141,14 +141,15 @@ npm start
 | `npm run build` | Build de producción y prerender de las pantallas. | — |
 | `npm start` | Sirve el build de producción. | `npm run build` antes. |
 | `npm run typecheck` | TypeScript estricto sin emitir archivos. | — |
-| `npm run db:check` | Aplica los tres SQL en PGlite y prueba cada restricción (118 casos). | — |
-| `npm run api:check` | Levanta PGlite + `next start` y ejerce la API (71 casos). | `npm run build` antes. |
+| `npm run db:check` | Aplica los cuatro SQL en PGlite y prueba cada restricción (134 casos). | — |
+| `npm run api:check` | Levanta PGlite + `next start` y ejerce la API (86 casos). | `npm run build` antes. |
 
 ## Pantallas
 
 | Ruta | Mockup | Estado |
 | --- | --- | --- |
-| `/` | Panel inicial | Datos en memoria. |
+| `/` | Panel inicial | Índice de módulos conectados a la API. |
+| `/territorio` | CRUD patrón A | **Persiste en PostgreSQL**: estados, municipios y parroquias con alta, edición, bajas protegidas y cascada de claves. |
 | `/patrimonio/hitos` | 3.1 Hito turístico | **Persiste en PostgreSQL** (listar, crear, editar, borrar). |
 | `/rutas` | 3.2 Ruta turística | Persiste en PostgreSQL e incluye itinerarios ordenados, categorías, vías y guías. |
 | `/monitoreo/incidencias` | 3.3 Incidencia | Guarda reportes, confirmaciones, prórrogas y cierres. |
@@ -172,6 +173,10 @@ Todas las rutas devuelven JSON. Base: `http://localhost:3000`.
 | --- | --- | --- |
 | GET | `/api/salud` | Estado de la conexión, versión del motor y conteo de tablas. |
 | GET | `/api/catalogos` | Estados, municipios, parroquias y categorías para los selects. |
+| GET | `/api/territorio` | Estados, municipios y parroquias con sus conteos de hijos. |
+| POST | `/api/territorio/:nivel` | Alta en `estados`, `municipios` o `parroquias`. |
+| PUT | `/api/territorio/:nivel/:clave` | Edición; renombrar o mover arrastra los hijos por `ON UPDATE CASCADE`. |
+| DELETE | `/api/territorio/:nivel/:clave` | Baja; responde 400 si hay registros dependientes. |
 | GET | `/api/hitos` | Listado de hitos. Acepta `?q=`, `?parroquia=`, `?estado=`, `?categoria=`. |
 | POST | `/api/hitos` | Alta con categorías y horarios en una transacción. |
 | GET | `/api/hitos/:clave` | Ficha por clave compuesta. |
@@ -283,7 +288,7 @@ crear objetos. El detalle y la matriz de permisos están en
 npm run typecheck     # TypeScript estricto
 npm run db:check      # 134/134 comprobaciones del esquema y la seguridad
 npm run build         # build de producción
-npm run api:check     # 71/71 casos de la API (requiere el build anterior)
+npm run api:check     # 86/86 casos de la API (requiere el build anterior)
 ```
 
 `db:check` y `api:check` usan PGlite, el mismo motor PostgreSQL compilado a WebAssembly.
@@ -298,17 +303,17 @@ Hecho:
 - Documentación de la Primera Entrega en `docs/`.
 - Pantallas de los módulos 3.1–3.5 y reportes 3.6–3.8.
 - Esquema PostgreSQL de territorio, patrimonio, movilidad, actores, rutas, comercial, monitoreo y comunidad, con sus restricciones.
-- Hitos, Rutas, Experiencias, Credenciales, Incidencias y Evaluaciones conectados a PostgreSQL.
-- Verificación automática del esquema y la seguridad (134 casos) y de la API (71 casos).
+- Hitos, Rutas, Experiencias, Credenciales, Incidencias, Evaluaciones y Territorio conectados a PostgreSQL.
+- Verificación automática del esquema y la seguridad (134 casos) y de la API (86 casos).
 - Prueba del esquema completo (35 tablas) contra PostgreSQL 17.10 instalado el 29/11.
 - Funciones de los reportes R-01 a R-04 en el esquema (`reporte_*`), con 13 comprobaciones nuevas.
 - Seguridad de la base: roles por módulo, cuentas `rv_app`/`rv_analista`/`rv_admin` y privilegios del sistema y de objetos (T09).
 
 Pendiente:
 
-- Conectar los demás módulos del front a la API.
-- Procedimientos de los reportes R-05 a R-08 (R-01 a R-04 ya están en el esquema).
-- Pantallas que el documento pide y que todavía no están.
+- Pantallas de movilidad (vías y paradas) y de actores (visitantes, guías, comercios, instituciones, usuarios y validadores).
+- Procedimientos de los reportes R-05 a R-08 (R-01 a R-04 ya están en el esquema) y su conexión en la app.
+- Funcionalidades de valor agregado VA-01, VA-03, VA-04 y VA-06.
 
 ## Problemas comunes
 

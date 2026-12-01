@@ -9,7 +9,7 @@ export default function HomePage() {
       <PageHeader
         title="Panel"
         description="Interfaz construida a partir de los mockups de la Primera Entrega (sección 3) y de los requisitos de la sección 2."
-        hint="Los datos viven en memoria hasta conectar PostgreSQL: las altas, ediciones y bajas se reflejan en el listado, pero no se persisten."
+        hint="Las pantallas leen y escriben en PostgreSQL a través de la API; si la base no responde, la pantalla lo informa y deshabilita las escrituras."
       />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)]">
