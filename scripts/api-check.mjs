@@ -1292,6 +1292,153 @@ try {
       assert("R06: el hito muestra el promedio calculado con las evaluaciones",
         hitosCalificados.body?.data?.find((hito) => hito.nombreHito === "Plaza Bolívar")?.calificacionPromedio === 5);
     }
+
+    // --- Reportes R-01..R-04, observatorio y búsqueda avanzada (T11) --------
+    const catalogoHoy = (await call("/api/comercial/catalogos")).body?.data?.hoy ??
+      new Date().toISOString().slice(0, 10);
+    const fecha = (offset) => {
+      const base = new Date(`${catalogoHoy}T00:00:00Z`);
+      base.setUTCDate(base.getUTCDate() + offset);
+      return base.toISOString().slice(0, 10);
+    };
+
+    const catalogosReportes = await call("/api/reportes");
+    const catalogoReportes = catalogosReportes.body?.data;
+    assert("Reportes: catálogos de filtros",
+      catalogosReportes.status === 200 && catalogoReportes?.estados.includes("Distrito Capital") &&
+      catalogoReportes.categorias.includes("Histórico") &&
+      catalogoReportes.zonasGuia.includes("Centro Histórico") &&
+      catalogoReportes.idiomas.includes("español") &&
+      catalogoReportes.especialidades.includes("historia"), JSON.stringify(catalogosReportes));
+
+    const r01 = await call(`/api/reportes/r-01?desde=${fecha(-7)}&hasta=${catalogoHoy}`);
+    const r01Centro = r01.body?.data?.find((fila) => fila.nombreRuta === "Centro Histórico de Caracas");
+    assert("R-01: afluencia con recorridos, hora pico y variación",
+      r01.status === 200 && r01Centro?.totalRecorridos >= 1 && r01Centro?.visitantes >= 1 &&
+      typeof r01Centro?.horaPico === "number" && r01Centro?.variacionPorcentual === null,
+      JSON.stringify(r01));
+    const r01Invalido = await call(`/api/reportes/r-01?desde=${catalogoHoy}&hasta=${fecha(-1)}`);
+    assert("R-01: rechaza un período invertido",
+      r01Invalido.status === 400 && r01Invalido.body?.error?.field === "desde", JSON.stringify(r01Invalido));
+    const r01Formato = await call("/api/reportes/r-01?desde=2026-13-01");
+    assert("R-01: rechaza una fecha con formato inválido",
+      r01Formato.status === 400 && r01Formato.body?.error?.field === "desde", JSON.stringify(r01Formato));
+
+    const r02 = await call("/api/reportes/r-02");
+    const r02Catedral = r02.body?.data?.find((fila) => fila.zona?.startsWith("Catedral"));
+    assert("R-02: incidencias activas por zona con severidad y elementos",
+      r02.status === 200 && r02Catedral?.incidenciasActivas >= 1 &&
+      r02Catedral?.nombreEstado === "Distrito Capital" &&
+      r02Catedral?.elementosAfectados?.includes("Plaza Bolívar"), JSON.stringify(r02));
+    const r02Filtrado = await call("/api/reportes/r-02?estado=Distrito%20Capital&municipio=Libertador");
+    assert("R-02: filtra por estado y municipio",
+      r02Filtrado.status === 200 && r02Filtrado.body?.data?.length > 0 &&
+      r02Filtrado.body.data.every((fila) => fila.nombreEstado === "Distrito Capital" && fila.nombreMunicipio === "Libertador"),
+      JSON.stringify(r02Filtrado));
+
+    const r03 = await call("/api/reportes/r-03");
+    const r03Coro = r03.body?.data?.find((fila) => fila.nombreHito === "Antigua Aduana de Coro");
+    assert("R-03: clasifica los hitos e identifica el cerrado permanentemente",
+      r03.status === 200 && r03.body?.data?.length === 9 &&
+      r03Coro?.estadoConservacion === "Fuera de servicio", JSON.stringify(r03));
+    const r03Filtrado = await call("/api/reportes/r-03?estado=Falc%C3%B3n");
+    assert("R-03: filtra por estado",
+      r03Filtrado.status === 200 && r03Filtrado.body?.data?.length === 1 &&
+      r03Filtrado.body.data[0].nombreEstado === "Falcón", JSON.stringify(r03Filtrado));
+
+    const r04 = await call("/api/reportes/r-04");
+    const r04Guia = r04.body?.data?.find((fila) => fila.idGuia === "G-001");
+    assert("R-04: guías con idiomas, especialidades y rutas asignadas",
+      r04.status === 200 && r04.body?.data?.length === 3 &&
+      r04Guia?.idiomas.includes("inglés") && r04Guia?.especialidades.includes("historia") &&
+      r04Guia?.rutasAsignadas === 2, JSON.stringify(r04));
+    const r04Filtrado = await call("/api/reportes/r-04?idioma=franc%C3%A9s");
+    assert("R-04: filtra por idioma",
+      r04Filtrado.status === 200 && r04Filtrado.body?.data?.length === 1 &&
+      r04Filtrado.body.data[0].idGuia === "G-003", JSON.stringify(r04Filtrado));
+    const r05 = await call("/api/reportes/r-05");
+    assert("Reportes: un identificador desconocido responde 404",
+      r05.status === 404 && r05.body?.error?.code === "not_found", JSON.stringify(r05));
+
+    const observatorio = await call(`/api/observatorio?desde=${fecha(-6)}&hasta=${catalogoHoy}`);
+    const datosObservatorio = observatorio.body?.data;
+    assert("VA-06: observatorio con serie diaria y resumen del período",
+      observatorio.status === 200 && datosObservatorio?.serieDiaria?.length === 7 &&
+      datosObservatorio?.resumen?.recorridos >= 1 && datosObservatorio?.resumen?.visitas >= 1 &&
+      datosObservatorio?.resumen?.evaluaciones >= 2 &&
+      datosObservatorio?.afluenciaPorZona?.some((fila) => fila.zona === "Distrito Capital") &&
+      datosObservatorio?.conservacion?.some((fila) => fila.estadoOperativo === "cerrado permanentemente" && fila.hitos === 1) &&
+      datosObservatorio?.demandaServicios?.length === 5,
+      JSON.stringify(observatorio));
+    const observatorioInvalido = await call(`/api/observatorio?desde=${catalogoHoy}&hasta=${fecha(-1)}`);
+    assert("VA-06: rechaza un período invertido",
+      observatorioInvalido.status === 400 && observatorioInvalido.body?.error?.field === "desde",
+      JSON.stringify(observatorioInvalido));
+    const observatorioFalcon = await call(`/api/observatorio?desde=${fecha(-6)}&hasta=${catalogoHoy}&estado=Falc%C3%B3n`);
+    assert("VA-06: filtra por zona",
+      observatorioFalcon.status === 200 && observatorioFalcon.body?.data?.resumen?.recorridos === 0 &&
+      observatorioFalcon.body?.data?.conservacion?.every((fila) => fila.hitos === 1),
+      JSON.stringify(observatorioFalcon));
+
+    const busqueda = await call("/api/buscar");
+    assert("VA-01: búsqueda sin filtros devuelve los hitos y las 3 rutas",
+      busqueda.status === 200 && busqueda.body?.data?.hitos?.length === 9 &&
+      busqueda.body?.data?.rutas?.length === 3, JSON.stringify(busqueda));
+    const busquedaPlaza = await call("/api/buscar?q=Plaza");
+    assert("VA-01: prioriza las coincidencias por prefijo",
+      busquedaPlaza.status === 200 && busquedaPlaza.body?.data?.hitos?.length === 1 &&
+      busquedaPlaza.body.data.hitos[0].nombre === "Plaza Bolívar" &&
+      busquedaPlaza.body.data.hitos[0].relevancia === 3, JSON.stringify(busquedaPlaza));
+    const busquedaCategoria = await call("/api/buscar?categoria=Hist%C3%B3rico");
+    assert("VA-01: filtra por categoría en hitos y rutas",
+      busquedaCategoria.status === 200 && busquedaCategoria.body?.data?.hitos?.length === 4 &&
+      busquedaCategoria.body.data.hitos.every((hito) => hito.categorias.includes("Histórico")) &&
+      busquedaCategoria.body.data.rutas.some((ruta) => ruta.nombre === "Centro Histórico de Caracas"),
+      JSON.stringify(busquedaCategoria));
+    const busquedaEstado = await call("/api/buscar?estado=en%20restauraci%C3%B3n");
+    assert("VA-01: filtra por estado operativo",
+      busquedaEstado.status === 200 && busquedaEstado.body?.data?.hitos?.length === 1 &&
+      busquedaEstado.body.data.hitos[0].nombre === "Teléfono Waraira" &&
+      busquedaEstado.body.data.rutas.length === 0, JSON.stringify(busquedaEstado));
+    const busquedaDisponible = await call("/api/buscar?estado=disponible");
+    assert("VA-01: una ruta entra si contiene un hito en el estado pedido",
+      busquedaDisponible.status === 200 && busquedaDisponible.body?.data?.hitos?.length === 6 &&
+      busquedaDisponible.body.data.rutas.length === 3, JSON.stringify(busquedaDisponible));
+    const busquedaMartes = await call("/api/buscar?dia=martes&hora=10%3A00");
+    assert("VA-01: disponibilidad horaria en hitos y rutas",
+      busquedaMartes.status === 200 && busquedaMartes.body?.data?.hitos?.length === 5 &&
+      busquedaMartes.body.data.hitos.some((hito) => hito.nombre === "Casa Natal Bolívar") &&
+      busquedaMartes.body.data.rutas.length === 1 &&
+      busquedaMartes.body.data.rutas[0].nombre === "Centro Histórico de Caracas",
+      JSON.stringify(busquedaMartes));
+    const busquedaMiercoles = await call("/api/buscar?dia=mi%C3%A9rcoles&hora=10%3A00");
+    assert("VA-01: una ruta queda fuera si un hito del itinerario está cerrado ese día",
+      busquedaMiercoles.status === 200 && busquedaMiercoles.body?.data?.rutas?.length === 2 &&
+      !busquedaMiercoles.body.data.rutas.some((ruta) => ruta.nombre === "Centro Histórico de Caracas"),
+      JSON.stringify(busquedaMiercoles));
+    const busquedaRadio = await call("/api/buscar?lat=10.5061&lon=-66.9147&radio=0.5");
+    assert("VA-01: radio geográfico con distancia Haversine ordenada",
+      busquedaRadio.status === 200 && busquedaRadio.body?.data?.hitos?.length === 2 &&
+      busquedaRadio.body.data.hitos[0].nombre === "Plaza Bolívar" &&
+      busquedaRadio.body.data.hitos.every((hito) => hito.distanciaKm !== null && hito.distanciaKm <= 0.5) &&
+      busquedaRadio.body.data.rutas.length === 1, JSON.stringify(busquedaRadio));
+    const busquedaRelevancia = await call("/api/buscar?q=Bellas");
+    assert("VA-01: ordena las rutas por relevancia del nombre",
+      busquedaRelevancia.status === 200 &&
+      busquedaRelevancia.body?.data?.rutas?.[0]?.nombre === "Bellas Artes y Los Caobos" &&
+      busquedaRelevancia.body.data.rutas[0].relevancia === 3 &&
+      busquedaRelevancia.body.data.hitos.some((hito) => hito.nombre === "Museo de Bellas Artes"),
+      JSON.stringify(busquedaRelevancia));
+    const busquedaSinDia = await call("/api/buscar?hora=10%3A00");
+    assert("VA-01: la hora exige un día",
+      busquedaSinDia.status === 400 && busquedaSinDia.body?.error?.field === "dia", JSON.stringify(busquedaSinDia));
+    const busquedaSinRadio = await call("/api/buscar?lat=10.5&lon=-66.9");
+    assert("VA-01: la cercanía exige latitud, longitud y radio",
+      busquedaSinRadio.status === 400 && busquedaSinRadio.body?.error?.field === "radio", JSON.stringify(busquedaSinRadio));
+    const busquedaEstadoInvalido = await call("/api/buscar?estado=abierto");
+    assert("VA-01: rechaza un estado operativo desconocido",
+      busquedaEstadoInvalido.status === 400 && busquedaEstadoInvalido.body?.error?.field === "estado",
+      JSON.stringify(busquedaEstadoInvalido));
   }
 } catch (error) {
   record("ejecución sin excepciones", false, String(error?.stack ?? error));

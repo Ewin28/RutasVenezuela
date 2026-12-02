@@ -49,18 +49,25 @@ export const NAV: NavSection[] = [
     items: [{ href: "/comunidad/evaluaciones", label: "Evaluaciones" }],
   },
   {
+    title: "Búsqueda",
+    items: [{ href: "/buscar", label: "Búsqueda avanzada (VA-01)" }],
+  },
+  {
     title: "Reportes",
     items: [
       { href: "/reportes/r-01", label: "R-01 Afluencia por ruta" },
       { href: "/reportes/r-02", label: "R-02 Incidencias por zona" },
+      { href: "/reportes/r-03", label: "R-03 Conservación de hitos" },
+      { href: "/reportes/r-04", label: "R-04 Guías certificados" },
       { href: "/reportes/r-05", label: "R-05 Experiencias vigentes" },
+      { href: "/reportes/observatorio", label: "VA-06 Observatorio" },
     ],
   },
 ];
 
 export const PENDING: string[] = [
-  "Valor agregado: VA-01 a VA-06",
-  "Reportes R-03, R-04, R-06, R-07, R-08",
+  "Valor agregado: VA-03 y VA-04",
+  "Reportes R-06, R-07 y R-08",
 ];
 
 export function findNavLocation(pathname: string) {

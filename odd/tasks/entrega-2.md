@@ -55,7 +55,7 @@ y el enlace al repositorio dentro del plazo.
 | T08 | Funciones de los reportes R-01 a R-08 | S3 | Edwin, Axel | 30/11 | parcial — Edwin: R-01 a R-04 (`reporte_afluencia_ruta`, `reporte_incidencias_zona`, `reporte_conservacion_hitos`, `reporte_guias_certificados`); `db:check` 118/118. Pendiente de Axel: R-05 a R-08 |
 | T09 | Seguridad: roles, cuentas y privilegios; seed completo | S3 | Edwin, Axel | 01/12 | hecho - `db/04_seguridad.sql`; `db:check` 134/134 |
 | T10 | API y pantallas por módulo, con paginado, búsqueda y orden | S1, S6 | Edwin, Axel | 01–05/12 | hecho — Territorio, Movilidad, Actores y Patrimonio con API y pantalla; `api:check` 135/135 |
-| T11 | Reportes en la app y funcionalidades VA-01, VA-03, VA-04 y VA-06 | S1 | Edwin, Axel | 06/12 | pendiente |
+| T11 | Reportes en la app y funcionalidades VA-01, VA-03, VA-04 y VA-06 | S1 | Edwin, Axel | 06/12 | hecho — Edwin: R-01 a R-04, VA-01 y VA-06 con API y pantalla; `api:check` 161/161. Pendiente de Axel: R-05 a R-08, VA-03 y VA-04 |
 | T12 | README final, verificación y correo de entrega | S2, S9 | Edwin | 06/12 | pendiente |
 
 ## Log
@@ -193,3 +193,30 @@ listado con conteos y claves de cinco partes, alta de evento, M07, M08, edición
 clave y 404 de la anterior, baja, alta de punto con parámetros 3D, R09 y recurso inválido);
 `db:check` 134/134, `typecheck` y `build` limpios. Se actualizaron el README raíz,
 `db/README.md`, la navegación y el listado de pendientes.
+
+L15 — 01/12: T11 de Edwin, reportes en la app, búsqueda avanzada y observatorio. Se agregaron
+`src/server/reportes.ts` con los DTO de R-01 a R-04 y los catálogos de filtros,
+`src/server/observatorio.ts` con los agregados de VA-06, `src/server/busqueda.ts` con la
+búsqueda de VA-01 y las rutas `GET /api/reportes`, `GET /api/reportes/:reporte`,
+`GET /api/observatorio` y `GET /api/buscar`. Las pantallas `/reportes/r-01` y `/reportes/r-02`
+se reescribieron contra la API real (antes usaban los seeds del scaffold), se crearon
+`/reportes/r-03`, `/reportes/r-04`, `/reportes/observatorio` y `/buscar`, y R-05 quedó intacta
+porque pertenece a Axel. R-01 valida el período en la API antes de llamar a la función para
+devolver 400 con el campo `desde` en vez de un 500; R-02 usa la parroquia del hito o la vía
+como zona; R-03 clasifica la conservación con las seis etiquetas de la función; R-04 concatena
+idiomas y especialidades. VA-01 combina nombre, categoría, estado operativo, día y hora con
+radio Haversine: los hitos entran si son de libre acceso o tienen franja ese día, las rutas si
+contienen un hito en el estado pedido y todos los hitos de su itinerario están disponibles; el
+orden es relevancia del nombre (prefijo 3, contiene 2) y luego cercanía. VA-06 arma la serie
+diaria, la afluencia por zona, la conservación por estado operativo y la demanda de servicios,
+con gráficos Recharts, tabla y export CSV. Las constantes de días y estados operativos se
+movieron a `src/lib/hitos-constantes.ts` para que el cliente las importe sin arrastrar `pg`;
+`src/server/hitos.ts` las reexporta sin cambiar su contrato. Verificación: `api:check` pasó de
+135 a 161 comprobaciones (26 nuevas: catálogos de reportes, R-01 con período válido, invertido
+y con formato inválido, R-02 con filtros, R-03 con los 9 hitos de la corrida y filtro por
+estado, R-04 con idiomas y rutas asignadas, 404 de reporte desconocido, VA-06 con serie de 7
+días, período invertido y filtro por zona, y VA-01 con filtros combinados, disponibilidad
+horaria, radio Haversine, orden por relevancia y validaciones); `db:check` 134/134,
+`typecheck` y `build` limpios. Se actualizaron el README raíz y la navegación.
+Risk: none — endpoints y pantallas de solo lectura; el movimiento de constantes conserva los
+mismos exports y lo cubren las 161 comprobaciones de la API.

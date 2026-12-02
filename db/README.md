@@ -165,7 +165,9 @@ cuando ese período no tiene recorridos. R-02 usa la parroquia como zona de un h
 vía como zona de una incidencia vial, porque una vía no tiene parroquia en el modelo. R-03
 clasifica cada hito como `Fuera de servicio`, `Crítico`, `En restauración`, `Clausurado`,
 `En observación` u `Óptimo`. R-04 concatena idiomas y especialidades para mostrarlos en una
-sola fila.
+sola fila. La API (`/api/reportes/:reporte`) y las pantallas `/reportes/r-01` a
+`/reportes/r-04` consumen estas funciones; el observatorio VA-06 agrega las mismas tablas por
+día y por zona desde `/api/observatorio`.
 
 ## Seguridad: roles, cuentas y privilegios (T09)
 

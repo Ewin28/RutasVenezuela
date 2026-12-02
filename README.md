@@ -165,9 +165,13 @@ npm start
 | `/comercial/experiencias` | Experiencias promocionales | Persiste en PostgreSQL y enlaza rutas, guías, comercios e hitos. |
 | `/comercial/credenciales` | 3.4 Credencial digital | Persiste emisión, edición, cancelación y canje en PostgreSQL. |
 | `/comunidad/evaluaciones` | 3.5 Evaluación | Guarda evaluaciones y su actividad verificable. |
-| `/reportes/r-01` | 3.6 Afluencia por ruta | Datos en memoria + export CSV. |
-| `/reportes/r-02` | 3.7 Incidencias por zona | Datos en memoria + export CSV. |
-| `/reportes/r-05` | 3.8 Experiencias vigentes | Datos en memoria + export CSV. |
+| `/reportes/r-01` | 3.6 Afluencia por ruta | **Persiste en PostgreSQL**: función `reporte_afluencia_ruta`, gráfico de barras y export CSV. |
+| `/reportes/r-02` | 3.7 Incidencias por zona | **Persiste en PostgreSQL**: función `reporte_incidencias_zona`, mapa de calor y export CSV. |
+| `/reportes/r-03` | Reporte de conservación | **Persiste en PostgreSQL**: función `reporte_conservacion_hitos` y export CSV. |
+| `/reportes/r-04` | Reporte de guías certificados | **Persiste en PostgreSQL**: función `reporte_guias_certificados` y export CSV. |
+| `/reportes/r-05` | 3.8 Experiencias vigentes | Datos en memoria + export CSV (módulo de Axel). |
+| `/reportes/observatorio` | VA-06 Observatorio | **Persiste en PostgreSQL**: series temporales, afluencia por zona, conservación y demanda, con export CSV. |
+| `/buscar` | VA-01 Búsqueda avanzada | **Persiste en PostgreSQL**: filtros combinados, disponibilidad horaria y radio Haversine. |
 
 Los módulos de datos comparten el patrón pedido por los mockups: formulario a la izquierda,
 listado a la derecha, buscador, filtros, orden por clic en el encabezado, paginado y nota al
@@ -208,6 +212,13 @@ Todas las rutas devuelven JSON. Base: `http://localhost:3000`.
 | GET | `/api/hitos/:clave` | Ficha por clave compuesta. |
 | PUT | `/api/hitos/:clave` | Actualización completa; puede cambiar la clave y arrastra los hijos. |
 | DELETE | `/api/hitos/:clave` | Baja con borrado en cascada de categorías y horarios. |
+| GET | `/api/reportes` | Catálogos de filtros de los reportes: estados, municipios, parroquias, categorías, zonas, idiomas y especialidades. |
+| GET | `/api/reportes/r-01` | Afluencia por ruta. Acepta `?desde=` y `?hasta=` (AAAA-MM-DD). |
+| GET | `/api/reportes/r-02` | Incidencias por zona. Acepta `?estado=` y `?municipio=`. |
+| GET | `/api/reportes/r-03` | Conservación de hitos. Acepta `?estado=` y `?parroquia=`. |
+| GET | `/api/reportes/r-04` | Guías certificados. Acepta `?zona=`, `?idioma=` y `?especialidad=`. |
+| GET | `/api/observatorio` | VA-06: agregados por período y zona. Acepta `?desde=`, `?hasta=` y `?estado=`. |
+| GET | `/api/buscar` | VA-01: hitos y rutas. Acepta `?q=`, `?categoria=`, `?estado=`, `?dia=`, `?hora=`, `?lat=`, `?lon=` y `?radio=`. |
 
 La clave de un hito son sus cuatro columnas unidas por `~`, codificadas para URL:
 
@@ -299,7 +310,9 @@ una transacción.
 
 Las funciones `reporte_afluencia_ruta`, `reporte_incidencias_zona`,
 `reporte_conservacion_hitos` y `reporte_guias_certificados` resuelven los reportes R-01 a R-04
-con datos de las tablas, sin cálculos en la aplicación.
+con datos de las tablas, sin cálculos en la aplicación. El observatorio (VA-06) agrega
+recorridos, visitas, evaluaciones e incidencias por día y por zona directamente en PostgreSQL,
+y la búsqueda avanzada (VA-01) combina filtros y distancia Haversine en la misma consulta.
 
 `04_seguridad.sql` implementa la seguridad del gestor: roles de grupo por módulo, cuentas
 `rv_app`, `rv_analista` y `rv_admin`, `CONNECT` y `USAGE` como privilegios del sistema y
@@ -314,7 +327,7 @@ crear objetos. El detalle y la matriz de permisos están en
 npm run typecheck     # TypeScript estricto
 npm run db:check      # 134/134 comprobaciones del esquema y la seguridad
 npm run build         # build de producción
-npm run api:check     # 135/135 casos de la API (requiere el build anterior)
+npm run api:check     # 161/161 casos de la API (requiere el build anterior)
 ```
 
 `db:check` y `api:check` usan PGlite, el mismo motor PostgreSQL compilado a WebAssembly.
@@ -330,16 +343,18 @@ Hecho:
 - Pantallas de los módulos 3.1–3.5 y reportes 3.6–3.8.
 - Esquema PostgreSQL de territorio, patrimonio, movilidad, actores, rutas, comercial, monitoreo y comunidad, con sus restricciones.
 - Hitos, Rutas, Experiencias, Credenciales, Incidencias, Evaluaciones, Territorio, Movilidad, Actores y Patrimonio conectados a PostgreSQL.
-- Verificación automática del esquema y la seguridad (134 casos) y de la API (135 casos).
+- Verificación automática del esquema y la seguridad (134 casos) y de la API (161 casos).
 - Prueba del esquema completo (35 tablas) contra PostgreSQL 17.10 instalado el 29/11.
 - Funciones de los reportes R-01 a R-04 en el esquema (`reporte_*`), con 13 comprobaciones nuevas.
 - Seguridad de la base: roles por módulo, cuentas `rv_app`/`rv_analista`/`rv_admin` y privilegios del sistema y de objetos (T09).
 - Pantallas de territorio, movilidad, actores y patrimonio conectadas a la API.
+- Reportes R-01 a R-04 conectados a las funciones de PostgreSQL, con filtros, gráficos, paginado, búsqueda, orden y export CSV.
+- Búsqueda avanzada VA-01 y observatorio de estadísticas VA-06 con sus endpoints y pantallas.
 
 Pendiente:
 
 - Procedimientos de los reportes R-05 a R-08 (R-01 a R-04 ya están en el esquema) y su conexión en la app.
-- Funcionalidades de valor agregado VA-01, VA-03, VA-04 y VA-06.
+- Funcionalidades de valor agregado VA-03 y VA-04 (módulo de Axel).
 
 ## Problemas comunes
 

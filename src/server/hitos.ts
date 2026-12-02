@@ -1,4 +1,10 @@
 import { db, withTransaction } from "@/lib/db";
+import {
+  DIAS_SEMANA,
+  ESTADOS_OPERATIVOS,
+  type DiaSemana,
+  type EstadoOperativo,
+} from "@/lib/hitos-constantes";
 import { encodeHitoClave, type HitoClave } from "@/server/hito-key";
 import type { Queryable } from "@/server/queryable";
 import {
@@ -10,26 +16,8 @@ import {
   requiredString,
 } from "@/server/validation";
 
-export const ESTADOS_OPERATIVOS = [
-  "disponible",
-  "en restauración",
-  "clausurado temporalmente",
-  "cerrado permanentemente",
-] as const;
-
-export type EstadoOperativo = (typeof ESTADOS_OPERATIVOS)[number];
-
-export const DIAS_SEMANA = [
-  "lunes",
-  "martes",
-  "miércoles",
-  "jueves",
-  "viernes",
-  "sábado",
-  "domingo",
-] as const;
-
-export type DiaSemana = (typeof DIAS_SEMANA)[number];
+export { DIAS_SEMANA, ESTADOS_OPERATIVOS };
+export type { DiaSemana, EstadoOperativo };
 
 export type HitoHorarioDto = {
   dia: string;
