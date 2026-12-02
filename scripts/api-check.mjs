@@ -629,6 +629,308 @@ try {
       JSON.stringify(recursoInvalido),
     );
 
+    // --- Actores ------------------------------------------------------------
+    const actores = await call("/api/actores");
+    const datosActores = actores.body?.data;
+    assert(
+      "GET /api/actores: 4 visitantes, 3 guías, 3 comercios, 3 instituciones, 4 validadores y 8 usuarios",
+      actores.status === 200 &&
+        datosActores?.visitantes.length === 4 &&
+        datosActores?.guias.length === 3 &&
+        datosActores?.comercios.length === 3 &&
+        datosActores?.instituciones.length === 3 &&
+        datosActores?.validadores.length === 4 &&
+        datosActores?.usuarios.length === 8,
+      JSON.stringify(actores.body),
+    );
+    assert(
+      "Actores: catálogos de referencia y listas hijas del guía",
+      datosActores?.catalogos?.comercios.length === 3 &&
+        datosActores?.catalogos?.guias.length === 3 &&
+        datosActores?.catalogos?.visitantes.length === 4 &&
+        datosActores?.catalogos?.instituciones.length === 3 &&
+        datosActores?.guias.find((guia) => guia.idGuia === "G-001")?.especialidades
+          .length === 3 &&
+        datosActores?.guias.find((guia) => guia.idGuia === "G-001")?.idiomas.length === 2,
+      JSON.stringify(datosActores?.guias?.find((guia) => guia.idGuia === "G-001")),
+    );
+    assert(
+      "Actores: la API nunca devuelve la contraseña",
+      datosActores?.usuarios.every((usuario) => !("contrasena" in usuario)),
+      JSON.stringify(datosActores?.usuarios?.[0]),
+    );
+
+    const visitanteCreado = await send("/api/actores/visitantes", "POST", {
+      nroDocumento: "V-90000001",
+      nombres: "Prueba",
+      apellidos: "Actores",
+      paisOrigen: "Venezuela",
+      idiomaNativo: "español",
+      telefonoEmergencia: "+58 412-0000000",
+      grupoSanguineo: "O+",
+      accesibilidad: ["silla de ruedas", "baja visión"],
+    });
+    assert(
+      "POST visitante: 201 con accesibilidad",
+      visitanteCreado.status === 201 &&
+        visitanteCreado.body?.data?.accesibilidad?.length === 2,
+      JSON.stringify(visitanteCreado),
+    );
+    const visitanteDuplicado = await send("/api/actores/visitantes", "POST", {
+      nroDocumento: "V-90000001",
+      nombres: "Otra",
+      apellidos: "Persona",
+      paisOrigen: "Venezuela",
+      idiomaNativo: "español",
+      telefonoEmergencia: "+58 412-0000001",
+      grupoSanguineo: "A+",
+    });
+    assert(
+      "POST visitante duplicado: 409",
+      visitanteDuplicado.status === 409,
+      JSON.stringify(visitanteDuplicado),
+    );
+    const visitanteEditado = await send(
+      "/api/actores/visitantes/V-90000001",
+      "PUT",
+      {
+        nroDocumento: "V-90000001",
+        nombres: "Prueba Editada",
+        apellidos: "Actores",
+        paisOrigen: "Venezuela",
+        idiomaNativo: "español",
+        telefonoEmergencia: "+58 412-0000000",
+        grupoSanguineo: "O+",
+        accesibilidad: ["silla de ruedas"],
+      },
+    );
+    assert(
+      "PUT visitante: reemplaza la lista de accesibilidad",
+      visitanteEditado.status === 200 &&
+        visitanteEditado.body?.data?.nombres === "Prueba Editada" &&
+        visitanteEditado.body?.data?.accesibilidad?.length === 1,
+      JSON.stringify(visitanteEditado),
+    );
+
+    const usuarioCreado = await send("/api/actores/usuarios", "POST", {
+      idUsuario: "USR-900",
+      tipo: "VISITANTE",
+      nroDocumento: "V-90000001",
+      contrasena: "secreta123",
+    });
+    assert(
+      "POST usuario: 201 sin exponer la contraseña",
+      usuarioCreado.status === 201 &&
+        !("contrasena" in (usuarioCreado.body?.data ?? {})) &&
+        usuarioCreado.body?.data?.etiqueta?.includes("Prueba Editada"),
+      JSON.stringify(usuarioCreado),
+    );
+    const usuarioDuplicado = await send("/api/actores/usuarios", "POST", {
+      idUsuario: "USR-901",
+      tipo: "VISITANTE",
+      nroDocumento: "V-90000001",
+      contrasena: "secreta123",
+    });
+    assert(
+      "POST usuario: un actor no tiene dos cuentas (409)",
+      usuarioDuplicado.status === 409 &&
+        usuarioDuplicado.body?.error?.constraint === "ak_usuario_visitante",
+      JSON.stringify(usuarioDuplicado),
+    );
+    const usuarioEditado = await send("/api/actores/usuarios/USR-900", "PUT", {
+      idUsuario: "USR-900",
+      tipo: "VISITANTE",
+      nroDocumento: "V-90000001",
+    });
+    assert(
+      "PUT usuario: la contraseña vacía conserva la actual",
+      usuarioEditado.status === 200,
+      JSON.stringify(usuarioEditado),
+    );
+    const contrasenaCorta = await send("/api/actores/usuarios/USR-900", "PUT", {
+      idUsuario: "USR-900",
+      tipo: "VISITANTE",
+      nroDocumento: "V-90000001",
+      contrasena: "abc",
+    });
+    assert(
+      "PUT usuario: rechaza una contraseña de menos de 6 caracteres",
+      contrasenaCorta.status === 400 &&
+        contrasenaCorta.body?.error?.field === "contrasena",
+      JSON.stringify(contrasenaCorta),
+    );
+
+    const comercioCreado = await send("/api/actores/comercios", "POST", {
+      rif: "J-90000000-9",
+      razonSocial: "Comercio de Prueba",
+      categoriaComercial: "turismo",
+      aforo: 10,
+      cuentaBancaria: "0102-0000-9999-0000",
+      horario: "lunes a viernes, 9:00 a 17:00",
+    });
+    assert(
+      "POST comercio: 201 con permiso sanitario opcional",
+      comercioCreado.status === 201 && comercioCreado.body?.data?.permisoSanitario === null,
+      JSON.stringify(comercioCreado),
+    );
+    const comercioSinAforo = await send("/api/actores/comercios", "POST", {
+      rif: "J-90000000-8",
+      razonSocial: "Sin aforo",
+      categoriaComercial: "turismo",
+      aforo: 0,
+      cuentaBancaria: "0102-0000-9999-0001",
+      horario: "lunes a viernes, 9:00 a 17:00",
+    });
+    assert(
+      "POST comercio: el aforo debe ser mayor que 0",
+      comercioSinAforo.status === 400 &&
+        comercioSinAforo.body?.error?.field === "aforo",
+      JSON.stringify(comercioSinAforo),
+    );
+
+    const institucionCreada = await send("/api/actores/instituciones", "POST", {
+      rif: "G-90000000-9",
+      denominacion: "Institución de Prueba",
+      nivelTerritorial: "nacional",
+      funcionarioEnlace: "Funcionario de Prueba",
+      decretoAdscripcion: "Decreto 999-2026",
+    });
+    assert(
+      "POST institución: 201",
+      institucionCreada.status === 201 &&
+        institucionCreada.body?.data?.nivelTerritorial === "nacional",
+      JSON.stringify(institucionCreada),
+    );
+    const institucionInvalida = await send("/api/actores/instituciones", "POST", {
+      rif: "G-90000000-8",
+      denominacion: "Institución inválida",
+      nivelTerritorial: "provincial",
+      funcionarioEnlace: "Funcionario",
+      decretoAdscripcion: "Decreto 998-2026",
+    });
+    assert(
+      "POST institución: rechaza un nivel territorial ajeno al dominio",
+      institucionInvalida.status === 400 &&
+        institucionInvalida.body?.error?.field === "nivelTerritorial",
+      JSON.stringify(institucionInvalida),
+    );
+
+    const guiaCreada = await send("/api/actores/guias", "POST", {
+      idGuia: "G-900",
+      rtn: "J-90000000-1",
+      licencia: "LIC-2026-900",
+      acreditacion: "Acreditación de prueba",
+      tarifaHora: 20,
+      aniosTrayectoria: 3,
+      zonaAsignada: "Centro",
+      especialidades: ["historia", "gastronomía"],
+      idiomas: ["español", "inglés"],
+    });
+    assert(
+      "POST guía: 201 con especialidades e idiomas",
+      guiaCreada.status === 201 &&
+        guiaCreada.body?.data?.especialidades?.length === 2 &&
+        guiaCreada.body?.data?.idiomas?.length === 2,
+      JSON.stringify(guiaCreada),
+    );
+    const guiaTarifaNegativa = await send("/api/actores/guias", "POST", {
+      idGuia: "G-901",
+      rtn: "J-90000000-2",
+      licencia: "LIC-2026-901",
+      acreditacion: "Otra",
+      tarifaHora: -1,
+      aniosTrayectoria: 1,
+      zonaAsignada: "Centro",
+    });
+    assert(
+      "POST guía: la tarifa no puede ser negativa",
+      guiaTarifaNegativa.status === 400 &&
+        guiaTarifaNegativa.body?.error?.field === "tarifaHora",
+      JSON.stringify(guiaTarifaNegativa),
+    );
+
+    const validadorSinGuia = await send("/api/actores/validadores", "POST", {
+      idValidador: "VAL-901",
+      tipo: "GUIA",
+    });
+    assert(
+      "POST validador: el tipo GUIA exige idGuia",
+      validadorSinGuia.status === 400 &&
+        validadorSinGuia.body?.error?.field === "idGuia",
+      JSON.stringify(validadorSinGuia),
+    );
+    const validadorCreado = await send("/api/actores/validadores", "POST", {
+      idValidador: "VAL-900",
+      tipo: "GUIA",
+      idGuia: "G-900",
+    });
+    assert(
+      "POST validador: 201 con la referencia del tipo",
+      validadorCreado.status === 201 &&
+        validadorCreado.body?.data?.idGuia === "G-900" &&
+        validadorCreado.body?.data?.rifComercio === null,
+      JSON.stringify(validadorCreado),
+    );
+    const validadorComercioRepetido = await send("/api/actores/validadores", "POST", {
+      idValidador: "VAL-902",
+      tipo: "COMERCIO",
+      rifComercio: "J-41001010-1",
+    });
+    assert(
+      "POST validador: un comercio no se repite como validador (409)",
+      validadorComercioRepetido.status === 409 &&
+        validadorComercioRepetido.body?.error?.constraint === "ak_validador_comercio",
+      JSON.stringify(validadorComercioRepetido),
+    );
+    const guiaProtegida = await send("/api/actores/guias/G-900", "DELETE");
+    assert(
+      "DELETE guía con validador: 400 explicado",
+      guiaProtegida.status === 400 &&
+        /validador/.test(guiaProtegida.body?.error?.message ?? ""),
+      JSON.stringify(guiaProtegida),
+    );
+    const validadorBorrado = await send("/api/actores/validadores/VAL-900", "DELETE");
+    const guiaBorrada = await send("/api/actores/guias/G-900", "DELETE");
+    assert(
+      "DELETE en orden: validador y luego guía",
+      validadorBorrado.status === 204 && guiaBorrada.status === 204,
+      `${validadorBorrado.status}/${guiaBorrada.status}`,
+    );
+
+    const usuarioBorrado = await send("/api/actores/usuarios/USR-900", "DELETE");
+    const visitanteBorrado = await send("/api/actores/visitantes/V-90000001", "DELETE");
+    const comercioBorrado = await send("/api/actores/comercios/J-90000000-9", "DELETE");
+    const institucionBorrada = await send(
+      "/api/actores/instituciones/G-90000000-9",
+      "DELETE",
+    );
+    assert(
+      "DELETE actores: usuario, visitante, comercio e institución",
+      usuarioBorrado.status === 204 &&
+        visitanteBorrado.status === 204 &&
+        comercioBorrado.status === 204 &&
+        institucionBorrada.status === 204,
+      `${usuarioBorrado.status}/${visitanteBorrado.status}/${comercioBorrado.status}/${institucionBorrada.status}`,
+    );
+
+    const actorProtegido = await send("/api/actores/guias/G-001", "DELETE");
+    assert(
+      "DELETE guía con rutas y cuenta: 400 explicado",
+      actorProtegido.status === 400 &&
+        /rutas/.test(actorProtegido.body?.error?.message ?? ""),
+      JSON.stringify(actorProtegido),
+    );
+
+    const recursoActorInvalido = await send("/api/actores/buses", "POST", {
+      codigo: "X",
+    });
+    assert(
+      "POST recurso de actores desconocido: 400",
+      recursoActorInvalido.status === 400 &&
+        recursoActorInvalido.body?.error?.field === "recurso",
+      JSON.stringify(recursoActorInvalido),
+    );
+
     const opcionesRuta = await call("/api/rutas/catalogos");
     const catalogo = opcionesRuta.body?.data;
     const parada = catalogo?.paradas.find((punto) => punto.id === "P-001");
