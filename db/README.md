@@ -218,7 +218,7 @@ que cada restricción acepte lo válido y rechace lo inválido, incluidos los pr
 
 ```bash
 npm run db:check     # 134 comprobaciones sobre el esquema y la seguridad
-npm run api:check    # 98 comprobaciones de la API contra Next + PGlite
+npm run api:check    # 135 comprobaciones de la API contra Next + PGlite
 ```
 
 `db:check` cubre el esquema completo, las reglas de rutas e itinerarios y la seguridad:

@@ -931,6 +931,172 @@ try {
       JSON.stringify(recursoActorInvalido),
     );
 
+    // --- Patrimonio ---------------------------------------------------------
+    const patrimonio = await call("/api/patrimonio");
+    const datosPatrimonio = patrimonio.body?.data;
+    const hitoAbierto = datosPatrimonio?.hitos.find((hito) =>
+      hito.etiqueta.startsWith("Plaza Bolívar"),
+    );
+    const hitoCerrado = datosPatrimonio?.hitos.find((hito) =>
+      hito.etiqueta.startsWith("Antigua Aduana de Coro"),
+    );
+    assert(
+      "GET /api/patrimonio: 2 eventos, 2 puntos y catálogo de hitos",
+      patrimonio.status === 200 &&
+        datosPatrimonio?.eventos.length === 2 &&
+        datosPatrimonio?.puntos.length === 2 &&
+        (datosPatrimonio?.hitos.length ?? 0) >= 9,
+      JSON.stringify({
+        eventos: datosPatrimonio?.eventos?.length,
+        puntos: datosPatrimonio?.puntos?.length,
+        hitos: datosPatrimonio?.hitos?.length,
+      }),
+    );
+    assert(
+      "Patrimonio: claves compuestas de cinco partes y etiqueta del hito",
+      datosPatrimonio?.eventos[0]?.id.split("~").length === 5 &&
+        datosPatrimonio?.puntos[0]?.id.split("~").length === 5 &&
+        typeof datosPatrimonio?.eventos[0]?.hitoEtiqueta === "string",
+      JSON.stringify(datosPatrimonio?.eventos?.[0]),
+    );
+
+    if (hitoAbierto && hitoCerrado) {
+      const eventoBase = {
+        nombreEvento: "Evento de prueba",
+        hitoId: hitoAbierto.id,
+        fechaInicio: "2026-12-10",
+        fechaFin: "2026-12-12",
+        descripcion: "Actividad de integración.",
+      };
+      const eventoCreado = await send("/api/patrimonio/eventos", "POST", eventoBase);
+      assert(
+        "POST evento: 201 con hito y fechas",
+        eventoCreado.status === 201 &&
+          eventoCreado.body?.data?.hitoId === hitoAbierto.id &&
+          eventoCreado.body?.data?.fechaInicio === "2026-12-10",
+        JSON.stringify(eventoCreado),
+      );
+
+      const eventoInvertido = await send("/api/patrimonio/eventos", "POST", {
+        ...eventoBase,
+        nombreEvento: "Evento invertido",
+        fechaInicio: "2026-12-20",
+        fechaFin: "2026-12-19",
+      });
+      assert(
+        "POST evento: la fecha de fin no puede ser anterior a la de inicio (M07)",
+        eventoInvertido.status === 400 &&
+          eventoInvertido.body?.error?.field === "fechaFin",
+        JSON.stringify(eventoInvertido),
+      );
+
+      const eventoCerrado = await send("/api/patrimonio/eventos", "POST", {
+        ...eventoBase,
+        nombreEvento: "Evento en hito cerrado",
+        hitoId: hitoCerrado.id,
+      });
+      assert(
+        "POST evento: un hito cerrado permanentemente no admite eventos (M08)",
+        eventoCerrado.status === 400 &&
+          eventoCerrado.body?.error?.constraint === "ck_evento_hito_abierto",
+        JSON.stringify(eventoCerrado),
+      );
+
+      if (eventoCreado.status === 201) {
+        const claveEvento = eventoCreado.body.data.id;
+        const eventoEditado = await send(
+          `/api/patrimonio/eventos/${claveEvento}`,
+          "PUT",
+          { ...eventoBase, nombreEvento: "Evento de prueba renombrado" },
+        );
+        assert(
+          "PUT evento: cambia la clave de cinco partes",
+          eventoEditado.status === 200 &&
+            eventoEditado.body?.data?.id !== claveEvento &&
+            eventoEditado.body?.data?.nombreEvento === "Evento de prueba renombrado",
+          JSON.stringify(eventoEditado),
+        );
+        assert(
+          "PUT evento: la clave anterior deja de existir",
+          (await call(`/api/patrimonio/eventos/${claveEvento}`)).status === 404,
+        );
+        assert(
+          "DELETE evento: 204",
+          (
+            await send(
+              `/api/patrimonio/eventos/${eventoEditado.body?.data?.id}`,
+              "DELETE",
+            )
+          ).status === 204,
+        );
+      }
+
+      const puntoBase = {
+        codigo: "PA-900",
+        hitoId: hitoAbierto.id,
+        idRecurso3d: "recurso-de-prueba",
+        escala: 1.5,
+        radioActivacion: 20,
+        latitud: 10.5061,
+        longitud: -66.9147,
+        altitud: 886,
+        azimut: 45,
+        inclinacion: 10,
+        rotacion: 0,
+      };
+      const puntoCreado = await send("/api/patrimonio/puntos", "POST", puntoBase);
+      assert(
+        "POST punto de anclaje: 201 con parámetros del recurso 3D",
+        puntoCreado.status === 201 &&
+          puntoCreado.body?.data?.escala === "1.500" &&
+          puntoCreado.body?.data?.hitoId === hitoAbierto.id,
+        JSON.stringify(puntoCreado),
+      );
+      const puntoEscalaCero = await send("/api/patrimonio/puntos", "POST", {
+        ...puntoBase,
+        codigo: "PA-901",
+        escala: 0,
+      });
+      assert(
+        "POST punto de anclaje: la escala debe ser mayor que 0 (R09)",
+        puntoEscalaCero.status === 400 &&
+          puntoEscalaCero.body?.error?.constraint === "ck_punto_anclaje_escala",
+        JSON.stringify(puntoEscalaCero),
+      );
+      const puntoAzimutFalso = await send("/api/patrimonio/puntos", "POST", {
+        ...puntoBase,
+        codigo: "PA-902",
+        azimut: 360,
+      });
+      assert(
+        "POST punto de anclaje: el azimut va de 0 a menos de 360 (R09)",
+        puntoAzimutFalso.status === 400 &&
+          puntoAzimutFalso.body?.error?.constraint === "ck_punto_anclaje_azimut",
+        JSON.stringify(puntoAzimutFalso),
+      );
+      if (puntoCreado.status === 201) {
+        assert(
+          "DELETE punto de anclaje: 204",
+          (
+            await send(
+              `/api/patrimonio/puntos/${puntoCreado.body.data.id}`,
+              "DELETE",
+            )
+          ).status === 204,
+        );
+      }
+    }
+
+    const recursoPatrimonioInvalido = await send("/api/patrimonio/vias", "POST", {
+      codigo: "X",
+    });
+    assert(
+      "POST recurso de patrimonio desconocido: 400",
+      recursoPatrimonioInvalido.status === 400 &&
+        recursoPatrimonioInvalido.body?.error?.field === "recurso",
+      JSON.stringify(recursoPatrimonioInvalido),
+    );
+
     const opcionesRuta = await call("/api/rutas/catalogos");
     const catalogo = opcionesRuta.body?.data;
     const parada = catalogo?.paradas.find((punto) => punto.id === "P-001");

@@ -142,7 +142,7 @@ npm start
 | `npm start` | Sirve el build de producción. | `npm run build` antes. |
 | `npm run typecheck` | TypeScript estricto sin emitir archivos. | — |
 | `npm run db:check` | Aplica los cuatro SQL en PGlite y prueba cada restricción (134 casos). | — |
-| `npm run api:check` | Levanta PGlite + `next start` y ejerce la API (98 casos). | `npm run build` antes. |
+| `npm run api:check` | Levanta PGlite + `next start` y ejerce la API (135 casos). | `npm run build` antes. |
 
 ## Pantallas
 
@@ -151,6 +151,14 @@ npm start
 | `/` | Panel inicial | Índice de módulos conectados a la API. |
 | `/territorio` | CRUD patrón A | **Persiste en PostgreSQL**: estados, municipios y parroquias con alta, edición, bajas protegidas y cascada de claves. |
 | `/movilidad` | CRUD patrón A | **Persiste en PostgreSQL**: vías con modos permitidos y paradas con accesibilidad, horario y hitos cercanos. |
+| `/patrimonio/eventos` | CRUD patrón A | **Persiste en PostgreSQL**: eventos con fechas validadas (M07) y hito abierto (M08). |
+| `/patrimonio/puntos-anclaje` | CRUD patrón A | **Persiste en PostgreSQL**: puntos de anclaje con escala, radio y orientación del recurso 3D (R09). |
+| `/actores/visitantes` | CRUD patrón A | **Persiste en PostgreSQL**: visitantes con contacto de emergencia y accesibilidad. |
+| `/actores/guias` | CRUD patrón A | **Persiste en PostgreSQL**: guías con licencia, tarifa, especialidades e idiomas. |
+| `/actores/comercios` | CRUD patrón A | **Persiste en PostgreSQL**: comercios con RIF, aforo y horario. |
+| `/actores/instituciones` | CRUD patrón A | **Persiste en PostgreSQL**: instituciones con nivel territorial y decreto. |
+| `/actores/validadores` | CRUD patrón A | **Persiste en PostgreSQL**: validador de comercio o de guía, nunca de ambos (T11). |
+| `/actores/usuarios` | CRUD patrón A | **Persiste en PostgreSQL**: cuentas asociadas a un actor, con contraseña cifrada y nunca devuelta. |
 | `/patrimonio/hitos` | 3.1 Hito turístico | **Persiste en PostgreSQL** (listar, crear, editar, borrar). |
 | `/rutas` | 3.2 Ruta turística | Persiste en PostgreSQL e incluye itinerarios ordenados, categorías, vías y guías. |
 | `/monitoreo/incidencias` | 3.3 Incidencia | Guarda reportes, confirmaciones, prórrogas y cierres. |
@@ -161,10 +169,10 @@ npm start
 | `/reportes/r-02` | 3.7 Incidencias por zona | Datos en memoria + export CSV. |
 | `/reportes/r-05` | 3.8 Experiencias vigentes | Datos en memoria + export CSV. |
 
-Los cinco módulos comparten el patrón pedido por los mockups: formulario a la izquierda,
+Los módulos de datos comparten el patrón pedido por los mockups: formulario a la izquierda,
 listado a la derecha, buscador, filtros, orden por clic en el encabezado, paginado y nota al
 pie. La barra lateral de navegación no está en los mockups; se agregó porque con solo el
-breadcrumb no hay forma de moverse entre nueve pantallas.
+breadcrumb no hay forma de moverse entre las pantallas.
 
 ## API
 
@@ -184,6 +192,17 @@ Todas las rutas devuelven JSON. Base: `http://localhost:3000`.
 | POST | `/api/movilidad/paradas` | Alta de parada con servicios, horario e hitos cercanos. |
 | PUT | `/api/movilidad/:recurso/:codigo` | Edición; la clave puede cambiar y los hijos se arrastran. |
 | DELETE | `/api/movilidad/:recurso/:codigo` | Baja; responde 400 si hay incidencias, rutas u otros dependientes. |
+| GET | `/api/actores` | Visitantes, guías, comercios, instituciones, validadores, usuarios y catálogos de referencia. |
+| GET | `/api/actores/:recurso/:clave` | Actor puntual; la contraseña de usuario nunca se devuelve. |
+| POST | `/api/actores/:recurso` | Alta en `visitantes`, `guias`, `comercios`, `instituciones`, `validadores` o `usuarios`. |
+| PUT | `/api/actores/:recurso/:clave` | Edición; la clave puede cambiar y las listas hijas se reemplazan en la transacción. |
+| DELETE | `/api/actores/:recurso/:clave` | Baja; responde 400 si el actor tiene dependientes. |
+| GET | `/api/patrimonio` | Eventos, puntos de anclaje y catálogo de hitos. |
+| GET | `/api/patrimonio/:recurso/:clave` | Evento o punto puntual por clave de cinco partes. |
+| POST | `/api/patrimonio/eventos` | Alta de evento con fechas validadas (M07) y hito abierto (M08). |
+| POST | `/api/patrimonio/puntos` | Alta de punto de anclaje con los parámetros del recurso 3D (R09). |
+| PUT | `/api/patrimonio/:recurso/:clave` | Edición; la clave compuesta puede cambiar. |
+| DELETE | `/api/patrimonio/:recurso/:clave` | Baja; responde 400 si hay dependientes. |
 | GET | `/api/hitos` | Listado de hitos. Acepta `?q=`, `?parroquia=`, `?estado=`, `?categoria=`. |
 | POST | `/api/hitos` | Alta con categorías y horarios en una transacción. |
 | GET | `/api/hitos/:clave` | Ficha por clave compuesta. |
@@ -295,7 +314,7 @@ crear objetos. El detalle y la matriz de permisos están en
 npm run typecheck     # TypeScript estricto
 npm run db:check      # 134/134 comprobaciones del esquema y la seguridad
 npm run build         # build de producción
-npm run api:check     # 98/98 casos de la API (requiere el build anterior)
+npm run api:check     # 135/135 casos de la API (requiere el build anterior)
 ```
 
 `db:check` y `api:check` usan PGlite, el mismo motor PostgreSQL compilado a WebAssembly.
@@ -310,16 +329,15 @@ Hecho:
 - Documentación de la Primera Entrega en `docs/`.
 - Pantallas de los módulos 3.1–3.5 y reportes 3.6–3.8.
 - Esquema PostgreSQL de territorio, patrimonio, movilidad, actores, rutas, comercial, monitoreo y comunidad, con sus restricciones.
-- Hitos, Rutas, Experiencias, Credenciales, Incidencias, Evaluaciones, Territorio y Movilidad conectados a PostgreSQL.
-- Verificación automática del esquema y la seguridad (134 casos) y de la API (98 casos).
+- Hitos, Rutas, Experiencias, Credenciales, Incidencias, Evaluaciones, Territorio, Movilidad, Actores y Patrimonio conectados a PostgreSQL.
+- Verificación automática del esquema y la seguridad (134 casos) y de la API (135 casos).
 - Prueba del esquema completo (35 tablas) contra PostgreSQL 17.10 instalado el 29/11.
 - Funciones de los reportes R-01 a R-04 en el esquema (`reporte_*`), con 13 comprobaciones nuevas.
 - Seguridad de la base: roles por módulo, cuentas `rv_app`/`rv_analista`/`rv_admin` y privilegios del sistema y de objetos (T09).
-- Pantallas de territorio y movilidad conectadas a la API.
+- Pantallas de territorio, movilidad, actores y patrimonio conectadas a la API.
 
 Pendiente:
 
-- Pantallas de actores (visitantes, guías, comercios, instituciones, usuarios y validadores).
 - Procedimientos de los reportes R-05 a R-08 (R-01 a R-04 ya están en el esquema) y su conexión en la app.
 - Funcionalidades de valor agregado VA-01, VA-03, VA-04 y VA-06.
 

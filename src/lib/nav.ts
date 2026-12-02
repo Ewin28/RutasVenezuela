@@ -12,7 +12,22 @@ export const NAV: NavSection[] = [
   },
   {
     title: "Patrimonio",
-    items: [{ href: "/patrimonio/hitos", label: "Hitos turísticos" }],
+    items: [
+      { href: "/patrimonio/hitos", label: "Hitos turísticos" },
+      { href: "/patrimonio/eventos", label: "Eventos" },
+      { href: "/patrimonio/puntos-anclaje", label: "Puntos de anclaje" },
+    ],
+  },
+  {
+    title: "Actores",
+    items: [
+      { href: "/actores/visitantes", label: "Visitantes" },
+      { href: "/actores/guias", label: "Guías" },
+      { href: "/actores/comercios", label: "Comercios" },
+      { href: "/actores/instituciones", label: "Instituciones" },
+      { href: "/actores/validadores", label: "Validadores" },
+      { href: "/actores/usuarios", label: "Usuarios" },
+    ],
   },
   {
     title: "Rutas",
@@ -44,7 +59,6 @@ export const NAV: NavSection[] = [
 ];
 
 export const PENDING: string[] = [
-  "Actores: Usuario, Visitante, Guía, Comercio, Institución",
   "Valor agregado: VA-01 a VA-06",
   "Reportes R-03, R-04, R-06, R-07, R-08",
 ];

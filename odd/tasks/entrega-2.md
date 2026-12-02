@@ -54,7 +54,7 @@ y el enlace al repositorio dentro del plazo.
 | T07 | Procedimientos y funciones de negocio | S3, S4 | Edwin, Axel | 29/11 | hecho — Axel: `reemplazar_itinerario`, `canjear_credencial`, `gestionar_incidencia`, `completar_recorrido`; Edwin: R06 con atributo y trigger, `reemplazar_horarios_hito`; `db:check` 105/105 |
 | T08 | Funciones de los reportes R-01 a R-08 | S3 | Edwin, Axel | 30/11 | parcial — Edwin: R-01 a R-04 (`reporte_afluencia_ruta`, `reporte_incidencias_zona`, `reporte_conservacion_hitos`, `reporte_guias_certificados`); `db:check` 118/118. Pendiente de Axel: R-05 a R-08 |
 | T09 | Seguridad: roles, cuentas y privilegios; seed completo | S3 | Edwin, Axel | 01/12 | hecho - `db/04_seguridad.sql`; `db:check` 134/134 |
-| T10 | API y pantallas por módulo, con paginado, búsqueda y orden | S1, S6 | Edwin, Axel | 01–05/12 | parcial — Territorio y Movilidad con API y pantalla; `api:check` 98/98. Pendiente: actores, evento y punto de anclaje |
+| T10 | API y pantallas por módulo, con paginado, búsqueda y orden | S1, S6 | Edwin, Axel | 01–05/12 | hecho — Territorio, Movilidad, Actores y Patrimonio con API y pantalla; `api:check` 135/135 |
 | T11 | Reportes en la app y funcionalidades VA-01, VA-03, VA-04 y VA-06 | S1 | Edwin, Axel | 06/12 | pendiente |
 | T12 | README final, verificación y correo de entrega | S2, S9 | Edwin | 06/12 | pendiente |
 
@@ -159,3 +159,37 @@ comprobaciones (12 nuevas: listado con conteos y modos, catálogo de hitos, alta
 parada, duplicado, R19, edición con cambio de clave y conservación de hitos, 404 de la clave
 anterior, borrados protegidos y en orden, y recurso inválido); `db:check` 134/134,
 `typecheck` y `build` limpios.
+
+L13 — 01/12: T10 de Edwin, módulo de actores. Se agregaron `src/server/actores.ts`,
+`src/lib/actores-constantes.ts` (dominios de M46, T09 y T11 fuera del acceso a datos),
+`src/lib/useActores.ts` y las rutas `GET /api/actores`, `GET`/`PUT`/`DELETE
+/api/actores/:recurso/:clave` y `POST /api/actores/:recurso` para visitantes, guías,
+comercios, instituciones, validadores y usuarios. El listado devuelve los seis conjuntos y
+los catálogos de referencia que alimentan los selects; las listas hijas
+(`visitante_accesibilidad`, `guia_especialidad`, `guia_idioma`) se reemplazan en la misma
+transacción que la fila principal. La contraseña de usuario se guarda con
+`node:crypto.scryptSync` en el formato `scrypt$<salt>$<hash>`, nunca se devuelve y, al editar,
+queda intacta si el campo va vacío; el tipo decide cuál de las cuatro referencias se envía
+(T09) y el validador exige exactamente una según su tipo (T11). Las seis pantallas
+`/actores/*` comparten `CrudEntidad`, que arma formulario y tabla con paginado, búsqueda y
+orden por columnas. Los borrados protegidos capturan 23001 y 23503 y devuelven un mensaje por
+entidad. Verificación: `api:check` pasó de 98 a 122 comprobaciones (24 nuevas: listados con
+conteos, catálogos, contraseña no expuesta, altas y duplicados de las seis entidades, reglas
+de aforo, tarifa, nivel territorial, tipo de validador y contraseña corta, edición con
+reemplazo de listas hijas y conservación de contraseña, borrados protegidos y en orden, y
+recurso inválido); `db:check` 134/134, `typecheck` y `build` limpios.
+
+L14 — 01/12: T10 de Edwin, módulo de patrimonio. Se agregaron `src/server/patrimonio.ts`,
+`src/lib/patrimonio-constantes.ts`, `src/lib/usePatrimonio.ts`, las rutas `GET
+/api/patrimonio`, `GET`/`PUT`/`DELETE /api/patrimonio/:recurso/:clave` y `POST
+/api/patrimonio/:recurso` para eventos y puntos de anclaje, y las pantallas
+`/patrimonio/eventos` y `/patrimonio/puntos-anclaje`. La clave compuesta de cinco partes
+(nombre o código + las cuatro del hito) se codifica como la de hito y se puede cambiar al
+editar. La validación cubre M07 (fecha de fin no anterior al inicio), M08 (un hito cerrado
+permanentemente rechaza eventos con `ck_evento_hito_abierto`) y R09 (escala y radio mayores
+que cero, azimut y rotación de 0 a menos de 360, inclinación entre -90 y 90), además de R01
+para coordenadas. Verificación: `api:check` pasó de 122 a 135 comprobaciones (13 nuevas:
+listado con conteos y claves de cinco partes, alta de evento, M07, M08, edición con cambio de
+clave y 404 de la anterior, baja, alta de punto con parámetros 3D, R09 y recurso inválido);
+`db:check` 134/134, `typecheck` y `build` limpios. Se actualizaron el README raíz,
+`db/README.md`, la navegación y el listado de pendientes.
