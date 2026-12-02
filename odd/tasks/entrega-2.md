@@ -56,7 +56,7 @@ y el enlace al repositorio dentro del plazo.
 | T09 | Seguridad: roles, cuentas y privilegios; seed completo | S3 | Edwin, Axel | 01/12 | hecho - `db/04_seguridad.sql`; `db:check` 134/134 |
 | T10 | API y pantallas por módulo, con paginado, búsqueda y orden | S1, S6 | Edwin, Axel | 01–05/12 | hecho — Territorio, Movilidad, Actores y Patrimonio con API y pantalla; `api:check` 135/135 |
 | T11 | Reportes en la app y funcionalidades VA-01, VA-03, VA-04 y VA-06 | S1 | Edwin, Axel | 06/12 | hecho — Edwin: R-01 a R-04, VA-01 y VA-06 con API y pantalla; `api:check` 161/161. Pendiente de Axel: R-05 a R-08, VA-03 y VA-04 |
-| T12 | README final, verificación y correo de entrega | S2, S9 | Edwin | 06/12 | pendiente |
+| T12 | README final, verificación y correo de entrega | S2, S9 | Edwin | 06/12 | hecho — README con pasos, ambiente único y SGBD; verificación completa; correo preparado para que lo envíe el grupo antes del 7/12 |
 
 ## Log
 
@@ -220,3 +220,15 @@ horaria, radio Haversine, orden por relevancia y validaciones); `db:check` 134/1
 `typecheck` y `build` limpios. Se actualizaron el README raíz y la navegación.
 Risk: none — endpoints y pantallas de solo lectura; el movimiento de constantes conserva los
 mismos exports y lo cubren las 161 comprobaciones de la API.
+
+L16 — 01/12: T11 cerrado con el commit `6cf8e0c` (autor Ewin28) y T12 preparado. El README
+raíz quedó con el paso a paso completo (instalación, opción con PostgreSQL instalado y opción
+embebida, `.env.local`, build de producción), el ambiente único de desarrollo (Windows 11 Home
+de 64 bits, Node.js 24.16.0, npm 11.13.0, PostgreSQL 17.10 en `localhost:5432`) y el SGBD
+(PostgreSQL 17.10, compatible con 13 o superior), además de las pantallas y endpoints nuevos de
+R-01 a R-04, VA-01 y VA-06. Verificación final de la entrega: `db:check` 134/134, `api:check`
+161/161, `typecheck` y `build` limpios. El historial conserva commits de Edwin y Axel en seis
+fechas distintas (23, 24, 25, 28 y 29/11 y 01/12). El correo de entrega se prepara con el asunto
+exacto `Segunda entrega proyecto grupo X NRC Y` y el enlace
+`https://github.com/Ewin28/RutasVenezuela`; lo envía el grupo antes del 7/12 con el número de
+grupo y el NRC reales. Pendiente de Axel: R-05 a R-08, VA-03 y VA-04.

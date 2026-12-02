@@ -142,7 +142,7 @@ npm start
 | `npm start` | Sirve el build de producción. | `npm run build` antes. |
 | `npm run typecheck` | TypeScript estricto sin emitir archivos. | — |
 | `npm run db:check` | Aplica los cuatro SQL en PGlite y prueba cada restricción (134 casos). | — |
-| `npm run api:check` | Levanta PGlite + `next start` y ejerce la API (135 casos). | `npm run build` antes. |
+| `npm run api:check` | Levanta PGlite + `next start` y ejerce la API (161 casos). | `npm run build` antes. |
 
 ## Pantallas
 
