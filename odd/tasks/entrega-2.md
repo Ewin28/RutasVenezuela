@@ -16,9 +16,11 @@ necesario para desplegar y ejecutar la aplicación."
 S3 — "Scripts de la Base de Datos Completos": creación, eliminación, inserción y modificación
 de tablas; reglas de integridad con mecanismos nativos; "la implementación en PL/SQL de
 restricciones, triggers, procedimientos almacenados y funciones"; "un script con datos de
-prueba registrados en cada una de las entidades"; los archivos fuente de todos los reportes;
-y "la implementación en el sistema gestor de la seguridad que aplique al negocio (roles,
-cuentas de usuario, privilegios de sistema y privilegios sobre objetos)".
+prueba registrados en cada una de las entidades"; "los archivos fuente o ejecutables de todos
+los reportes del sistema, incluyendo tanto los archivos ejecutables o plantillas generadas
+mediante motores de informes (como JasperReports o jsreport) o los reportes nativos integrados
+en la aplicación web"; y "la implementación en el sistema gestor de la seguridad que aplique al
+negocio (roles, cuentas de usuario, privilegios de sistema y privilegios sobre objetos)".
 
 S4 — "Cada integrante del equipo deberá desarrollar sus funcionalidades a través de todas las
 capas de la aplicación (frontend, backend y acceso a datos), respetando el plan de proyecto.
@@ -232,3 +234,31 @@ fechas distintas (23, 24, 25, 28 y 29/11 y 01/12). El correo de entrega se prepa
 exacto `Segunda entrega proyecto grupo X NRC Y` y el enlace
 `https://github.com/Ewin28/RutasVenezuela`; lo envía el grupo antes del 7/12 con el número de
 grupo y el NRC reales. Pendiente de Axel: R-05 a R-08, VA-03 y VA-04.
+
+L17 — 02/12: aclaración de la profesora sobre los reportes. Texto transcripto por el usuario:
+
+"Para esta entrega, es indispensable que el repositorio contenga de forma organizada lo
+siguiente:
+
+La Aplicación Web: El código fuente completo de la implementación del proyecto (CRUD,
+interfaces, algoritmos, etc.) según la lista de requisitos y el plan.
+Archivo README: Un documento que indique de forma clara y detallada el paso a paso necesario
+para desplegar y ejecutar la aplicación.
+Scripts de la Base de Datos Completos: La entrega debe incluir los scripts completos de la base
+de datos que abarquen las sentencias de creación, eliminación, inserción y modificación de
+tablas, asegurando la automatización de las reglas de integridad implícitas y explícitas
+mediante los mecanismos nativos del sistema de gestión de bases de datos elegido. Asimismo, se
+requiere la implementación en PL/SQL de restricciones, triggers, procedimientos almacenados y
+funciones, acompañada obligatoriamente de un script con datos de prueba registrados en cada una
+de las entidades, ya que la ausencia de esta carga inicial impedirá proceder con la revisión del
+proyecto. Finalmente, se deben adjuntar los archivos fuente o ejecutables de todos los reportes
+del sistema, incluyendo tanto los archivos ejecutables o plantillas generadas mediante motores
+de informes (como JasperReports o jsreport) o los reportes nativos integrados en la aplicación
+web. También debe incluir la implementación en el sistema gestor de la seguridad que aplique al
+negocio (roles, cuentas de usuario, privilegios de sistema y privilegios sobre objetos)."
+
+Conclusión: los reportes nativos de la aplicación web son una opción válida de la consigna. No
+hace falta integrar JasperReports ni jsreport: la fuente de cada reporte es su función SQL y su
+pantalla en `src/app/reportes/`. El hueco real es la cobertura: R-01 a R-04 están conectados,
+R-05 sigue con datos en memoria y R-06 a R-08 no existen todavía; los cuatro son de Axel según
+el reparto. Se actualizaron S3 y el README para dejar explícita la opción nativa.

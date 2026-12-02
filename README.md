@@ -314,6 +314,11 @@ con datos de las tablas, sin cálculos en la aplicación. El observatorio (VA-06
 recorridos, visitas, evaluaciones e incidencias por día y por zona directamente en PostgreSQL,
 y la búsqueda avanzada (VA-01) combina filtros y distancia Haversine en la misma consulta.
 
+Los reportes son **nativos de la aplicación web**, una de las dos opciones que admite la
+consigna junto con las plantillas de motores de informes como JasperReports o jsreport: la
+fuente de cada uno es su función SQL en `db/02_schema.sql` y su pantalla en `src/app/reportes/`.
+No se usan plantillas externas.
+
 `04_seguridad.sql` implementa la seguridad del gestor: roles de grupo por módulo, cuentas
 `rv_app`, `rv_analista` y `rv_admin`, `CONNECT` y `USAGE` como privilegios del sistema y
 `SELECT`/`INSERT`/`UPDATE`/`DELETE`, `TRUNCATE` y `EXECUTE` como privilegios sobre objetos.
