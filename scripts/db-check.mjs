@@ -1021,6 +1021,19 @@ await expectCount("VA-03: la app invoca la función pero no puede reescribir la 
     AND NOT has_table_privilege('rv_app','intento_verificacion_credencial','DELETE'))::int`,1);
 
 
+await expectCount("seguridad: el analista no lee hashes ni cuentas bancarias",
+  `SELECT (
+    NOT has_column_privilege('rv_analista','usuario','contrasena','SELECT')
+    AND NOT has_column_privilege('rv_analista','comercio','cuenta_bancaria','SELECT')
+    AND has_column_privilege('rv_analista','usuario','tipo','SELECT')
+    AND has_column_privilege('rv_analista','comercio','razon_social','SELECT'))::int`, 1);
+await expectCount("seguridad: la app conserva gestión de actores sin lectura de hashes",
+  `SELECT (
+    NOT has_column_privilege('rv_app','usuario','contrasena','SELECT')
+    AND has_column_privilege('rv_app','usuario','contrasena','UPDATE')
+    AND has_column_privilege('rv_app','comercio','cuenta_bancaria','SELECT'))::int`, 1);
+
+
 await db.close();
 
 const failed = results.filter((result) => !result.ok);
