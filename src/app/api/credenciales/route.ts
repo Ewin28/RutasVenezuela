@@ -13,7 +13,8 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    return json({ data: await guardarCredencial(await readJson(request)) }, 201);
+    const resultado = await guardarCredencial(await readJson(request));
+    return Response.json(resultado, { status: 201, headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return handleError(error);
   }

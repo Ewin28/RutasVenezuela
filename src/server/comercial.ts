@@ -1,6 +1,7 @@
 import { db, withTransaction } from "@/lib/db";
 import type { CatalogosComerciales, Credencial, Experiencia } from "@/lib/comercial";
 import type { OpcionRuta } from "@/lib/rutas";
+import { claveFirmaCredencial, firmarCredencial } from "@/server/firma-credencial";
 import { claveHitoRuta, claveRuta, listRutas } from "@/server/rutas";
 import type { Queryable } from "@/server/queryable";
 import {
@@ -169,16 +170,19 @@ export async function guardarCredencial(body: Record<string, unknown>, anterior?
   const beneficiarios = numero(body.beneficiarios, "beneficiarios", 1, 2147483647, true);
   const params = [codigo, visitante, ...hito, experiencia, visita, monto, beneficiarios];
 
+  const claveFirma = anterior ? null : claveFirmaCredencial();
   return withTransaction(async (tx) => {
+    let token: string | undefined;
     const { rows: [calendario] } = await tx.query<{ vigente: boolean }>(
       `SELECT $1::timestamp::date >= ${hoy} AS vigente`, [visita],
     );
     if (!calendario.vigente) throw new ValidationError("visita", "La visita no puede programarse para un día anterior.");
 
-    if (!anterior) {
-      await tx.query(`INSERT INTO credencial (codigo, nro_documento, nombre_hito, nombre_parroquia,
+    if (claveFirma) {
+      const { rows: [emision] } = await tx.query<{ id_emision: string }>(`INSERT INTO credencial (codigo, nro_documento, nombre_hito, nombre_parroquia,
         nombre_municipio, nombre_estado, id_experiencia, fecha_hora_visita, monto, cantidad_beneficiarios)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`, params);
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id_emision`, params);
+      token = firmarCredencial(codigo, emision.id_emision, claveFirma);
     } else {
       const { rows } = await tx.query(`UPDATE credencial SET (nro_documento, nombre_hito, nombre_parroquia,
         nombre_municipio, nombre_estado, id_experiencia, fecha_hora_visita, monto, cantidad_beneficiarios) =
@@ -189,7 +193,8 @@ export async function guardarCredencial(body: Record<string, unknown>, anterior?
         throw new ValidationError("estado", "Solo se pueden editar credenciales emitidas y vigentes.");
       }
     }
-    return getCredencial(codigo, tx);
+    const data = await getCredencial(codigo, tx);
+    return data ? { data, token } : null;
   });
 }
 

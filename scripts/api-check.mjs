@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 /**
  * api:check — prueba de integración del backend completo.
  *
@@ -133,6 +134,7 @@ try {
       env: {
         ...process.env,
         DATABASE_URL: `postgresql://postgres:postgres@127.0.0.1:${PG_PORT}/postgres`,
+        CREDENCIAL_FIRMA_CLAVE: randomBytes(32).toString("hex"),
         NODE_ENV: "production",
       },
       stdio: ["ignore", "pipe", "pipe"],
@@ -1189,6 +1191,19 @@ try {
         assert("POST credencial: comienza emitida y vinculada a la experiencia",
           emitida.status === 201 && emitida.body?.data?.estado === "Emitido" && emitida.body?.data?.experiencia === id,
           JSON.stringify(emitida));
+        const token = emitida.body?.token;
+        const verificador = "/api/credenciales/verificar";
+        const valida = await send(verificador, "POST", { token });
+        assert("VA-03: la emisión entrega un pase firmado y verifica el estado",
+          typeof token === "string" && valida.status === 200 && valida.body?.data?.estado === "Emitido");
+        if (typeof token === "string") {
+          const manipulado = token.slice(0, -1) + (token.endsWith("0") ? "1" : "0");
+          const invalida = await send(verificador, "POST", { token: manipulado });
+          assert("VA-03: detecta una firma manipulada", invalida.body?.data?.estado === "Firma inválida");
+        }
+        const corta = await send(verificador, "POST", { token: "CR-SIN-FIRMA" });
+        assert("VA-03: registra formatos inválidos", corta.body?.data?.estado === "Formato inválido");
+
         const urlPase = `/api/credenciales/${pase.codigo}`;
         const editada = await send(urlPase, "PUT", { ...pase, beneficiarios: 2 });
         assert("PUT credencial: guarda edición mientras está emitida",
@@ -1205,6 +1220,17 @@ try {
         assert("PATCH credencial: canje guarda hora y validador",
           canjeada.status === 200 && canjeada.body?.data?.estado === "Canjeado" &&
           canjeada.body?.data?.validador === "VAL-001" && canjeada.body?.data?.canje, JSON.stringify(canjeada));
+        const consultada = await send(verificador, "POST", { token });
+        const leida = await call(urlPase);
+        assert("VA-03: verifica el canje y la consulta ordinaria no devuelve el pase",
+          consultada.body?.data?.estado === "Canjeado" && !("token" in leida.body));
+        const auditoria = await db.query(`SELECT huella, resultado FROM intento_verificacion_credencial
+          WHERE huella <> repeat('0',64)`);
+        assert("VA-03: conserva solo huella y resultado de cada intento de esta prueba",
+          auditoria.rows.length === 4 && auditoria.rows.every((fila) => /^[a-f0-9]{64}$/.test(fila.huella)) &&
+          ["Emitido","Canjeado","Formato inválido","Firma inválida"].every((estado) =>
+            auditoria.rows.some((fila) => fila.resultado === estado)));
+
         const segundo = await send(urlPase, "PATCH", { accion: "canjear", validador: "VAL-003" });
         assert("PATCH credencial: el segundo canje se rechaza",
           segundo.status === 400 && segundo.body?.error?.constraint === "ck_credencial_canje_disponible",
@@ -1216,6 +1242,12 @@ try {
         assert("Credencial directa: emite, cancela y elimina",
           directa.status === 201 && cancelada.body?.data?.estado === "Cancelado" &&
           (await send(urlDirecta, "DELETE")).status === 204 && (await call(urlDirecta)).status === 404);
+        const reemitida = await send("/api/credenciales", "POST", { ...pase, codigo: "CR-INTEGRACION-02", experiencia: null });
+        const anterior = await send(verificador, "POST", { token: directa.body?.token });
+        const vigente = await send(verificador, "POST", { token: reemitida.body?.token });
+        assert("VA-03: un pase cancelado y eliminado no revive al reemitir el mismo código",
+          reemitida.status === 201 && anterior.body?.data?.estado === "No encontrada" && vigente.body?.data?.estado === "Emitido");
+
       }
     }
 

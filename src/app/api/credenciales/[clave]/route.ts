@@ -21,8 +21,8 @@ export async function GET(_request: Request, { params }: Contexto) {
 export async function PUT(request: Request, { params }: Contexto) {
   try {
     const clave = codigoCredencial((await params).clave);
-    const data = await guardarCredencial(await readJson(request), clave);
-    return data ? json({ data }) : noEncontrada();
+    const resultado = await guardarCredencial(await readJson(request), clave);
+    return resultado ? json(resultado) : noEncontrada();
   } catch (error) {
     return handleError(error);
   }
