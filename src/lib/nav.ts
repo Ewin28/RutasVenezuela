@@ -42,6 +42,7 @@ export const NAV: NavSection[] = [
     items: [
       { href: "/comercial/experiencias", label: "Experiencias" },
       { href: "/comercial/credenciales", label: "Credenciales" },
+      { href: "/comercial/verificar", label: "Verificar credencial (VA-03)" },
     ],
   },
   {
@@ -69,7 +70,7 @@ export const NAV: NavSection[] = [
 ];
 
 export const PENDING: string[] = [
-  "Valor agregado: VA-03 y VA-04",
+  "Valor agregado: VA-04",
 ];
 
 export function findNavLocation(pathname: string) {

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card, Panel } from "@/components/ui/Card";
@@ -7,7 +8,7 @@ import { StateChip } from "@/components/ui/Chip";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { ActionButton, DetailGrid } from "@/components/ui/Detail";
 import { EstadoCarga } from "@/components/ui/EstadoCarga";
-import { Field, SelectInput, TextInput } from "@/components/ui/Field";
+import { Field, SelectInput, TextArea, TextInput } from "@/components/ui/Field";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { apiSend } from "@/lib/apiClient";
 import { ESTADOS_CREDENCIAL, type Credencial, type CredencialDatos } from "@/lib/comercial";
@@ -35,6 +36,8 @@ export default function CredencialesPage() {
   const [edicion, setEdicion] = useState<string | null>(null);
   const [ficha, setFicha] = useState<Credencial | null>(null);
   const [validador, setValidador] = useState("");
+  const [tokenEmitido, setTokenEmitido] = useState("");
+  const [avisoCopia, setAvisoCopia] = useState("");
   const [filtroEstado, setFiltroEstado] = useState("");
   const [filtroExperiencia, setFiltroExperiencia] = useState("");
   const bloqueado = !catalogos || cargando || guardando;
@@ -67,10 +70,12 @@ export default function CredencialesPage() {
     event.preventDefault();
     if (bloqueado) return;
     void ejecutar(async () => {
-      const { data } = await apiSend<{ data: Credencial }>(
+      const { data, token } = await apiSend<{ data: Credencial; token?: string }>(
         edicion ? rutaDe(edicion) : endpoint, edicion ? "PUT" : "POST", values,
       );
       actualizar(data);
+      setTokenEmitido(token ?? "");
+      setAvisoCopia("");
       limpiar();
     }, edicion ? "Cambios guardados." : "Credencial emitida.");
   }
@@ -122,6 +127,29 @@ export default function CredencialesPage() {
   return (
     <>
       <PageHeader title="Credenciales digitales" description="Emite, consulta, cancela y canjea pases de visita." />
+      <div className="mb-4">
+        <Link className="text-sm text-link hover:underline" href="/comercial/verificar">Verificar un código firmado</Link>
+      </div>
+      {tokenEmitido && (
+        <Card className="mb-4 max-w-xl space-y-2 p-4">
+          <Field label="Código firmado para el visitante" htmlFor="credencial-emitida">
+            <TextArea id="credencial-emitida" rows={3} readOnly spellCheck={false} value={tokenEmitido} />
+          </Field>
+          <p className="text-xs text-ink-soft">Cópialo antes de cerrar. El código firmado se entrega una vez, al emitir.</p>
+          <div className="flex gap-2">
+            <Button type="button" onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(tokenEmitido);
+                setAvisoCopia("Código copiado.");
+              } catch {
+                setAvisoCopia("Selecciona el código para copiarlo manualmente.");
+              }
+            }}>Copiar código</Button>
+            <Button type="button" variant="secondary" onClick={() => { setTokenEmitido(""); setAvisoCopia(""); }}>Cerrar</Button>
+          </div>
+          {avisoCopia && <p role="status" className="text-xs">{avisoCopia}</p>}
+        </Card>
+      )}
       <EstadoCarga cargando={cargando} error={error} aviso={aviso}
         reintentar={!catalogos ? () => void cargar() : undefined} />
       <Card className="p-4">
