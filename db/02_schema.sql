@@ -1191,7 +1191,7 @@ BEGIN
     RETURN OLD;
   END IF;
 
-  IF TG_OP = 'UPDATE' AND OLD.codigo IS DISTINCT FROM NEW.codigo THEN
+  IF TG_OP = 'UPDATE' AND (OLD.codigo, OLD.id_emision) IS DISTINCT FROM (NEW.codigo, NEW.id_emision) THEN
     RAISE EXCEPTION 'El código de una credencial es permanente.'
       USING ERRCODE = '23514', CONSTRAINT = 'ck_credencial_codigo_permanente';
   END IF;
@@ -1964,4 +1964,36 @@ LANGUAGE sql STABLE AS $$
   WHERE p_categoria IS NULL OR c.categoria_comercial = p_categoria
   GROUP BY c.rif
   ORDER BY c.razon_social,c.rif
+$$;
+
+-- VA-03: cada emisión tiene identidad propia, incluso si se reutiliza
+-- el código visible después de eliminar una credencial cancelada.
+ALTER TABLE credencial ADD COLUMN id_emision uuid NOT NULL DEFAULT gen_random_uuid();
+
+CREATE TABLE intento_verificacion_credencial (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  registrado_en timestamptz NOT NULL DEFAULT clock_timestamp(),
+  huella varchar(64) NOT NULL CHECK (huella ~ '^[0-9a-f]{64}$'),
+  resultado text NOT NULL CHECK (resultado IN (
+    'Formato inválido', 'Firma inválida', 'No encontrada', 'Emitido', 'Canjeado', 'Cancelado', 'Vencido'
+  ))
+);
+
+CREATE FUNCTION registrar_verificacion_credencial(
+  p_huella text, p_codigo text, p_emision uuid, p_error text
+) RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE resultado text;
+BEGIN
+  IF p_error IN ('Formato inválido', 'Firma inválida') AND p_codigo IS NULL AND p_emision IS NULL THEN
+    resultado := p_error;
+  ELSIF p_error IS NULL AND p_codigo IS NOT NULL AND p_emision IS NOT NULL THEN
+    SELECT public.estado_credencial(c.estado, c.fecha_hora_visita) INTO resultado
+      FROM public.credencial c WHERE c.codigo = p_codigo AND c.id_emision = p_emision;
+    resultado := coalesce(resultado, 'No encontrada');
+  ELSE
+    RAISE EXCEPTION 'Datos de verificación inconsistentes.' USING ERRCODE = '23514';
+  END IF;
+  INSERT INTO public.intento_verificacion_credencial (huella, resultado) VALUES (p_huella, resultado);
+  RETURN resultado;
+END;
 $$;

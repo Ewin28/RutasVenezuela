@@ -136,3 +136,9 @@ GRANT EXECUTE ON PROCEDURE canjear_credencial(text, text) TO rv_comercial;
 GRANT EXECUTE ON PROCEDURE gestionar_incidencia(integer, text, text, text, timestamp, text)
   TO rv_monitoreo;
 GRANT EXECUTE ON PROCEDURE completar_recorrido(text, timestamp) TO rv_monitoreo;
+
+REVOKE SELECT ON intento_verificacion_credencial FROM rv_lectura;
+GRANT SELECT ON intento_verificacion_credencial TO rv_administrador;
+REVOKE TRUNCATE ON intento_verificacion_credencial FROM rv_administrador;
+REVOKE EXECUTE ON FUNCTION registrar_verificacion_credencial(text, text, uuid, text) FROM rv_operador;
+GRANT EXECUTE ON FUNCTION registrar_verificacion_credencial(text, text, uuid, text) TO rv_comercial;

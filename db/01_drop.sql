@@ -6,6 +6,8 @@
 
 SET client_encoding = 'UTF8';
 
+DROP FUNCTION IF EXISTS registrar_verificacion_credencial(text, text, uuid, text);
+DROP TABLE IF EXISTS intento_verificacion_credencial;
 DROP FUNCTION IF EXISTS reporte_experiencias_vigentes(date, date, text);
 DROP FUNCTION IF EXISTS reporte_evaluaciones_seguridad(date, date, text);
 DROP FUNCTION IF EXISTS reporte_paradas_operativas(text, text);

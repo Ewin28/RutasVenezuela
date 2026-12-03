@@ -1007,6 +1007,20 @@ await expectCount("Seguridad: el analista puede ejecutar R-05 a R-08",
     AND has_function_privilege('rv_analista',oid,'EXECUTE')`, 4);
 
 
+const verificacion = await db.query(`SELECT registrar_verificacion_credencial(
+  repeat('a',64),'CR-DEMO-04', (SELECT id_emision FROM credencial WHERE codigo='CR-DEMO-04'),NULL) AS resultado`);
+if (verificacion.rows[0]?.resultado === "Cancelado") pass("VA-03: reconoce una emisión existente y su estado");
+else fail("VA-03: reconoce una emisión existente y su estado", JSON.stringify(verificacion.rows));
+await db.exec(`SELECT registrar_verificacion_credencial(repeat('b',64), 'CR-DEMO-04', gen_random_uuid(), NULL)`);
+await expectCount("VA-03: registra un identificador de emisión que no coincide",
+  "SELECT count(*) FROM intento_verificacion_credencial WHERE huella=repeat('b',64) AND resultado='No encontrada'", 1);
+await expectCount("VA-03: la app invoca la función pero no puede reescribir la bitácora",
+  `SELECT (has_function_privilege('rv_app','registrar_verificacion_credencial(text,text,uuid,text)','EXECUTE')
+    AND NOT has_table_privilege('rv_app','intento_verificacion_credencial','INSERT')
+    AND NOT has_table_privilege('rv_app','intento_verificacion_credencial','UPDATE')
+    AND NOT has_table_privilege('rv_app','intento_verificacion_credencial','DELETE'))::int`,1);
+
+
 await db.close();
 
 const failed = results.filter((result) => !result.ok);

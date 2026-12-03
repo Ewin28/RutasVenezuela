@@ -348,4 +348,7 @@ INSERT INTO evaluacion (nro_documento, nombre_hito, nombre_parroquia, nombre_mun
 VALUES ('V-23456789', 'Museo de Bellas Artes', 'El Recreo', 'Libertador', 'Distrito Capital', 4, 5,
   'La visita al museo fue agradable.');
 
+-- Ejemplo de bitácora de demostración, sin credenciales en claro.
+INSERT INTO intento_verificacion_credencial (huella, resultado) VALUES (repeat('0',64), 'Formato inválido');
+
 COMMIT;
