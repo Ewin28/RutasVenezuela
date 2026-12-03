@@ -1901,3 +1901,67 @@ LANGUAGE sql STABLE AS $$
             WHERE e.id_guia = g.id_guia AND e.especialidad = p_especialidad))
    ORDER BY g.zona_asignada, g.id_guia;
 $$;
+
+-- R-05 a R-08: reportes de Axel.
+CREATE FUNCTION reporte_experiencias_vigentes(p_desde date, p_hasta date, p_comercio text)
+RETURNS TABLE (id integer, experiencia text, comercio text, ruta text, inicio text, fin text,
+  cupo integer, descuento float8, precio float8)
+LANGUAGE sql STABLE AS $$
+  SELECT e.id_experiencia, e.titulo::text, c.razon_social::text, e.nombre_ruta::text,
+    to_char(e.fecha_activacion,'YYYY-MM-DD'), to_char(e.fecha_vencimiento,'YYYY-MM-DD'),
+    e.cupo_max, e.porcentaje_descuento::float8, e.precio_total::float8
+  FROM experiencia e JOIN comercio c ON c.rif = e.rif_comercio
+  WHERE e.fecha_activacion <= p_hasta AND e.fecha_vencimiento >= p_desde
+    AND (p_comercio IS NULL OR c.rif = p_comercio)
+  ORDER BY e.fecha_activacion, e.titulo, e.id_experiencia
+$$;
+
+CREATE FUNCTION reporte_evaluaciones_seguridad(p_desde date, p_hasta date, p_tipo text)
+RETURNS TABLE (id jsonb, tipo text, elemento text, zona text, total integer,
+  calificacion float8, seguridad float8, comentarios jsonb)
+LANGUAGE sql STABLE AS $$
+  WITH opiniones AS (
+    SELECT e.*, CASE WHEN e.nombre_ruta IS NULL THEN 'Hito' ELSE 'Ruta' END AS clase
+    FROM evaluacion e
+    WHERE e.fecha_emision >= p_desde AND e.fecha_emision < p_hasta + 1 AND e.verificado
+  )
+  SELECT jsonb_build_array(e.clase,e.nombre_hito,e.nombre_parroquia,e.nombre_municipio,e.nombre_estado,
+                          e.nombre_ruta,e.municipio_ruta,e.estado_ruta),
+    e.clase, coalesce(e.nombre_hito,e.nombre_ruta)::text,
+    concat_ws(', ',e.nombre_parroquia,coalesce(e.nombre_municipio,e.municipio_ruta),
+      coalesce(e.nombre_estado,e.estado_ruta)),
+    count(*)::integer, round(avg(e.calificacion),2)::float8, round(avg(e.indice_seguridad),2)::float8,
+    jsonb_agg(e.opinion ORDER BY e.fecha_emision DESC,e.codigo DESC)
+  FROM opiniones e
+  WHERE p_tipo IS NULL OR e.clase = p_tipo
+  GROUP BY e.clase,e.nombre_hito,e.nombre_parroquia,e.nombre_municipio,e.nombre_estado,
+    e.nombre_ruta,e.municipio_ruta,e.estado_ruta
+  ORDER BY e.clase, coalesce(e.nombre_hito,e.nombre_ruta), 4
+$$;
+
+CREATE FUNCTION reporte_paradas_operativas(p_estado text, p_modalidad text)
+RETURNS TABLE (codigo text, parada text, modalidad text, estado text, via text,
+  "estadoVia" text, latitud float8, longitud float8, elevacion float8)
+LANGUAGE sql STABLE AS $$
+  SELECT p.codigo_oficial::text, p.nombre::text, p.modalidad::text, p.estado_operativo::text,
+    v.nombre::text, v.estado::text, p.latitud::float8, p.longitud::float8, p.elevacion::float8
+  FROM parada p JOIN via v ON v.codigo = p.codigo_via
+  WHERE (p_estado IS NULL OR p.estado_operativo = p_estado)
+    AND (p_modalidad IS NULL OR p.modalidad = p_modalidad)
+  ORDER BY p.estado_operativo, p.nombre, p.codigo_oficial
+$$;
+
+CREATE FUNCTION reporte_comercios_aliados(p_fecha date, p_categoria text)
+RETURNS TABLE (rif text, comercio text, categoria text, aforo integer, horario text,
+  "totalExperiencias" integer, experiencias jsonb)
+LANGUAGE sql STABLE AS $$
+  SELECT c.rif::text, c.razon_social::text, c.categoria_comercial::text, c.aforo, c.horario::text,
+    count(e.id_experiencia)::integer,
+    coalesce(jsonb_agg(e.titulo ORDER BY e.titulo,e.id_experiencia)
+      FILTER (WHERE e.id_experiencia IS NOT NULL),'[]'::jsonb)
+  FROM comercio c LEFT JOIN experiencia e ON e.rif_comercio = c.rif
+    AND p_fecha BETWEEN e.fecha_activacion AND e.fecha_vencimiento
+  WHERE p_categoria IS NULL OR c.categoria_comercial = p_categoria
+  GROUP BY c.rif
+  ORDER BY c.razon_social,c.rif
+$$;

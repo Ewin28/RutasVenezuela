@@ -123,6 +123,11 @@ GRANT EXECUTE ON FUNCTION reporte_incidencias_zona(text, text) TO rv_reporte;
 GRANT EXECUTE ON FUNCTION reporte_conservacion_hitos(text, text) TO rv_reporte;
 GRANT EXECUTE ON FUNCTION reporte_guias_certificados(text, text, text) TO rv_reporte;
 
+GRANT EXECUTE ON FUNCTION reporte_experiencias_vigentes(date, date, text) TO rv_reporte;
+GRANT EXECUTE ON FUNCTION reporte_evaluaciones_seguridad(date, date, text) TO rv_reporte;
+GRANT EXECUTE ON FUNCTION reporte_paradas_operativas(text, text) TO rv_reporte;
+GRANT EXECUTE ON FUNCTION reporte_comercios_aliados(date, text) TO rv_reporte;
+
 GRANT EXECUTE ON PROCEDURE reemplazar_itinerario(text, text, text, jsonb)
   TO rv_rutas;
 GRANT EXECUTE ON PROCEDURE reemplazar_horarios_hito(text, text, text, text, jsonb)

@@ -983,6 +983,30 @@ await expectCount(
 await db.exec(await readFile(path.join(root, "db", "04_seguridad.sql"), "utf8"));
 pass("seguridad: 04_seguridad.sql se puede aplicar dos veces");
 
+await expectCount("R-05: una promoción activa en el período aparece con cupo y descuento",
+  `SELECT count(*) FROM reporte_experiencias_vigentes(
+    (CURRENT_TIMESTAMP AT TIME ZONE 'America/Caracas')::date,
+    (CURRENT_TIMESTAMP AT TIME ZONE 'America/Caracas')::date, 'J-41001010-1')
+    WHERE cupo = 8 AND descuento = 10`, 1);
+await expectCount("R-05: excluye promociones fuera del período",
+  "SELECT count(*) FROM reporte_experiencias_vigentes('2000-01-01','2000-01-02',NULL)", 0);
+await expectCount("R-06: agrega calificación, seguridad y comentarios por hito",
+  `SELECT count(*) FROM reporte_evaluaciones_seguridad('2000-01-01','2100-01-01','Hito')
+    WHERE elemento = 'Museo de Bellas Artes' AND calificacion = 4 AND seguridad = 5
+      AND jsonb_array_length(comentarios) = total`, 1);
+await expectCount("R-07: relaciona la parada con ubicación y estado de su vía",
+  `SELECT count(*) FROM reporte_paradas_operativas('fuera de servicio',NULL)
+    WHERE via = 'Camino de la Colonia' AND "estadoVia" = 'cierre total por mantenimiento'
+      AND latitud IS NOT NULL AND longitud IS NOT NULL`, 1);
+await expectCount("R-08: conserva el comercio cuando no tiene promociones vigentes",
+  `SELECT count(*) FROM reporte_comercios_aliados('2000-01-01','gastronomía')
+    WHERE comercio = 'Café del Panteón' AND "totalExperiencias" = 0 AND experiencias = '[]'`, 1);
+await expectCount("Seguridad: el analista puede ejecutar R-05 a R-08",
+  `SELECT count(*) FROM pg_proc WHERE proname IN ('reporte_experiencias_vigentes',
+    'reporte_evaluaciones_seguridad','reporte_paradas_operativas','reporte_comercios_aliados')
+    AND has_function_privilege('rv_analista',oid,'EXECUTE')`, 4);
+
+
 await db.close();
 
 const failed = results.filter((result) => !result.ok);

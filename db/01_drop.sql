@@ -6,6 +6,10 @@
 
 SET client_encoding = 'UTF8';
 
+DROP FUNCTION IF EXISTS reporte_experiencias_vigentes(date, date, text);
+DROP FUNCTION IF EXISTS reporte_evaluaciones_seguridad(date, date, text);
+DROP FUNCTION IF EXISTS reporte_paradas_operativas(text, text);
+DROP FUNCTION IF EXISTS reporte_comercios_aliados(date, text);
 DROP FUNCTION IF EXISTS reporte_guias_certificados(text, text, text);
 DROP FUNCTION IF EXISTS reporte_conservacion_hitos(text, text);
 DROP FUNCTION IF EXISTS reporte_incidencias_zona(text, text);
