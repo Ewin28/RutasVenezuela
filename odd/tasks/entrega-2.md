@@ -52,11 +52,28 @@ y el enlace al repositorio dentro del plazo.
 | T05 | Comercial: experiencias y credenciales, R22–R32 | S3, S4 | Axel | 27/11 | hecho: esquema, API y pantallas |
 | T06 | Monitoreo y comunidad: incidencias, evaluaciones, recorridos y visitas, R33–R45 | S3, S4 | Axel | 27–28/11 | hecho: esquema, API y pantallas |
 | T07 | Procedimientos y funciones de negocio | S3, S4 | Edwin, Axel | 29/11 | hecho — Axel: `reemplazar_itinerario`, `canjear_credencial`, `gestionar_incidencia`, `completar_recorrido`; Edwin: R06 con atributo y trigger, `reemplazar_horarios_hito`; `db:check` 105/105 |
-| T08 | Funciones de los reportes R-01 a R-08 | S3 | Edwin, Axel | 30/11 | parcial — Edwin: R-01 a R-04 (`reporte_afluencia_ruta`, `reporte_incidencias_zona`, `reporte_conservacion_hitos`, `reporte_guias_certificados`); `db:check` 118/118. Pendiente de Axel: R-05 a R-08 |
+| T08 | Funciones de los reportes R-01 a R-08 | S3 | Edwin, Axel | 02/12 | hecho — Edwin: R-01 a R-04; Axel: R-05 a R-08; db:check 140/140 |
 | T09 | Seguridad: roles, cuentas y privilegios; seed completo | S3 | Edwin, Axel | 01/12 | hecho - `db/04_seguridad.sql`; `db:check` 134/134 |
 | T10 | API y pantallas por módulo, con paginado, búsqueda y orden | S1, S6 | Edwin, Axel | 01–05/12 | hecho — Territorio, Movilidad, Actores y Patrimonio con API y pantalla; `api:check` 135/135 |
-| T11 | Reportes en la app y funcionalidades VA-01, VA-03, VA-04 y VA-06 | S1 | Edwin, Axel | 06/12 | hecho — Edwin: R-01 a R-04, VA-01 y VA-06 con API y pantalla; `api:check` 161/161. Pendiente de Axel: R-05 a R-08, VA-03 y VA-04 |
+| T11 | Reportes en la app y funcionalidades VA-01, VA-03, VA-04 y VA-06 | S1 | Edwin, Axel | 02–04/12 | parcial — R-01 a R-08, VA-01 y VA-06 integrados; VA-03 y VA-04 pendientes |
 | T12 | README final, verificación y correo de entrega | S2, S9 | Edwin | 06/12 | hecho — README con pasos, ambiente único y SGBD; verificación completa; correo preparado para que lo envíe el grupo antes del 7/12 |
+
+## Cierre de la segunda entrega (2–7 de diciembre)
+
+La planificación original de la Entrega 1, secciones 4.2 y 4.3, llegaba hasta enero.
+Para estos últimos días aplica el plazo del 7/12 comunicado por la profesora y el
+corte interno que acordó Axel para el sábado 5/12. El domingo queda para estudio y
+simulacro de defensa.
+
+| Día | Trabajo para cerrar | Evidencia |
+| --- | --- | --- |
+| Miércoles 2/12 | Axel: completar R-05 a R-08 con funciones SQL, API, filtros y CSV. | Resultados con datos de la semilla y pruebas de cada reporte. |
+| Jueves 3/12 | Axel: VA-03, firma de códigos, verificación y bitácora de intentos. Edwin y Axel: revisar el acceso a datos sensibles y los permisos del analista. | Pruebas de estados, firma inválida, auditoría y lectura limitada. |
+| Viernes 4/12 | Axel: VA-04, verificación de recorrido e historial. Edwin y Axel: cruzar las reglas y el modelo corregido con la app. | Recorrido con hitos y credencial de prueba; informe de discrepancias del modelo. |
+| Sábado 5/12 | Integrar en `main`, instalar desde cero en PostgreSQL 17 y comprobar la semilla, los permisos, los reportes y el README. Verificar acceso de la profesora al repositorio y preparar el correo con grupo y NRC reales. | Revisión completa en la computadora de la defensa y versión lista para entregar. |
+| Domingo 6/12 | Estudiar y hacer el simulacro con todo el equipo. | Un caso de cada módulo y explicación de sus reglas y decisiones. |
+| Lunes 7/12 | Enviar o confirmar el envío en el plazo de la profesora y estar disponibles para la defensa. | Correo con el enlace accesible y el asunto solicitado. |
+
 
 ## Log
 

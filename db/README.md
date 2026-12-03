@@ -111,7 +111,7 @@ para conservar la copia anterior. `npm run dev:local` inicializa la base nueva.
   muestra como vencida si pasó el día de visita. Solo se borran las canceladas.
 - Las pantallas de Comercial consumen la API. La selección del validador registra
   el actor del canje. La autenticación y los permisos por rol corresponden a T09.
-  La firma del código y la bitácora de intentos de VA-03, y el reporte R-05,
+  La firma del código y la bitácora de intentos de VA-03
   corresponden a tareas posteriores del plan.
 
 La semilla deja `CR-DEMO-01` emitida para hoy, en la Plaza Bolívar de libre acceso.
@@ -219,7 +219,7 @@ Ajustá el puerto al de tu instalación. `04_seguridad.sql` se puede aplicar má
 que cada restricción acepte lo válido y rechace lo inválido, incluidos los privilegios:
 
 ```bash
-npm run db:check     # 134 comprobaciones sobre el esquema y la seguridad
+npm run db:check     # 140 comprobaciones sobre el esquema y la seguridad
 npm run api:check    # 135 comprobaciones de la API contra Next + PGlite
 ```
 
@@ -274,6 +274,17 @@ PostgreSQL se traducen a 400 (`23514`, `23502`, `22P02`), 409 (`23505`, `23503`)
 (`ECONNREFUSED`, base o `DATABASE_URL` ausentes). El nombre del constraint viaja en la
 respuesta, así que un rechazo de la base se puede rastrear hasta la regla del ERE.
 
-## Siguiente iteración
+## Reportes R-05 a R-08 (Axel)
 
-1. Funciones de los reportes R-05 a R-08 (R-01 a R-04 ya están en el esquema).
+| Reporte | Función de lectura | Criterio |
+| --- | --- | --- |
+| R-05 | `reporte_experiencias_vigentes` | Solapamiento inclusivo de los períodos y comercio opcional. El cupo corresponde a cada grupo. |
+| R-06 | `reporte_evaluaciones_seguridad` | Evaluaciones verificadas del período, agrupadas por clave de ruta o hito, con promedios y comentarios. |
+| R-07 | `reporte_paradas_operativas` | Estado y modalidad opcionales, con coordenadas y estado de su vía. |
+| R-08 | `reporte_comercios_aliados` | Comercios por categoría con sus experiencias vigentes en la fecha seleccionada, incluidos comercios sin promociones. |
+
+Cada función la consume `/api/reportes/r-05` a `/api/reportes/r-08` y tiene permiso
+de ejecución para el rol de reportes. El catálogo de filtros comerciales está en
+`/api/reportes/catalogos-comerciales`.
+
+## Siguiente iteración

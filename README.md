@@ -141,8 +141,8 @@ npm start
 | `npm run build` | Build de producción y prerender de las pantallas. | — |
 | `npm start` | Sirve el build de producción. | `npm run build` antes. |
 | `npm run typecheck` | TypeScript estricto sin emitir archivos. | — |
-| `npm run db:check` | Aplica los cuatro SQL en PGlite y prueba cada restricción (134 casos). | — |
-| `npm run api:check` | Levanta PGlite + `next start` y ejerce la API (161 casos). | `npm run build` antes. |
+| `npm run db:check` | Aplica los cuatro SQL en PGlite y prueba cada restricción (140 casos). | — |
+| `npm run api:check` | Levanta PGlite + `next start` y ejerce la API (167 casos). | `npm run build` antes. |
 
 ## Pantallas
 
@@ -169,7 +169,10 @@ npm start
 | `/reportes/r-02` | 3.7 Incidencias por zona | **Persiste en PostgreSQL**: función `reporte_incidencias_zona`, mapa de calor y export CSV. |
 | `/reportes/r-03` | Reporte de conservación | **Persiste en PostgreSQL**: función `reporte_conservacion_hitos` y export CSV. |
 | `/reportes/r-04` | Reporte de guías certificados | **Persiste en PostgreSQL**: función `reporte_guias_certificados` y export CSV. |
-| `/reportes/r-05` | 3.8 Experiencias vigentes | Datos en memoria + export CSV (módulo de Axel). |
+| `/reportes/r-05` | Experiencias promocionales vigentes | SQL, período y comercio, línea de tiempo y CSV. |
+| `/reportes/r-06` | Evaluaciones y seguridad percibida | SQL, período y tipo de lugar, promedios y comentarios. |
+| `/reportes/r-07` | Estado de paradas | SQL, estado y modalidad, ubicación y vía. |
+| `/reportes/r-08` | Comercios aliados | SQL, fecha y categoría, aforo, horario y promociones activas. |
 | `/reportes/observatorio` | VA-06 Observatorio | **Persiste en PostgreSQL**: series temporales, afluencia por zona, conservación y demanda, con export CSV. |
 | `/buscar` | VA-01 Búsqueda avanzada | **Persiste en PostgreSQL**: filtros combinados, disponibilidad horaria y radio Haversine. |
 
@@ -325,9 +328,9 @@ crear objetos. El detalle y la matriz de permisos están en
 
 ```bash
 npm run typecheck     # TypeScript estricto
-npm run db:check      # 134/134 comprobaciones del esquema y la seguridad
+npm run db:check      # 140/140 comprobaciones del esquema y la seguridad
 npm run build         # build de producción
-npm run api:check     # 161/161 casos de la API (requiere el build anterior)
+npm run api:check     # 167/167 casos de la API (requiere el build anterior)
 ```
 
 `db:check` y `api:check` usan PGlite, el mismo motor PostgreSQL compilado a WebAssembly.
@@ -343,7 +346,7 @@ Hecho:
 - Pantallas de los módulos 3.1–3.5 y reportes 3.6–3.8.
 - Esquema PostgreSQL de territorio, patrimonio, movilidad, actores, rutas, comercial, monitoreo y comunidad, con sus restricciones.
 - Hitos, Rutas, Experiencias, Credenciales, Incidencias, Evaluaciones, Territorio, Movilidad, Actores y Patrimonio conectados a PostgreSQL.
-- Verificación automática del esquema y la seguridad (134 casos) y de la API (161 casos).
+- Verificación automática del esquema y la seguridad (140 casos) y de la API (167 casos).
 - Prueba del esquema completo (35 tablas) contra PostgreSQL 17.10 instalado el 29/11.
 - Funciones de los reportes R-01 a R-04 en el esquema (`reporte_*`), con 13 comprobaciones nuevas.
 - Seguridad de la base: roles por módulo, cuentas `rv_app`/`rv_analista`/`rv_admin` y privilegios del sistema y de objetos (T09).
@@ -353,7 +356,6 @@ Hecho:
 
 Pendiente:
 
-- Procedimientos de los reportes R-05 a R-08 (R-01 a R-04 ya están en el esquema) y su conexión en la app.
 - Funcionalidades de valor agregado VA-03 y VA-04 (módulo de Axel).
 
 ## Problemas comunes
