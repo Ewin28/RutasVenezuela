@@ -1356,9 +1356,31 @@ try {
     assert("R-04: filtra por idioma",
       r04Filtrado.status === 200 && r04Filtrado.body?.data?.length === 1 &&
       r04Filtrado.body.data[0].idGuia === "G-003", JSON.stringify(r04Filtrado));
-    const r05 = await call("/api/reportes/r-05");
+    const r05 = await call(`/api/reportes/r-05?desde=${catalogoHoy}&hasta=${catalogoHoy}&comercio=J-41001010-1`);
+    assert("R-05: filtra por fecha y comercio y conserva el cupo por grupo",
+      r05.status === 200 && r05.body?.data?.some((fila) => fila.experiencia === "Paseo patrimonial por Caracas" && fila.cupo === 8) &&
+      r05.body.data.every((fila) => fila.comercio === "Café del Panteón" && fila.inicio <= catalogoHoy && fila.fin >= catalogoHoy), JSON.stringify(r05));
+    const r06 = await call("/api/reportes/r-06?tipo=Hito");
+    assert("R-06: agrega calificaciones, seguridad y comentarios de hitos",
+      r06.status === 200 && r06.body?.data?.length > 0 && r06.body.data.every((fila) =>
+        fila.tipo === "Hito" && fila.comentarios.length === fila.total && fila.seguridad >= 1), JSON.stringify(r06));
+    const periodoInvertido = await call(`/api/reportes/r-06?desde=${catalogoHoy}&hasta=${fecha(-1)}`);
+    assert("R-06: rechaza el período invertido", periodoInvertido.status === 400 &&
+      periodoInvertido.body?.error?.field === "desde");
+    const r07 = await call("/api/reportes/r-07?estado=fuera+de+servicio");
+    assert("R-07: lista paradas por estado con coordenadas y vía",
+      r07.status === 200 && r07.body?.data?.some((fila) => fila.codigo === "P-005" &&
+        typeof fila.latitud === "number" && fila.estadoVia === "cierre total por mantenimiento"), JSON.stringify(r07));
+    const r08 = await call(`/api/reportes/r-08?fecha=${catalogoHoy}&categoria=gastronom%C3%ADa`);
+    assert("R-08: muestra comercios y sus experiencias vigentes sin datos bancarios",
+      r08.status === 200 && r08.body?.data?.some((fila) => fila.comercio === "Café del Panteón" &&
+        fila.totalExperiencias > 0 && fila.horario && !("cuentaBancaria" in fila)), JSON.stringify(r08));
+    const catalogosComerciales = await call("/api/reportes/catalogos-comerciales");
+    assert("Reportes comerciales: carga comercios y categorías",
+      catalogosComerciales.status === 200 && catalogosComerciales.body?.data?.categorias.includes("gastronomía"));
+    const desconocido = await call("/api/reportes/r-99");
     assert("Reportes: un identificador desconocido responde 404",
-      r05.status === 404 && r05.body?.error?.code === "not_found", JSON.stringify(r05));
+      desconocido.status === 404 && desconocido.body?.error?.code === "not_found", JSON.stringify(desconocido));
 
     const observatorio = await call(`/api/observatorio?desde=${fecha(-6)}&hasta=${catalogoHoy}`);
     const datosObservatorio = observatorio.body?.data;
