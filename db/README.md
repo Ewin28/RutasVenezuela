@@ -111,8 +111,10 @@ para conservar la copia anterior. `npm run dev:local` inicializa la base nueva.
   muestra como vencida si pasó el día de visita. Solo se borran las canceladas.
 - Las pantallas de Comercial consumen la API. La selección del validador registra
   el actor del canje. La autenticación y los permisos por rol corresponden a T09.
-  La firma del código y la bitácora de intentos de VA-03
-  corresponden a tareas posteriores del plan.
+- VA-03: el trigger protege el identificador de emisión. La app firma el código y su
+  identificador con HMAC-SHA-256. La función `registrar_verificacion_credencial` inserta la
+  huella, la fecha y el resultado en `credencial_verificacion`. La semilla incluye un intento
+  de prueba. Para la demostración, emití un pase nuevo y pegalo en Comercial → Verificar credencial.
 
 La semilla deja `CR-DEMO-01` emitida para hoy, en la Plaza Bolívar de libre acceso.
 Sirve para probar el canje desde la ficha con cualquiera de los validadores registrados.
@@ -176,18 +178,18 @@ Los roles de grupo agrupan permisos por módulo y las cuentas de acceso los here
 
 | Rol de grupo | Privilegios sobre objetos |
 | --- | --- |
-| `rv_lectura` | `SELECT` en las 35 tablas. |
+| `rv_lectura` | Lectura de tablas operativas con permisos por columna en `usuario` y `comercio`. |
 | `rv_territorio` | `INSERT`, `UPDATE`, `DELETE` en `estado`, `municipio` y `parroquia`. |
 | `rv_patrimonio` | DML en `categoria`, `hito`, `hito_categoria`, `hito_horario`, `evento` y `punto_anclaje`. |
 | `rv_movilidad` | DML en `via`, `via_modo_permitido`, `parada` y `parada_cercana_hito`. |
-| `rv_actores` | DML en las nueve relaciones de actores, de `visitante` a `usuario`. |
+| `rv_actores` | DML en las nueve relaciones de actores, de `visitante` a `usuario`, y lectura de la cuenta bancaria de `comercio`. |
 | `rv_rutas` | DML en `ruta`, `ruta_categoria`, `ruta_guia`, `ruta_via`, `dinamica_preferencia_transporte` y `ruta_punto`. |
-| `rv_comercial` | DML en `experiencia`, `experiencia_incluye_hito` y `credencial`. |
+| `rv_comercial` | DML en `experiencia`, `experiencia_incluye_hito` y `credencial`. Ejecuta `registrar_verificacion_credencial`. |
 | `rv_monitoreo` | DML en `incidencia`, `recorrido` y `visita`. |
 | `rv_comunidad` | DML en `evaluacion`. |
 | `rv_reporte` | Hereda `rv_lectura` y ejecuta las funciones `reporte_*`. |
 | `rv_operador` | Los ocho módulos y `rv_reporte`. |
-| `rv_administrador` | `rv_operador` y `TRUNCATE` en todas las tablas. |
+| `rv_administrador` | `rv_operador` y `TRUNCATE` en todas las tablas y lectura de `credencial_verificacion`. |
 
 | Cuenta | Hereda | Uso |
 | --- | --- | --- |
@@ -198,7 +200,7 @@ Los roles de grupo agrupan permisos por módulo y las cuentas de acceso los here
 Privilegios del sistema: `CONNECT` solo para las tres cuentas —se revoca de `PUBLIC`— y
 `USAGE` sobre `public` sin `CREATE`. Ninguna cuenta es superusuario ni puede crear bases,
 roles u objetos. Sobre los objetos, cada módulo escribe solo sus tablas; `rv_reporte` ejecuta
-las cuatro funciones de reporte, cada procedimiento de negocio se otorga al módulo que lo
+las ocho funciones de reporte, cada procedimiento de negocio se otorga al módulo que lo
 invoca y `EXECUTE` se revoca de `PUBLIC`. Los procedimientos de negocio son `SECURITY DEFINER`
 con `search_path = public, pg_temp`, así el cuerpo se ejecuta con los privilegios del dueño y
 no depende de los permisos del llamador.
@@ -219,7 +221,7 @@ Ajustá el puerto al de tu instalación. `04_seguridad.sql` se puede aplicar má
 que cada restricción acepte lo válido y rechace lo inválido, incluidos los privilegios:
 
 ```bash
-npm run db:check     # 140 comprobaciones sobre el esquema y la seguridad
+npm run db:check     # 145 comprobaciones sobre el esquema y la seguridad
 npm run api:check    # 135 comprobaciones de la API contra Next + PGlite
 ```
 

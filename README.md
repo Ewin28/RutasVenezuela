@@ -109,6 +109,15 @@ Ajustá el puerto al de tu instalación (5432 es el valor por defecto) y cambiá
 de demostración en un despliegue real. Las tres cuentas están detalladas en
 [`db/README.md`](db/README.md#seguridad-roles-cuentas-y-privilegios-t09).
 
+Generá una clave privada y guardala en `.env.local` como `CREDENCIAL_FIRMA_CLAVE`:
+
+```bash
+node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+Conservá esa clave entre reinicios para poder verificar los pases emitidos.
+`npm run dev:local` prepara su propia clave en `.pglite/rv-firma.key`.
+
 4. Arrancá el front:
 
 ```bash
@@ -141,8 +150,8 @@ npm start
 | `npm run build` | Build de producción y prerender de las pantallas. | — |
 | `npm start` | Sirve el build de producción. | `npm run build` antes. |
 | `npm run typecheck` | TypeScript estricto sin emitir archivos. | — |
-| `npm run db:check` | Aplica los cuatro SQL en PGlite y prueba cada restricción (140 casos). | — |
-| `npm run api:check` | Levanta PGlite + `next start` y ejerce la API (167 casos). | `npm run build` antes. |
+| `npm run db:check` | Aplica los cuatro SQL en PGlite y prueba cada restricción (145 casos). | — |
+| `npm run api:check` | Levanta PGlite + `next start` y ejerce la API (173 casos). | `npm run build` antes. |
 
 ## Pantallas
 
@@ -163,7 +172,8 @@ npm start
 | `/rutas` | 3.2 Ruta turística | Persiste en PostgreSQL e incluye itinerarios ordenados, categorías, vías y guías. |
 | `/monitoreo/incidencias` | 3.3 Incidencia | Guarda reportes, confirmaciones, prórrogas y cierres. |
 | `/comercial/experiencias` | Experiencias promocionales | Persiste en PostgreSQL y enlaza rutas, guías, comercios e hitos. |
-| `/comercial/credenciales` | 3.4 Credencial digital | Persiste emisión, edición, cancelación y canje en PostgreSQL. |
+| `/comercial/credenciales` | 3.4 Credencial digital | Emite códigos firmados y guarda edición, cancelación y canje en PostgreSQL. |
+| `/comercial/verificar` | VA-03 Verificación de credencial | Comprueba formato, firma y estado. Registra cada intento en la bitácora. |
 | `/comunidad/evaluaciones` | 3.5 Evaluación | Guarda evaluaciones y su actividad verificable. |
 | `/reportes/r-01` | 3.6 Afluencia por ruta | **Persiste en PostgreSQL**: función `reporte_afluencia_ruta`, gráfico de barras y export CSV. |
 | `/reportes/r-02` | 3.7 Incidencias por zona | **Persiste en PostgreSQL**: función `reporte_incidencias_zona`, mapa de calor y export CSV. |
@@ -299,7 +309,7 @@ regla del ERE que lo origina.
 Los scripts se aplican siempre en este orden: `01_drop.sql` → `02_schema.sql` →
 `03_seed.sql` → `04_seguridad.sql`. El detalle de cada tabla y restricción está en [`db/README.md`](db/README.md).
 
-El esquema actual incluye 35 tablas de territorio, patrimonio, movilidad, actores, rutas, comercial, monitoreo y comunidad.
+El esquema actual incluye 36 tablas de territorio, patrimonio, movilidad, actores, rutas, comercial, monitoreo y comunidad.
 El detalle está en [`db/README.md`](db/README.md).
 
 Restricciones implementadas: R01–R05, R07–R09, R16–R20, T09–T11, T19 y M01–M05,
@@ -328,9 +338,9 @@ crear objetos. El detalle y la matriz de permisos están en
 
 ```bash
 npm run typecheck     # TypeScript estricto
-npm run db:check      # 140/140 comprobaciones del esquema y la seguridad
+npm run db:check      # 145/145 comprobaciones del esquema y la seguridad
 npm run build         # build de producción
-npm run api:check     # 167/167 casos de la API (requiere el build anterior)
+npm run api:check     # 173/173 casos de la API (requiere el build anterior)
 ```
 
 `db:check` y `api:check` usan PGlite, el mismo motor PostgreSQL compilado a WebAssembly.
@@ -346,7 +356,7 @@ Hecho:
 - Pantallas de los módulos 3.1–3.5 y reportes 3.6–3.8.
 - Esquema PostgreSQL de territorio, patrimonio, movilidad, actores, rutas, comercial, monitoreo y comunidad, con sus restricciones.
 - Hitos, Rutas, Experiencias, Credenciales, Incidencias, Evaluaciones, Territorio, Movilidad, Actores y Patrimonio conectados a PostgreSQL.
-- Verificación automática del esquema y la seguridad (140 casos) y de la API (167 casos).
+- Verificación automática del esquema y la seguridad (145 casos) y de la API (173 casos).
 - Prueba del esquema completo (35 tablas) contra PostgreSQL 17.10 instalado el 29/11.
 - Funciones de los reportes R-01 a R-04 en el esquema (`reporte_*`), con 13 comprobaciones nuevas.
 - Seguridad de la base: roles por módulo, cuentas `rv_app`/`rv_analista`/`rv_admin` y privilegios del sistema y de objetos (T09).
@@ -354,9 +364,12 @@ Hecho:
 - Reportes R-01 a R-04 conectados a las funciones de PostgreSQL, con filtros, gráficos, paginado, búsqueda, orden y export CSV.
 - Búsqueda avanzada VA-01 y observatorio de estadísticas VA-06 con sus endpoints y pantallas.
 
+- VA-03: emisión de códigos firmados, verificador y bitácora de intentos.
+- Reportes R-05 a R-08 con funciones de PostgreSQL, filtros y CSV.
+
 Pendiente:
 
-- Funcionalidades de valor agregado VA-03 y VA-04 (módulo de Axel).
+- VA-04, verificación guiada del recorrido e historial del visitante (módulo de Axel).
 
 ## Problemas comunes
 
