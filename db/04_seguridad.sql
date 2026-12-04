@@ -17,7 +17,7 @@
 --     rv_analista  rv_reporte        solo lectura y reportes
 --     rv_admin     rv_administrador  mantenimiento
 --
--- Las contraseñas son de demostración; cámbialas en un despliegue real.
+-- Solo las cuentas nuevas reciben contraseñas de demostración.
 -- ============================================================================
 
 SET client_encoding = 'UTF8';
@@ -47,17 +47,12 @@ BEGIN
   FOREACH nombre IN ARRAY ARRAY['rv_app', 'rv_analista', 'rv_admin'] LOOP
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = nombre) THEN
       EXECUTE format(
-        'CREATE ROLE %I LOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS',
-        nombre);
+        'CREATE ROLE %I LOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD %L',
+        nombre, nombre || '_demo');
     END IF;
   END LOOP;
 END;
 $$;
-
--- Repetir el script no cambia el propietario ni los privilegios de las cuentas.
-ALTER ROLE rv_app PASSWORD 'rv_app_demo';
-ALTER ROLE rv_analista PASSWORD 'rv_analista_demo';
-ALTER ROLE rv_admin PASSWORD 'rv_admin_demo';
 
 -- 3. Privilegios del sistema -------------------------------------------------
 -- Solo las cuentas del proyecto se conectan a la base y usan el esquema.

@@ -11,7 +11,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Stars } from "@/components/ui/Stars";
 import { DIAS, ESTADOS_HITO } from "@/lib/data/hitos";
 import { nextId } from "@/lib/id";
-import type { Hito } from "@/lib/types";
+import type { Hito, Horario } from "@/lib/types";
 import { useCatalogos } from "@/lib/useCatalogos";
 import { useHitos } from "@/lib/useHitos";
 import { useForm } from "@/lib/useRows";
@@ -170,6 +170,39 @@ export default function HitosPage() {
     setEditingId(hito.id);
     setSelected(null);
   }
+
+  const columnasHorario: Column<Horario>[] = [
+    {
+      key: "dia",
+      header: "Día",
+      value: (horario) => horario.dia,
+      cell: (horario) => (
+        <SelectInput aria-label="Día" className="h-7 text-[11px]" value={horario.dia}
+          onChange={(event) => patchHorario(horario.id, { dia: event.target.value })}>
+          {DIAS.map((dia) => <option key={dia} value={dia}>{dia}</option>)}
+        </SelectInput>
+      ),
+    },
+    ...(["apertura", "cierre"] as const).map((campo): Column<Horario> => {
+      const label = campo === "apertura" ? "Apertura" : "Cierre";
+      return {
+        key: campo,
+        header: label,
+        value: (horario) => horario[campo],
+        cell: (horario) => (
+          <TextInput aria-label={label} type="time" className="h-7 text-[11px]"
+            value={horario[campo]} onChange={(event) => patchHorario(horario.id, { [campo]: event.target.value })} />
+        ),
+      };
+    }),
+    {
+      key: "acciones",
+      header: "Acciones",
+      sortable: false,
+      value: () => "",
+      cell: (horario) => <ActionButton tone="danger" onClick={() => removeHorario(horario.id)}>Quitar</ActionButton>,
+    },
+  ];
 
   const columns: Column<Hito>[] = [
     { key: "nombre", header: "Nombre", value: (hito) => hito.nombre },
@@ -365,68 +398,14 @@ export default function HitosPage() {
 
               <Field label="Horario (día, apertura, cierre)">
                 {form.values.horarios.length > 0 ? (
-                  <table className="w-full text-[11px]">
-                    <thead>
-                      <tr className="text-[9px] uppercase tracking-[0.08em] text-muted">
-                        <th className="pb-1 text-left font-semibold">Día</th>
-                        <th className="pb-1 text-left font-semibold">Apertura</th>
-                        <th className="pb-1 text-left font-semibold">Cierre</th>
-                        <th />
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {form.values.horarios.map((horario) => (
-                        <tr key={horario.id}>
-                          <td className="pr-1">
-                            <SelectInput
-                              aria-label="Día"
-                              className="h-7 text-[11px]"
-                              value={horario.dia}
-                              onChange={(event) =>
-                                patchHorario(horario.id, { dia: event.target.value })
-                              }
-                            >
-                              {DIAS.map((dia) => (
-                                <option key={dia} value={dia}>
-                                  {dia}
-                                </option>
-                              ))}
-                            </SelectInput>
-                          </td>
-                          <td className="pr-1">
-                            <TextInput
-                              aria-label="Apertura"
-                              type="time"
-                              className="h-7 text-[11px]"
-                              value={horario.apertura}
-                              onChange={(event) =>
-                                patchHorario(horario.id, { apertura: event.target.value })
-                              }
-                            />
-                          </td>
-                          <td className="pr-1">
-                            <TextInput
-                              aria-label="Cierre"
-                              type="time"
-                              className="h-7 text-[11px]"
-                              value={horario.cierre}
-                              onChange={(event) =>
-                                patchHorario(horario.id, { cierre: event.target.value })
-                              }
-                            />
-                          </td>
-                          <td>
-                            <ActionButton
-                              tone="danger"
-                              onClick={() => removeHorario(horario.id)}
-                            >
-                              Quitar
-                            </ActionButton>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                  <DataTable
+                    columns={columnasHorario}
+                    rows={form.values.horarios}
+                    rowKey={(horario) => horario.id}
+                    searchText={(horario) => `${horario.dia} ${horario.apertura} ${horario.cierre}`}
+                    searchPlaceholder="Buscar en horarios"
+                    pageSize={5}
+                  />
                 ) : null}
                 <Button
                   type="button"

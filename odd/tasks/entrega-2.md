@@ -56,7 +56,7 @@ y el enlace al repositorio dentro del plazo.
 | T09 | Seguridad: roles, cuentas y privilegios; seed completo | S3 | Edwin, Axel | 01/12 | hecho - `db/04_seguridad.sql`; `db:check` 134/134 |
 | T10 | API y pantallas por módulo, con paginado, búsqueda y orden | S1, S6 | Edwin, Axel | 01–05/12 | hecho — Territorio, Movilidad, Actores y Patrimonio con API y pantalla; `api:check` 135/135 |
 | T11 | Reportes en la app y funcionalidades VA-01, VA-03, VA-04 y VA-06 | S1 | Edwin, Axel | 02–04/12 | hecho — R-01 a R-08 y VA-01, VA-03, VA-04 y VA-06 implementados; API 190/190 en PostgreSQL 17.12 |
-| T12 | README final, verificación y correo de entrega | S2, S9 | Edwin | 06/12 | hecho — README con pasos, ambiente único y SGBD; verificación completa; correo preparado para que lo envíe el grupo antes del 7/12 |
+| T12 | README final, verificación y correo de entrega | S2, S9 | Edwin | 06/12 | README y reinstalación verificados. Quedan confirmar acceso de Marlene, completar grupo y NRC en el asunto y enviar antes del 7/12. |
 
 ## Cierre de la segunda entrega (2–7 de diciembre)
 
@@ -256,3 +256,12 @@ los resultados en la bitácora. En SQL, explicar el trigger que protege el ident
 la función que inserta la auditoría y el procedimiento `canjear_credencial` que cambia
 el estado. Pasaron 145 pruebas SQL y 173 de API en PGlite. Queda la instalación final
 sobre PostgreSQL 17 para el sábado.
+
+L18 — Revisión contra el mensaje de Marlene. El formulario de Hitos era la única tabla
+sin búsqueda, orden y paginado. Ya usa el componente de tablas del resto de la web.
+Se reinstaló el proyecto dos veces en una base de prueba de PostgreSQL 17.12 con la
+base de defensa en el mismo servidor. Las cuentas, contraseñas y la base de defensa
+se conservaron. Se comprobaron 37 tablas con datos de prueba, 149 casos de base de
+datos y 190 de API. Los reportes R-01 a R-08 están integrados a la aplicación. El
+equipo aún debe confirmar que Marlene puede abrir el repositorio y enviar el enlace
+con el asunto y los datos que ella pidió.

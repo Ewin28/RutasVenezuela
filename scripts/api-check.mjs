@@ -109,8 +109,8 @@ const hitoBase = {
 
 const localUrl = process.env.RUTAS_API_CHECK_LOCAL_URL;
 const local = localUrl ? new URL(localUrl) : null;
-if (local && (local.hostname !== "127.0.0.1" || local.pathname !== "/rutasvenezuela_api_check")) {
-  throw new Error("La prueba local solo admite la base vacía rutasvenezuela_api_check en 127.0.0.1.");
+if (local && (local.hostname !== "127.0.0.1" || !/^\/rutasvenezuela_api_check(?:_[a-z0-9]+)?$/.test(local.pathname))) {
+  throw new Error("Usá una base vacía en 127.0.0.1 llamada rutasvenezuela_api_check, con un sufijo opcional.");
 }
 
 async function crearMotor() {
@@ -157,8 +157,7 @@ let next;
 let salidaNext = "";
 
 try {
-  const scripts = ["02_schema.sql", "03_seed.sql", "04_seguridad.sql"];
-  if (!local) scripts.unshift("01_drop.sql");
+  const scripts = ["01_drop.sql", "02_schema.sql", "03_seed.sql", "04_seguridad.sql"];
   for (const archivo of scripts) {
     await db.exec(await readFile(path.join(root, "db", archivo), "utf8"));
   }

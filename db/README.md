@@ -10,10 +10,10 @@ Se aplican en este orden:
 
 | Archivo | Contenido |
 | --- | --- |
-| `01_drop.sql` | Borra las tablas en orden inverso de dependencias. |
+| `01_drop.sql` | Borra los objetos del proyecto en la base seleccionada. Conserva las cuentas y los roles del clúster. |
 | `02_schema.sql` | Crea las tablas, claves, `CHECK`, índices y triggers. |
 | `03_seed.sql` | Datos de prueba en una sola transacción. |
-| `04_seguridad.sql` | Roles, cuentas y privilegios del gestor. |
+| `04_seguridad.sql` | Crea los roles y cuentas que falten y otorga privilegios a la base. Conserva las contraseñas de cuentas existentes. |
 
 ```bash
 createdb -U postgres rutasvenezuela
@@ -234,7 +234,7 @@ Ajustá el puerto al de tu instalación. `04_seguridad.sql` se puede aplicar má
 que cada restricción acepte lo válido y rechace lo inválido, incluidos los privilegios:
 
 ```bash
-npm run db:check     # 148 comprobaciones sobre el esquema y la seguridad
+npm run db:check     # 149 comprobaciones sobre el esquema y la seguridad
 npm run api:check    # 135 comprobaciones de la API contra Next + PGlite
 ```
 

@@ -29,9 +29,9 @@ mismo proceso y PostgreSQL como base de datos con SQL escrito a mano.
 
 Decisiones de fondo:
 
-- **Sin ORM.** Las 46 restricciones del ERE viven en la base con `CHECK`, `UNIQUE`, claves
-  foráneas compuestas, triggers y, más adelante, procedimientos y roles. Un ORM escondería
-  justo lo que evalúa la cátedra.
+- **Reglas en PostgreSQL.** El esquema usa `CHECK`, `UNIQUE`, claves foráneas compuestas,
+  triggers, funciones y procedimientos almacenados en SQL y PL/pgSQL. Los roles del
+  gestor controlan el acceso a los objetos.
 - **Una sola app.** El front y la API comparten proceso, que es lo que pide un trabajo local.
 - **Capa de datos aislada.** Los componentes no hablan SQL: llaman a `src/lib/*` y a la API.
 
@@ -105,7 +105,7 @@ menor privilegio que crea `04_seguridad.sql`:
 DATABASE_URL=postgresql://rv_app:rv_app_demo@localhost:5432/rutasvenezuela
 ```
 
-Ajustá el puerto al de tu instalación (5432 es el valor por defecto) y cambiá la contraseña
+Ajustá el puerto al de tu instalación (5432 es el valor por defecto). Si la cuenta ya existía, usá su contraseña actual. Cambiá la contraseña
 de demostración en un despliegue real. Las tres cuentas están detalladas en
 [`db/README.md`](db/README.md#seguridad-roles-cuentas-y-privilegios-t09).
 
@@ -150,7 +150,7 @@ npm start
 | `npm run build` | Build de producción y prerender de las pantallas. | — |
 | `npm start` | Sirve el build de producción. | `npm run build` antes. |
 | `npm run typecheck` | TypeScript estricto sin emitir archivos. | — |
-| `npm run db:check` | Aplica los cuatro SQL en PGlite y prueba cada restricción (148 casos). | — |
+| `npm run db:check` | Aplica los cuatro SQL en PGlite y prueba cada restricción (149 casos). | — |
 | `npm run api:check` | Levanta PGlite + `next start` y ejerce la API (190 casos). | `npm run build` antes. |
 
 ## Pantallas
@@ -306,10 +306,10 @@ regla del ERE que lo origina.
 
 ## Base de datos
 
-Los scripts se aplican siempre en este orden: `01_drop.sql` → `02_schema.sql` →
+Para preparar o reiniciar la base de prueba, los scripts se aplican en este orden: `01_drop.sql` → `02_schema.sql` →
 `03_seed.sql` → `04_seguridad.sql`. El detalle de cada tabla y restricción está en [`db/README.md`](db/README.md).
 
-El esquema actual incluye 36 tablas de territorio, patrimonio, movilidad, actores, rutas, comercial, monitoreo y comunidad.
+El reinicio borra los objetos y datos del proyecto solo de la base indicada. Conserva las cuentas y los roles del gestor. El esquema actual incluye 37 tablas de territorio, patrimonio, movilidad, actores, rutas, comercial, monitoreo y comunidad.
 El detalle está en [`db/README.md`](db/README.md).
 
 Restricciones implementadas: R01–R05, R07–R09, R16–R20, T09–T11, T19 y M01–M05,
@@ -338,7 +338,7 @@ crear objetos. El detalle y la matriz de permisos están en
 
 ```bash
 npm run typecheck     # TypeScript estricto
-npm run db:check      # 148/148 comprobaciones del esquema y la seguridad
+npm run db:check      # 149/149 comprobaciones del esquema y la seguridad
 npm run build         # build de producción
 npm run api:check     # 190/190 casos de la API (requiere el build anterior)
 ```
@@ -357,7 +357,7 @@ La suite de API también pasó sobre PostgreSQL 17.12 con la cuenta `rv_app`. Pa
 repetirla, creá una base vacía llamada `rutasvenezuela_api_check` en el PostgreSQL
 local de práctica (`127.0.0.1`), asigná a `RUTAS_API_CHECK_LOCAL_URL` su URL de
 conexión administrativa y ejecutá `npm run api:check`. La prueba prepara el esquema
-y los roles de demostración mediante los scripts 02–04 y deja los datos para inspección.
+y los permisos de demostración mediante los cuatro scripts y deja los datos para inspección.
 
 ## Estado de la entrega
 
@@ -367,7 +367,7 @@ Hecho:
 - Pantallas de los módulos 3.1–3.5 y reportes 3.6–3.8.
 - Esquema PostgreSQL de territorio, patrimonio, movilidad, actores, rutas, comercial, monitoreo y comunidad, con sus restricciones.
 - Hitos, Rutas, Experiencias, Credenciales, Incidencias, Evaluaciones, Territorio, Movilidad, Actores y Patrimonio conectados a PostgreSQL.
-- Verificación automática del esquema y la seguridad (148 casos) y de la API (190 casos).
+- Verificación automática del esquema y la seguridad (149 casos) y de la API (190 casos).
 - Prueba del esquema completo (35 tablas) contra PostgreSQL 17.10 instalado el 29/11.
 - Funciones de los reportes R-01 a R-04 en el esquema (`reporte_*`), con 13 comprobaciones nuevas.
 - Seguridad de la base: roles por módulo, cuentas `rv_app`/`rv_analista`/`rv_admin` y privilegios del sistema y de objetos (T09).

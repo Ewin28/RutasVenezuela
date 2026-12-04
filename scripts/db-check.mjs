@@ -1057,6 +1057,23 @@ await expectCount("VA-04: el operador sigue creando recorridos manuales y no pue
     AND NOT has_table_privilege('rv_app','recorrido_hito','UPDATE')
     AND has_function_privilege('rv_app','cerrar_recorrido_guiado(text,timestamp,text,uuid)','EXECUTE'))::int`, 1);
 
+const { rows: cuentasAntes } = await db.query(`
+  SELECT rolname, oid::int AS id FROM pg_roles
+  WHERE rolname IN ('rv_app','rv_analista','rv_admin') ORDER BY rolname`);
+for (const file of scripts) {
+  await db.exec(await readFile(path.join(root, "db", file), "utf8"));
+}
+const { rows: cuentasDespues } = await db.query(`
+  SELECT rolname, oid::int AS id FROM pg_roles
+  WHERE rolname IN ('rv_app','rv_analista','rv_admin') ORDER BY rolname`);
+const nombreReinicio = "reinicio: los cuatro scripts conservan las cuentas y recrean los datos";
+const { rows: [reinicio] } = await db.query("SELECT count(*)::int AS hitos FROM hito");
+if (JSON.stringify(cuentasAntes) === JSON.stringify(cuentasDespues) && reinicio.hitos === 8) {
+  pass(nombreReinicio);
+} else {
+  fail(nombreReinicio, "cambió la identidad de una cuenta o faltan hitos de prueba");
+}
+
 await db.close();
 
 const failed = results.filter((result) => !result.ok);
