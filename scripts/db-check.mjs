@@ -93,6 +93,19 @@ for (const file of scripts) {
 }
 pass(`scripts aplicados en orden (${scripts.join(", ")})`);
 
+const { rows: tablasSemilla } = await db.query(
+  "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
+);
+const tablasVacias = [];
+for (const { tablename } of tablasSemilla) {
+  const tabla = '"' + tablename.replaceAll('"', '""') + '"';
+  const { rows } = await db.query(`SELECT EXISTS (SELECT FROM public.${tabla}) AS tiene_datos`);
+  if (!rows[0].tiene_datos) tablasVacias.push(tablename);
+}
+const coberturaSemilla = "semilla: todas las tablas tienen datos de prueba";
+if (tablasVacias.length) fail(coberturaSemilla, `faltan filas en ${tablasVacias.join(", ")}`);
+else pass(coberturaSemilla);
+
 await expectCount("semilla: 8 hitos", "SELECT count(*) FROM hito", 8);
 await expectCount("semilla: 6 categorías", "SELECT count(*) FROM categoria", 6);
 await expectCount("semilla: 6 horarios", "SELECT count(*) FROM hito_horario", 6);
