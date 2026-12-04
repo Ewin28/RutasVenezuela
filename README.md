@@ -377,9 +377,6 @@ Hecho:
 
 - VA-03: emisión de códigos firmados, verificador y bitácora de intentos.
 - Reportes R-05 a R-08 con funciones de PostgreSQL, filtros y CSV.
-
-Implementado para la defensa:
-
 - VA-04, verificación guiada del recorrido (`/monitoreo/recorridos`) e historial del visitante
   (`/comunidad/historial`).
 

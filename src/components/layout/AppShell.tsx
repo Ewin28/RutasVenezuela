@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cx } from "@/lib/cx";
-import { NAV, PENDING, findNavLocation } from "@/lib/nav";
+import { NAV, findNavLocation } from "@/lib/nav";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -73,17 +73,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </ul>
               </div>
             ))}
-
-            <div className="border-t border-line pt-3">
-              <p className="px-2 text-[9px] font-semibold uppercase tracking-[0.14em] text-muted-soft">
-                Pendiente
-              </p>
-              <ul className="mt-1 space-y-0.5 px-2 text-[10.5px] leading-snug text-muted-soft">
-                {PENDING.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-            </div>
           </nav>
         </aside>
 

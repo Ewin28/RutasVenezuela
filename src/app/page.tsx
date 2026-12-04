@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Card, Panel } from "@/components/ui/Card";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { NAV, PENDING } from "@/lib/nav";
+import { NAV } from "@/lib/nav";
 
 export default function HomePage() {
   return (
@@ -36,19 +36,9 @@ export default function HomePage() {
         </Card>
 
         <Card className="p-4">
-          <Panel label="Pendiente de la Entrega 2">
-            <ul className="space-y-1.5 text-[11.5px] leading-snug text-ink-soft">
-              {PENDING.map((item) => (
-                <li key={item} className="flex gap-2">
-                  <span aria-hidden className="text-muted-soft">
-                    ·
-                  </span>
-                  {item}
-                </li>
-              ))}
-            </ul>
-            <p className="mt-3 border-t border-line pt-2 text-[10.5px] leading-relaxed text-muted">
-              Las 46 restricciones del ERE se implementan en la base con CHECK, UNIQUE,
+          <Panel label="Reglas de la base de datos">
+            <p className="text-[10.5px] leading-relaxed text-muted">
+              Las restricciones del ERE se comprueban en la base con CHECK, UNIQUE,
               FOREIGN KEY, triggers y procedimientos; la interfaz solo captura y muestra
               datos.
             </p>

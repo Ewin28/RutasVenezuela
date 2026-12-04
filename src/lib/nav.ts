@@ -75,10 +75,6 @@ export const NAV: NavSection[] = [
   },
 ];
 
-export const PENDING: string[] = [
-  "Valor agregado: VA-04",
-];
-
 export function findNavLocation(pathname: string) {
   for (const section of NAV) {
     for (const item of section.items) {
