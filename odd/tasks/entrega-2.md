@@ -55,7 +55,7 @@ y el enlace al repositorio dentro del plazo.
 | T08 | Funciones de los reportes R-01 a R-08 | S3 | Edwin, Axel | 02/12 | hecho — Edwin: R-01 a R-04; Axel: R-05 a R-08; db:check 140/140 |
 | T09 | Seguridad: roles, cuentas y privilegios; seed completo | S3 | Edwin, Axel | 01/12 | hecho - `db/04_seguridad.sql`; `db:check` 134/134 |
 | T10 | API y pantallas por módulo, con paginado, búsqueda y orden | S1, S6 | Edwin, Axel | 01–05/12 | hecho — Territorio, Movilidad, Actores y Patrimonio con API y pantalla; `api:check` 135/135 |
-| T11 | Reportes en la app y funcionalidades VA-01, VA-03, VA-04 y VA-06 | S1 | Edwin, Axel | 02–04/12 | parcial — R-01 a R-08, VA-01, VA-03 y VA-06 implementados; VA-04 pendiente |
+| T11 | Reportes en la app y funcionalidades VA-01, VA-03, VA-04 y VA-06 | S1 | Edwin, Axel | 02–04/12 | hecho — R-01 a R-08 y VA-01, VA-03, VA-04 y VA-06 implementados; API 190/190 en PostgreSQL 17.12 |
 | T12 | README final, verificación y correo de entrega | S2, S9 | Edwin | 06/12 | hecho — README con pasos, ambiente único y SGBD; verificación completa; correo preparado para que lo envíe el grupo antes del 7/12 |
 
 ## Cierre de la segunda entrega (2–7 de diciembre)

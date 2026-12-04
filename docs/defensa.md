@@ -32,6 +32,19 @@ El código `CR-DEMO-01` queda emitido para el día de ejecución de la semilla.
 Si hoy ya aparece vencido, emití un pase para el día del ensayo desde Comercial.
 La práctica de `CALL` del archivo SQL usa `ROLLBACK` para poder repetir el canje.
 
+## Demostrar el recorrido guiado
+
+1. En **Comercial → Credenciales**, emití un pase para hoy al visitante con documento
+   **V-23456789**, para **Plaza Bolívar**. Copiá el código firmado.
+2. En **Monitoreo → Verificar recorrido**, elegí al mismo visitante y un guía u operador
+   institucional. Abrí el recorrido **Centro Histórico de Caracas** que viene en
+   la semilla, con la primera visita marcada y la duración mínima cumplida.
+3. Registrá los hitos restantes, pegá el código y cerrá. Publicá una evaluación de
+   la ruta. En **Comunidad → Historial del visitante**, pegá el mismo pase y buscá
+   el cierre y la evaluación.
+4. Si te piden probar el mínimo, iniciá otro recorrido, marcá sus hitos y presentá
+   una credencial válida. La base debe rechazar el cierre anticipado.
+
 ## Preguntas para practicar
 
 - ¿Qué regla impide que una parada del itinerario apunte simultáneamente a un hito?

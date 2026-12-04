@@ -150,8 +150,8 @@ npm start
 | `npm run build` | Build de producción y prerender de las pantallas. | — |
 | `npm start` | Sirve el build de producción. | `npm run build` antes. |
 | `npm run typecheck` | TypeScript estricto sin emitir archivos. | — |
-| `npm run db:check` | Aplica los cuatro SQL en PGlite y prueba cada restricción (146 casos). | — |
-| `npm run api:check` | Levanta PGlite + `next start` y ejerce la API (173 casos). | `npm run build` antes. |
+| `npm run db:check` | Aplica los cuatro SQL en PGlite y prueba cada restricción (148 casos). | — |
+| `npm run api:check` | Levanta PGlite + `next start` y ejerce la API (190 casos). | `npm run build` antes. |
 
 ## Pantallas
 
@@ -338,9 +338,9 @@ crear objetos. El detalle y la matriz de permisos están en
 
 ```bash
 npm run typecheck     # TypeScript estricto
-npm run db:check      # 146/146 comprobaciones del esquema y la seguridad
+npm run db:check      # 148/148 comprobaciones del esquema y la seguridad
 npm run build         # build de producción
-npm run api:check     # 173/173 casos de la API (requiere el build anterior)
+npm run api:check     # 190/190 casos de la API (requiere el build anterior)
 ```
 
 `db:check` y `api:check` usan PGlite, el mismo motor PostgreSQL compilado a WebAssembly.
@@ -353,7 +353,13 @@ de ensayo. Las 36 tablas tenían datos, la web y la API leyeron el servidor loca
 se comprobó el canje con `rv_app` y el bloqueo de lectura de hashes con `rv_analista`.
 Para practicar con pgAdmin, consultar el [guion de defensa](docs/defensa.md).
 
-## Estado y pendientes
+La suite de API también pasó sobre PostgreSQL 17.12 con la cuenta `rv_app`. Para
+repetirla, creá una base vacía llamada `rutasvenezuela_api_check` en el PostgreSQL
+local de práctica (`127.0.0.1`), asigná a `RUTAS_API_CHECK_LOCAL_URL` su URL de
+conexión administrativa y ejecutá `npm run api:check`. La prueba prepara el esquema
+y los roles de demostración mediante los scripts 02–04 y deja los datos para inspección.
+
+## Estado de la entrega
 
 Hecho:
 
@@ -361,7 +367,7 @@ Hecho:
 - Pantallas de los módulos 3.1–3.5 y reportes 3.6–3.8.
 - Esquema PostgreSQL de territorio, patrimonio, movilidad, actores, rutas, comercial, monitoreo y comunidad, con sus restricciones.
 - Hitos, Rutas, Experiencias, Credenciales, Incidencias, Evaluaciones, Territorio, Movilidad, Actores y Patrimonio conectados a PostgreSQL.
-- Verificación automática del esquema y la seguridad (146 casos) y de la API (173 casos).
+- Verificación automática del esquema y la seguridad (148 casos) y de la API (190 casos).
 - Prueba del esquema completo (35 tablas) contra PostgreSQL 17.10 instalado el 29/11.
 - Funciones de los reportes R-01 a R-04 en el esquema (`reporte_*`), con 13 comprobaciones nuevas.
 - Seguridad de la base: roles por módulo, cuentas `rv_app`/`rv_analista`/`rv_admin` y privilegios del sistema y de objetos (T09).
@@ -372,9 +378,10 @@ Hecho:
 - VA-03: emisión de códigos firmados, verificador y bitácora de intentos.
 - Reportes R-05 a R-08 con funciones de PostgreSQL, filtros y CSV.
 
-Pendiente:
+Implementado para la defensa:
 
-- VA-04, verificación guiada del recorrido e historial del visitante (módulo de Axel).
+- VA-04, verificación guiada del recorrido (`/monitoreo/recorridos`) e historial del visitante
+  (`/comunidad/historial`).
 
 ## Problemas comunes
 

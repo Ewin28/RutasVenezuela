@@ -138,8 +138,21 @@ Sirve para probar el canje desde la ficha con cualquiera de los validadores regi
   (R06), a partir de las evaluaciones guardadas.
 - La interfaz usa catálogos para escoger al reportante, la institución y el
   visitante. Autenticar a esos actores y limitar quién puede registrar actividad,
-  editar o borrar es parte de la tarea de seguridad. VA-04, con verificación
-  por credencial, e informes con datos reales corresponden a sus propias tareas.
+  editar o borrar es parte de la tarea de seguridad.
+
+### VA-04 · Verificación guiada e historial
+
+- `iniciar_recorrido_guiado` copia a `recorrido_hito` los hitos, su orden y la duración
+  estimada de la ruta como mínimo. Las paradas de transporte no requieren marca.
+- `marcar_hito_recorrido` registra cada hito en orden con la fecha del servidor
+  y el usuario de guía o institución elegido por el operador.
+- `cerrar_recorrido_guiado` exige todos los hitos y el mínimo transcurrido. La API
+  verifica la firma y registra el intento en la bitácora de VA-03. PostgreSQL
+  comprueba titular, hito, fecha, vigencia y experiencia vinculada. Cada emisión
+  puede verificar un recorrido. El cierre habilita la evaluación con la evidencia
+  guardada, incluso si el itinerario se edita después.
+- El historial pide un pase firmado del titular y muestra sus hitos, visitas,
+  recorridos y evaluaciones. También acepta pases vencidos o canjeados.
 
 
 ## Procedimientos y funciones de negocio (T07)
@@ -221,7 +234,7 @@ Ajustá el puerto al de tu instalación. `04_seguridad.sql` se puede aplicar má
 que cada restricción acepte lo válido y rechace lo inválido, incluidos los privilegios:
 
 ```bash
-npm run db:check     # 146 comprobaciones sobre el esquema y la seguridad
+npm run db:check     # 148 comprobaciones sobre el esquema y la seguridad
 npm run api:check    # 135 comprobaciones de la API contra Next + PGlite
 ```
 
