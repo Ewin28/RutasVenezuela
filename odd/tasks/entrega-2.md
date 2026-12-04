@@ -60,6 +60,7 @@ y el enlace al repositorio dentro del plazo.
 | T11 | Reportes en la app y funcionalidades VA-01, VA-03, VA-04 y VA-06 | S1 | Edwin, Axel | 06/12 | hecho — Edwin: R-01 a R-04, VA-01 y VA-06 con API y pantalla; `api:check` 161/161. Pendiente de Axel: R-05 a R-08, VA-03 y VA-04 |
 | T12 | README final, verificación y correo de entrega | S2, S9 | Edwin | 06/12 | hecho — README con pasos, ambiente único y SGBD; verificación completa; correo preparado para que lo envíe el grupo antes del 7/12 |
 | T13 | Rediseño visual para la presentación del proyecto | S1, S6 | Edwin | 03/12 | hecho — commit `7c49d99`; tokens, shell, tarjetas, tablas y gráficos; `db:check` 134/134, `api:check` 161/161, `typecheck` y `build` limpios |
+| T14 | Portal de visitante: catálogo público y fichas de ruta e hito | S1, S6 | Edwin | 03/12 | hecho — commit `1a7a423`; modo visitante de solo lectura sobre la misma API, búsqueda y filtros, itinerario, horarios y enlaces a Maps; `db:check` 134/134, `api:check` 161/161, `typecheck` y `build` limpios |
 
 ## Log
 
@@ -278,4 +279,20 @@ ancho de barra. Verificación: 24/24 pantallas responden 200, capturas headless 
 revisadas, `db:check` 134/134, `api:check` 161/161, `typecheck` y `build` limpios. Commit
 `7c49d99`, pendiente de push. Risk: none — cambios de presentación; los endpoints, consultas y
 contratos de la API no cambian y las 161 comprobaciones lo confirman.
+
+L19 — 03/12: segundo pedido del usuario sobre la presentación: "si quiero que tenga varios
+roles porque, ok estamos en empleado pero tambien debo tener la vista de usuario". Se agregó el
+portal de visitante como segundo modo de la misma aplicación: `/explorar` con catálogo público
+de rutas e hitos, búsqueda por nombre, zona o categoría y filtros por categoría, estado y
+dificultad; `/explorar/rutas/:clave` con itinerario, categorías, guías, nombres de vías y enlace
+a Google Maps; y `/explorar/hitos/:clave` con estado operativo, horarios, coordenadas,
+calificación y las rutas que pasan por el lugar. El encabezado de gestión suma "Modo visitante"
+y el del portal suma "Modo gestión", así que el cambio de rol es visible en ambos sentidos. El
+portal es de solo lectura y reutiliza `listRutas`, `listHitos`, `getRuta` y `getHito`; no se
+tocaron endpoints ni contratos. Las claves de ruta en la URL usan `nombre~municipio~estado` para
+que sean legibles. Verificación: las tres pantallas responden 200, capturas headless de 1440 y
+500 px revisadas, sin warnings de React en consola, `db:check` 134/134, `api:check` 161/161,
+`typecheck` y `build` limpios. Commit `1a7a423`, pendiente de push. Risk: none — pantallas
+nuevas de solo lectura; el backoffice y la API quedan igual.
+
 
