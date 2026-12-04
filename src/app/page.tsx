@@ -45,6 +45,12 @@ export default function HomePage() {
           >
             Ver reportes
           </Link>
+          <Link
+            href="/explorar"
+            className="inline-flex h-10 items-center rounded-lg border border-amber-200/50 bg-amber-300/10 px-4 text-[13px] font-medium text-amber-50 transition-colors hover:bg-amber-300/20"
+          >
+            Modo visitante
+          </Link>
         </div>
       </section>
 
@@ -58,6 +64,24 @@ export default function HomePage() {
           </Card>
         ))}
       </div>
+
+      <Card className="mt-4 flex flex-wrap items-center gap-4 border-accent/20 bg-[linear-gradient(120deg,#e8f2ee,#f7f4ea)] p-5">
+        <div className="min-w-0 flex-1">
+          <p className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-accent">
+            Vista de visitante
+          </p>
+          <p className="mt-1 text-[13px] leading-relaxed text-ink-soft">
+            El catálogo público que ve el turista: rutas, hitos, fichas e itinerarios.
+            Solo lectura, sobre la misma base de datos.
+          </p>
+        </div>
+        <Link
+          href="/explorar"
+          className="inline-flex h-9 items-center rounded-lg bg-accent px-4 text-[12.5px] font-semibold text-white shadow-sm transition-colors hover:bg-accent-soft"
+        >
+          Abrir catálogo
+        </Link>
+      </Card>
 
       <div className="mt-8 flex items-end justify-between gap-3">
         <div>

@@ -172,11 +172,19 @@ npm start
 | `/reportes/r-05` | 3.8 Experiencias vigentes | Datos en memoria + export CSV (módulo de Axel). |
 | `/reportes/observatorio` | VA-06 Observatorio | **Persiste en PostgreSQL**: series temporales, afluencia por zona, conservación y demanda, con export CSV. |
 | `/buscar` | VA-01 Búsqueda avanzada | **Persiste en PostgreSQL**: filtros combinados, disponibilidad horaria y radio Haversine. |
+| `/explorar` | Portal de visitante | **Catálogo público de solo lectura**: busca y filtra rutas e hitos por categoría, zona y dificultad. |
+| `/explorar/rutas/:clave` | Ficha pública de ruta | Itinerario, categorías, guías, vías y enlace "Cómo llegar" a Google Maps. |
+| `/explorar/hitos/:clave` | Ficha pública de hito | Estado operativo, horarios, coordenadas, calificación y rutas que pasan por el lugar. |
 
 Los módulos de datos comparten el patrón pedido por los mockups: formulario a la izquierda,
 listado a la derecha, buscador, filtros, orden por clic en el encabezado, paginado y nota al
 pie. La barra lateral de navegación no está en los mockups; se agregó porque con solo el
 breadcrumb no hay forma de moverse entre las pantallas.
+
+La aplicación tiene dos modos sobre la misma base de datos y la misma API: **gestión** (el
+backoffice con formularios, tablas y reportes) y **visitante** (el catálogo público de solo
+lectura en `/explorar`). El encabezado de cada modo permite cambiar al otro. El portal de
+visitante no muestra formularios ni códigos internos y reutiliza las consultas existentes.
 
 ## API
 
@@ -278,7 +286,8 @@ regla del ERE que lo origina.
 ├─ src/
 │  ├─ app/                Páginas y rutas de API (App Router)
 │  ├─ components/
-│  │  ├─ layout/          AppShell: cabecera, breadcrumb, barra lateral
+│  │  ├─ layout/          AppShell y VisitanteShell: cabecera, breadcrumb, barra lateral
+│  │  ├─ visitante/       Catálogo público del portal de visitante
 │  │  └─ ui/              Card, Button, Field, Chip, Stars, DataTable, Detail
 │  └─ lib/
 │     ├─ data/            Datos de ejemplo para las pantallas sin backend
@@ -355,6 +364,7 @@ Hecho:
 - Pantallas de territorio, movilidad, actores y patrimonio conectadas a la API.
 - Reportes R-01 a R-04 conectados a las funciones de PostgreSQL, con filtros, gráficos, paginado, búsqueda, orden y export CSV.
 - Búsqueda avanzada VA-01 y observatorio de estadísticas VA-06 con sus endpoints y pantallas.
+- Portal de visitante con catálogo, fichas públicas de ruta y de hito, y cambio de modo desde el encabezado.
 
 Pendiente:
 

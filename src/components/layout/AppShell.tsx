@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cx } from "@/lib/cx";
 import { NAV, PENDING, findNavLocation } from "@/lib/nav";
+import { VisitanteShell } from "@/components/layout/VisitanteShell";
 
 type IconName =
   | "home"
@@ -131,6 +132,11 @@ function BrandMark() {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+
+  if (pathname.startsWith("/explorar")) {
+    return <VisitanteShell>{children}</VisitanteShell>;
+  }
+
   const location = findNavLocation(pathname);
 
   function isActive(href: string) {
@@ -176,6 +182,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </ol>
           </nav>
 
+          <Link
+            href="/explorar"
+            className="ml-3 hidden h-8 items-center gap-1.5 rounded-full border border-white/20 px-3 text-[11.5px] font-medium text-white/85 transition-colors hover:bg-white/10 md:inline-flex"
+          >
+            <Icon name="search" className="size-3.5" />
+            Modo visitante
+          </Link>
+
           <details className="relative ml-auto md:hidden">
             <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg border border-white/20 px-3 py-1.5 text-[12px] font-medium text-white/90 transition-colors hover:bg-white/10 [&::-webkit-details-marker]:hidden">
               <Icon name="menu" className="size-4" />
@@ -193,6 +207,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               >
                 <Icon name="home" className="size-4" />
                 Panel
+              </Link>
+              <Link
+                href="/explorar"
+                className="mt-2 flex items-center gap-2 rounded-lg border border-accent/20 bg-accent/5 px-3 py-2 text-[13px] font-semibold text-accent"
+              >
+                <Icon name="search" className="size-4" />
+                Modo visitante
               </Link>
               {NAV.map((section) => (
                 <div key={section.title} className="mt-3">
