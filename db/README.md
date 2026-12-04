@@ -113,7 +113,7 @@ para conservar la copia anterior. `npm run dev:local` inicializa la base nueva.
   el actor del canje. La autenticación y los permisos por rol corresponden a T09.
 - VA-03: el trigger protege el identificador de emisión. La app firma el código y su
   identificador con HMAC-SHA-256. La función `registrar_verificacion_credencial` inserta la
-  huella, la fecha y el resultado en `credencial_verificacion`. La semilla incluye un intento
+  huella, la fecha y el resultado en `intento_verificacion_credencial`. La semilla incluye un intento
   de prueba. Para la demostración, emití un pase nuevo y pegalo en Comercial → Verificar credencial.
 
 La semilla deja `CR-DEMO-01` emitida para hoy, en la Plaza Bolívar de libre acceso.
@@ -189,7 +189,7 @@ Los roles de grupo agrupan permisos por módulo y las cuentas de acceso los here
 | `rv_comunidad` | DML en `evaluacion`. |
 | `rv_reporte` | Hereda `rv_lectura` y ejecuta las funciones `reporte_*`. |
 | `rv_operador` | Los ocho módulos y `rv_reporte`. |
-| `rv_administrador` | `rv_operador` y `TRUNCATE` en todas las tablas y lectura de `credencial_verificacion`. |
+| `rv_administrador` | `rv_operador` y `TRUNCATE` en todas las tablas y lectura de `intento_verificacion_credencial`. |
 
 | Cuenta | Hereda | Uso |
 | --- | --- | --- |
@@ -221,7 +221,7 @@ Ajustá el puerto al de tu instalación. `04_seguridad.sql` se puede aplicar má
 que cada restricción acepte lo válido y rechace lo inválido, incluidos los privilegios:
 
 ```bash
-npm run db:check     # 145 comprobaciones sobre el esquema y la seguridad
+npm run db:check     # 146 comprobaciones sobre el esquema y la seguridad
 npm run api:check    # 135 comprobaciones de la API contra Next + PGlite
 ```
 

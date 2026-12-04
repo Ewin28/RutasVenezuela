@@ -150,7 +150,7 @@ npm start
 | `npm run build` | Build de producción y prerender de las pantallas. | — |
 | `npm start` | Sirve el build de producción. | `npm run build` antes. |
 | `npm run typecheck` | TypeScript estricto sin emitir archivos. | — |
-| `npm run db:check` | Aplica los cuatro SQL en PGlite y prueba cada restricción (145 casos). | — |
+| `npm run db:check` | Aplica los cuatro SQL en PGlite y prueba cada restricción (146 casos). | — |
 | `npm run api:check` | Levanta PGlite + `next start` y ejerce la API (173 casos). | `npm run build` antes. |
 
 ## Pantallas
@@ -338,7 +338,7 @@ crear objetos. El detalle y la matriz de permisos están en
 
 ```bash
 npm run typecheck     # TypeScript estricto
-npm run db:check      # 145/145 comprobaciones del esquema y la seguridad
+npm run db:check      # 146/146 comprobaciones del esquema y la seguridad
 npm run build         # build de producción
 npm run api:check     # 173/173 casos de la API (requiere el build anterior)
 ```
@@ -348,6 +348,11 @@ El esquema completo se probó además en **PostgreSQL 17.10 instalado** (clúste
 el puerto 55433): el 25/11 la versión de 22 tablas, el 29/11 la de 35 tablas y el 01/12 la
 versión completa con seguridad, con los cuatro scripts aplicados dos veces seguidas sin errores.
 
+El 03/12 se cargaron los cuatro scripts en PostgreSQL 17.12 para Windows en una base
+de ensayo. Las 36 tablas tenían datos, la web y la API leyeron el servidor local y
+se comprobó el canje con `rv_app` y el bloqueo de lectura de hashes con `rv_analista`.
+Para practicar con pgAdmin, consultar el [guion de defensa](docs/defensa.md).
+
 ## Estado y pendientes
 
 Hecho:
@@ -356,7 +361,7 @@ Hecho:
 - Pantallas de los módulos 3.1–3.5 y reportes 3.6–3.8.
 - Esquema PostgreSQL de territorio, patrimonio, movilidad, actores, rutas, comercial, monitoreo y comunidad, con sus restricciones.
 - Hitos, Rutas, Experiencias, Credenciales, Incidencias, Evaluaciones, Territorio, Movilidad, Actores y Patrimonio conectados a PostgreSQL.
-- Verificación automática del esquema y la seguridad (145 casos) y de la API (173 casos).
+- Verificación automática del esquema y la seguridad (146 casos) y de la API (173 casos).
 - Prueba del esquema completo (35 tablas) contra PostgreSQL 17.10 instalado el 29/11.
 - Funciones de los reportes R-01 a R-04 en el esquema (`reporte_*`), con 13 comprobaciones nuevas.
 - Seguridad de la base: roles por módulo, cuentas `rv_app`/`rv_analista`/`rv_admin` y privilegios del sistema y de objetos (T09).
