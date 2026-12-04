@@ -15,6 +15,7 @@ import { access, readFile } from "node:fs/promises";
 import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import pg from "pg";
 import { PGlite } from "@electric-sql/pglite";
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 
@@ -106,25 +107,65 @@ const hitoBase = {
   horarios: [],
 };
 
-const db = await PGlite.create();
-const server = new PGLiteSocketServer({
-  db,
-  port: PG_PORT,
-  host: "127.0.0.1",
-  maxConnections: 10,
-});
+const localUrl = process.env.RUTAS_API_CHECK_LOCAL_URL;
+const local = localUrl ? new URL(localUrl) : null;
+if (local && (local.hostname !== "127.0.0.1" || local.pathname !== "/rutasvenezuela_api_check")) {
+  throw new Error("La prueba local solo admite la base vacía rutasvenezuela_api_check en 127.0.0.1.");
+}
+
+async function crearMotor() {
+  if (local) {
+    const client = new pg.Client({ connectionString: local.href });
+    await client.connect();
+    const { rows: [estado] } = await client.query(
+      "SELECT EXISTS (SELECT FROM pg_tables WHERE schemaname = 'public') AS tiene_tablas",
+    );
+    if (estado.tiene_tablas) {
+      await client.end();
+      throw new Error("La base de pruebas contiene tablas. Usá una base de ensayo vacía.");
+    }
+    const app = new URL(local.href);
+    app.username = "rv_app";
+    app.password = "rv_app_demo";
+    return {
+      db: { exec: (sql) => client.query(sql), query: (sql) => client.query(sql) },
+      iniciar: async () => true,
+      detener: () => client.end(),
+      urlApp: app.href,
+    };
+  }
+  const db = await PGlite.create();
+  const server = new PGLiteSocketServer({ db, port: PG_PORT, host: "127.0.0.1", maxConnections: 10 });
+  return {
+    db,
+    async iniciar() {
+      await server.start();
+      return waitForPort(PG_PORT);
+    },
+    async detener() {
+      await server.stop().catch(() => {});
+      await db.close();
+    },
+    urlApp: `postgresql://postgres:postgres@127.0.0.1:${PG_PORT}/postgres`,
+  };
+}
+
+const motor = await crearMotor();
+const { db } = motor;
 
 let next;
 let salidaNext = "";
 
 try {
-  for (const archivo of ["01_drop.sql", "02_schema.sql", "03_seed.sql", "04_seguridad.sql"]) {
+  const scripts = ["02_schema.sql", "03_seed.sql", "04_seguridad.sql"];
+  if (!local) scripts.unshift("01_drop.sql");
+  for (const archivo of scripts) {
     await db.exec(await readFile(path.join(root, "db", archivo), "utf8"));
   }
 
-  await server.start();
-  const escuchando = await waitForPort(PG_PORT);
-  record("PGlite escucha en el puerto " + PG_PORT, escuchando, "no abrió el socket");
+  const escuchando = await motor.iniciar();
+  record(local ? "PostgreSQL local con base de pruebas vacía" : "PGlite escucha en el puerto " + PG_PORT,
+    escuchando, "no abrió el socket");
 
   next = spawn(
     process.execPath,
@@ -133,7 +174,7 @@ try {
       cwd: root,
       env: {
         ...process.env,
-        DATABASE_URL: `postgresql://postgres:postgres@127.0.0.1:${PG_PORT}/postgres`,
+        DATABASE_URL: motor.urlApp,
         CREDENCIAL_FIRMA_CLAVE: randomBytes(32).toString("hex"),
         NODE_ENV: "production",
       },
@@ -1493,6 +1534,90 @@ try {
     assert("VA-01: rechaza un estado operativo desconocido",
       busquedaEstadoInvalido.status === 400 && busquedaEstadoInvalido.body?.error?.field === "estado",
       JSON.stringify(busquedaEstadoInvalido));
+
+    // --- VA-04: recorrido guiado e historial --------------------------------
+    const guiados = "/api/recorridos/guiados";
+    const historial = "/api/recorridos/historial";
+    const titular = "V-23456789";
+    const rutaGuiada = JSON.stringify(["Centro Histórico de Caracas", "Libertador", "Distrito Capital"]);
+    const bolsa = await call("/api/comercial/catalogos");
+    const hoyGuiado = bolsa.body?.data?.hoy;
+    const paseGuiado = {
+      codigo: "CR-VA04-CHECK", visitante: titular,
+      hito: JSON.stringify(["Plaza Bolívar", "Catedral", "Libertador", "Distrito Capital"]),
+      visita: hoyGuiado + "T10:00", monto: 0, beneficiarios: 1,
+    };
+    const emisionGuiada = await send("/api/credenciales", "POST", paseGuiado);
+    const paseAjeno = await send("/api/credenciales", "POST", {
+      ...paseGuiado, codigo: "CR-VA04-AJENO", visitante: "P-9988776",
+    });
+    const tokenGuiado = emisionGuiada.body?.token;
+    const inicial = await call(guiados + "?visitante=" + titular);
+    const dePrueba = inicial.body?.data?.find((r) => r.inicio === "2000-01-01T10:00:00");
+    assert("VA-04: carga los hitos de la semilla y emite el pase", Boolean(tokenGuiado) &&
+      inicial.status === 200 && dePrueba?.hitos?.length === 3 && Boolean(dePrueba.hitos[0].marcado));
+
+    if (dePrueba && tokenGuiado) {
+      const base = { visitante: titular, inicio: dePrueba.inicio };
+      const cerrar = { ...base, accion: "cerrar", token: tokenGuiado };
+      const opinionGuiada = { visitante: titular, clase: "Ruta", objetivo: rutaGuiada,
+        calificacion: 5, seguridad: 5, opinion: "Puntos de control verificados." };
+      assert("VA-04: una evaluación requiere que el recorrido esté cerrado",
+        (await send("/api/evaluaciones", "POST", opinionGuiada)).status === 400);
+      assert("VA-04: el cierre directo no reemplaza la verificación guiada",
+        (await send("/api/actividad", "PATCH", { visitante: titular, momento: base.inicio })).status === 400);
+      assert("VA-04: exige completar la lista de hitos",
+        (await send(guiados, "POST", cerrar)).body?.error?.message?.includes("Quedan hitos"));
+      const pendientes = dePrueba.hitos.filter((h) => !h.marcado);
+      const marca = { ...base, accion: "marcar", operador: "USR-003" };
+      assert("VA-04: rechaza un hito fuera de orden",
+        (await send(guiados, "POST", { ...marca, orden: pendientes[1].orden })).status === 400);
+      assert("VA-04: un visitante no puede figurar como operador",
+        (await send(guiados, "POST", { ...marca, operador: "USR-001", orden: pendientes[0].orden })).status === 400);
+      for (const punto of pendientes) {
+        const comprobada = await send(guiados, "POST", { ...marca, orden: punto.orden });
+        assert("VA-04: confirma el hito " + punto.hito, comprobada.status === 200);
+      }
+      const tokenAlterado = tokenGuiado.slice(0, -1) + (tokenGuiado.endsWith("0") ? "1" : "0");
+      assert("VA-04: rechaza una firma alterada",
+        (await send(guiados, "POST", { ...cerrar, token: tokenAlterado })).status === 400);
+      assert("VA-04: rechaza un pase firmado de otro visitante",
+        (await send(guiados, "POST", { ...cerrar, token: paseAjeno.body?.token })).body?.error?.message?.includes("este visitante"));
+      const verificado = await send(guiados, "POST", cerrar);
+      assert("VA-04: registra un cierre verificado y admite reintentos",
+        verificado.status === 200 && Boolean(verificado.body?.data?.find((r) => r.inicio === base.inicio)?.cierre) &&
+        (await send(guiados, "POST", cerrar)).status === 200);
+      assert("VA-04: la evaluación queda habilitada tras verificar",
+        (await send("/api/evaluaciones", "POST", opinionGuiada)).status === 201);
+      const timeline = await send(historial, "POST", { token: tokenGuiado, visitante: "P-9988776" });
+      const eventos = timeline.body?.data?.eventos ?? [];
+      assert("VA-04: el historial del titular muestra visitas, hitos, cierre y evaluación",
+        timeline.status === 200 && ["Visita", "Hito registrado", "Recorrido cerrado", "Evaluación"]
+          .every((tipo) => eventos.some((e) => e.tipo === tipo)) &&
+        eventos.every((e, i) => i === 0 || eventos[i - 1].fecha >= e.fecha));
+      const otroHistorial = await send(historial, "POST", { token: paseAjeno.body?.token });
+      assert("VA-04: una credencial ajena no devuelve actividades del titular original",
+        otroHistorial.status === 200 && otroHistorial.body?.data?.visitante !== timeline.body?.data?.visitante &&
+        !otroHistorial.body?.data?.eventos?.some((e) => e.detalle?.includes(opinionGuiada.opinion)));
+      assert("VA-04: el historial rechaza una firma alterada",
+        (await send(historial, "POST", { token: tokenAlterado })).status === 400);
+
+      const nuevo = { accion: "iniciar", visitante: titular, ruta: rutaGuiada, operador: "USR-003" };
+      const iniciado = await send(guiados, "POST", nuevo);
+      const enCurso = iniciado.body?.data?.find((r) => r.inicio === iniciado.body?.inicio);
+      const repetido = await send(guiados, "POST", nuevo);
+      assert("VA-04: inicia con una lista de hitos y reabre el recorrido activo sin duplicarlo",
+        iniciado.status === 200 && enCurso?.hitos?.length === 3 && enCurso.minutos === 90 &&
+        repetido.body?.inicio === iniciado.body?.inicio);
+      if (enCurso) {
+        for (const punto of enCurso.hitos) {
+          await send(guiados, "POST", { ...marca, inicio: enCurso.inicio, orden: punto.orden });
+        }
+        assert("VA-04: ni una credencial válida permite cerrar antes del mínimo",
+          (await send(guiados, "POST", { ...cerrar, inicio: enCurso.inicio })).body?.error?.message?.includes("duración mínima"));
+      }
+    }
+
   }
 } catch (error) {
   record("ejecución sin excepciones", false, String(error?.stack ?? error));
@@ -1504,8 +1629,7 @@ try {
       spawn("taskkill", ["/pid", String(next.pid), "/T", "/F"], { stdio: "ignore" });
     }
   }
-  await server.stop().catch(() => {});
-  await db.close().catch(() => {});
+  await motor.detener().catch(() => {});
 }
 
 const fallidos = results.filter((result) => !result.ok);

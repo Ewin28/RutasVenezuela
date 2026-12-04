@@ -1047,6 +1047,16 @@ await expectCount("seguridad: la app conserva gestión de actores sin lectura de
     AND has_column_privilege('rv_app','comercio','cuenta_bancaria','SELECT'))::int`, 1);
 
 
+await expectCount("VA-04: el analista lee hitos pero no marca visitas",
+  `SELECT (has_table_privilege('rv_analista','recorrido_hito','SELECT')
+    AND NOT has_function_privilege('rv_analista','marcar_hito_recorrido(text,timestamp,integer,text)','EXECUTE'))::int`, 1);
+await expectCount("VA-04: el operador sigue creando recorridos manuales y no puede falsificar el cierre",
+  `SELECT (has_column_privilege('rv_app','recorrido','nro_documento','INSERT')
+    AND NOT has_column_privilege('rv_app','recorrido','minutos_verificacion','INSERT')
+    AND NOT has_column_privilege('rv_app','recorrido','emision_cierre','UPDATE')
+    AND NOT has_table_privilege('rv_app','recorrido_hito','UPDATE')
+    AND has_function_privilege('rv_app','cerrar_recorrido_guiado(text,timestamp,text,uuid)','EXECUTE'))::int`, 1);
+
 await db.close();
 
 const failed = results.filter((result) => !result.ok);
