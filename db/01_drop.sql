@@ -29,6 +29,11 @@ DROP FUNCTION IF EXISTS incidencia_en_plazo(timestamp, timestamp);
 DROP FUNCTION IF EXISTS evaluacion_tiene_evidencia(evaluacion);
 DROP TABLE IF EXISTS evaluacion CASCADE;
 DROP TABLE IF EXISTS visita CASCADE;
+DROP PROCEDURE IF EXISTS cerrar_recorrido_guiado(text, timestamp, text, uuid);
+DROP PROCEDURE IF EXISTS marcar_hito_recorrido(text, timestamp, integer, text);
+DROP FUNCTION IF EXISTS iniciar_recorrido_guiado(text, text, text, text, text);
+DROP FUNCTION IF EXISTS validar_operador_recorrido(text);
+DROP TABLE IF EXISTS recorrido_hito;
 DROP TABLE IF EXISTS recorrido CASCADE;
 DROP TABLE IF EXISTS incidencia CASCADE;
 

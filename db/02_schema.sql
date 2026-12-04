@@ -1448,23 +1448,7 @@ CREATE TABLE evaluacion (
 CREATE INDEX ix_evaluacion_hito ON evaluacion (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado);
 CREATE INDEX ix_recorrido_ruta ON recorrido (nombre_ruta, municipio_ruta, estado_ruta);
 
-CREATE FUNCTION evaluacion_tiene_evidencia(e evaluacion) RETURNS boolean LANGUAGE sql STABLE AS $$
-  SELECT CASE WHEN e.nombre_ruta IS NOT NULL THEN EXISTS (
-    SELECT 1 FROM recorrido r WHERE r.nro_documento = e.nro_documento
-      AND (r.nombre_ruta,r.municipio_ruta,r.estado_ruta) = (e.nombre_ruta,e.municipio_ruta,e.estado_ruta)
-      AND r.fecha_completado <= e.fecha_emision
-  ) ELSE EXISTS (
-    SELECT 1 FROM visita v WHERE v.nro_documento = e.nro_documento
-      AND (v.nombre_hito,v.nombre_parroquia,v.nombre_municipio,v.nombre_estado) =
-          (e.nombre_hito,e.nombre_parroquia,e.nombre_municipio,e.nombre_estado)
-      AND v.fecha_hora <= e.fecha_emision
-  ) OR EXISTS (
-    SELECT 1 FROM recorrido r JOIN ruta_punto p USING (nombre_ruta, municipio_ruta, estado_ruta)
-    WHERE r.nro_documento = e.nro_documento AND r.fecha_completado <= e.fecha_emision
-      AND (p.nombre_hito,p.nombre_parroquia,p.nombre_municipio,p.nombre_estado) =
-          (e.nombre_hito,e.nombre_parroquia,e.nombre_municipio,e.nombre_estado)
-  ) END
-$$;
+
 
 CREATE FUNCTION comprobar_evidencia_evaluacion() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
@@ -1493,20 +1477,7 @@ CREATE TRIGGER bloquear_recorrido BEFORE INSERT OR UPDATE OR DELETE ON recorrido
 CREATE TRIGGER bloquear_visita BEFORE INSERT OR UPDATE OR DELETE ON visita
   FOR EACH STATEMENT EXECUTE FUNCTION bloquear_cambios_itinerario();
 
-CREATE PROCEDURE completar_recorrido(p_visitante text, p_inicio timestamp)
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public, pg_temp
-AS $$
-BEGIN
-  UPDATE recorrido SET fecha_completado = clock_timestamp() AT TIME ZONE 'America/Caracas'
-  WHERE nro_documento = p_visitante AND fecha_hora = p_inicio AND fecha_completado IS NULL;
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'El recorrido ya se completó o no existe.'
-      USING ERRCODE = '23514', CONSTRAINT = 'ck_recorrido_completar';
-  END IF;
-END;
-$$;
+
 
 -- ---------------------------------------------------------------------------
 -- T07: procedimientos y funciones de negocio de territorio, patrimonio,
@@ -1996,4 +1967,203 @@ BEGIN
   INSERT INTO public.intento_verificacion_credencial (huella, resultado) VALUES (p_huella, resultado);
   RETURN resultado;
 END;
+$$;
+
+-- VA-04: puntos de control e historial de recorridos guiados.
+ALTER TABLE recorrido
+  ADD COLUMN minutos_verificacion integer CHECK (minutos_verificacion > 0),
+  ADD COLUMN operador_inicio varchar(30) REFERENCES usuario ON UPDATE CASCADE ON DELETE RESTRICT,
+  ADD COLUMN emision_cierre uuid UNIQUE,
+  ADD CONSTRAINT ck_recorrido_guiado CHECK (
+    (minutos_verificacion IS NULL AND operador_inicio IS NULL AND emision_cierre IS NULL)
+    OR (minutos_verificacion IS NOT NULL AND operador_inicio IS NOT NULL
+        AND (fecha_completado IS NULL) = (emision_cierre IS NULL))
+  );
+
+CREATE UNIQUE INDEX uq_recorrido_guiado_abierto
+  ON recorrido (nro_documento, nombre_ruta, municipio_ruta, estado_ruta)
+  WHERE minutos_verificacion IS NOT NULL AND fecha_completado IS NULL;
+
+CREATE TABLE recorrido_hito (
+  nro_documento varchar(30),
+  inicio timestamp(0),
+  orden integer CHECK (orden > 0),
+  nombre_hito varchar(80) NOT NULL,
+  nombre_parroquia varchar(60) NOT NULL,
+  nombre_municipio varchar(60) NOT NULL,
+  nombre_estado varchar(60) NOT NULL,
+  marcado_en timestamp CHECK (marcado_en >= inicio AND isfinite(marcado_en)),
+  marcado_por varchar(30) REFERENCES usuario ON UPDATE CASCADE ON DELETE RESTRICT,
+  PRIMARY KEY (nro_documento, inicio, orden),
+  FOREIGN KEY (nro_documento, inicio) REFERENCES recorrido ON UPDATE CASCADE ON DELETE RESTRICT,
+  FOREIGN KEY (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado)
+    REFERENCES hito ON UPDATE CASCADE ON DELETE RESTRICT,
+  CHECK ((marcado_en IS NULL) = (marcado_por IS NULL))
+);
+
+CREATE FUNCTION validar_operador_recorrido(p_operador text)
+RETURNS void LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+BEGIN
+  PERFORM 1 FROM usuario WHERE id_usuario = p_operador AND tipo IN ('GUIA', 'INSTITUCION') FOR SHARE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Seleccioná un guía u operador institucional.' USING ERRCODE = '23514';
+  END IF;
+END;
+$$;
+
+CREATE FUNCTION iniciar_recorrido_guiado(p_visitante text, p_nombre text, p_municipio text,
+  p_estado text, p_operador text)
+RETURNS timestamp LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE
+  inicio timestamp;
+  minutos integer;
+BEGIN
+  PERFORM pg_advisory_xact_lock(562840, 4);
+  PERFORM validar_operador_recorrido(p_operador);
+  SELECT fecha_hora INTO inicio FROM recorrido
+  WHERE (nro_documento, nombre_ruta, municipio_ruta, estado_ruta) =
+    (p_visitante, p_nombre, p_municipio, p_estado)
+    AND minutos_verificacion IS NOT NULL AND fecha_completado IS NULL;
+  IF FOUND THEN RETURN inicio; END IF;
+
+  SELECT duracion_estimada INTO minutos FROM ruta
+  WHERE (nombre_ruta, municipio_ruta, estado_ruta) = (p_nombre, p_municipio, p_estado);
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'La ruta no existe.' USING ERRCODE = '23514';
+  END IF;
+  inicio := date_trunc('second', clock_timestamp() AT TIME ZONE 'America/Caracas');
+  INSERT INTO recorrido (nro_documento, fecha_hora, nombre_ruta, municipio_ruta, estado_ruta,
+    minutos_verificacion, operador_inicio)
+  VALUES (p_visitante, inicio, p_nombre, p_municipio, p_estado, minutos, p_operador);
+
+  INSERT INTO recorrido_hito (nro_documento, inicio, orden, nombre_hito, nombre_parroquia,
+    nombre_municipio, nombre_estado)
+  SELECT p_visitante, inicio, orden, nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado
+  FROM ruta_punto
+  WHERE (nombre_ruta, municipio_ruta, estado_ruta) = (p_nombre, p_municipio, p_estado)
+    AND nombre_hito IS NOT NULL;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'La ruta requiere al menos un hito para verificarse.' USING ERRCODE = '23514';
+  END IF;
+  RETURN inicio;
+END;
+$$;
+
+CREATE PROCEDURE marcar_hito_recorrido(p_visitante text, p_inicio timestamp, p_orden integer,
+  p_operador text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  PERFORM validar_operador_recorrido(p_operador);
+  PERFORM 1 FROM recorrido WHERE (nro_documento, fecha_hora) = (p_visitante, p_inicio)
+    AND minutos_verificacion IS NOT NULL AND fecha_completado IS NULL FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'El recorrido guiado no existe o ya está cerrado.' USING ERRCODE = '23514';
+  END IF;
+  PERFORM 1 FROM recorrido_hito WHERE (nro_documento, inicio, orden) = (p_visitante, p_inicio, p_orden)
+    AND marcado_en IS NOT NULL;
+  IF FOUND THEN RETURN; END IF;
+  UPDATE recorrido_hito
+  SET marcado_en = clock_timestamp() AT TIME ZONE 'America/Caracas', marcado_por = p_operador
+  WHERE (nro_documento, inicio, orden) = (p_visitante, p_inicio, p_orden)
+    AND p_orden = (SELECT min(orden) FROM recorrido_hito
+      WHERE (nro_documento, inicio) = (p_visitante, p_inicio) AND marcado_en IS NULL);
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Marcá el siguiente hito siguiendo el orden del itinerario.' USING ERRCODE = '23514';
+  END IF;
+END;
+$$;
+
+CREATE PROCEDURE cerrar_recorrido_guiado(p_visitante text, p_inicio timestamp, p_codigo text,
+  p_emision uuid)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE
+  viaje recorrido%ROWTYPE;
+  ahora timestamp;
+BEGIN
+  PERFORM pg_advisory_xact_lock(562840, 4);
+  SELECT * INTO viaje FROM recorrido
+  WHERE (nro_documento, fecha_hora) = (p_visitante, p_inicio)
+    AND minutos_verificacion IS NOT NULL FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'El recorrido guiado no existe.' USING ERRCODE = '23514';
+  END IF;
+  IF viaje.fecha_completado IS NOT NULL THEN
+    IF viaje.emision_cierre = p_emision THEN RETURN; END IF;
+    RAISE EXCEPTION 'El recorrido guiado ya está cerrado.' USING ERRCODE = '23514';
+  END IF;
+  IF EXISTS (SELECT 1 FROM recorrido_hito
+      WHERE (nro_documento, inicio) = (p_visitante, p_inicio) AND marcado_en IS NULL) THEN
+    RAISE EXCEPTION 'Quedan hitos del itinerario por registrar.' USING ERRCODE = '23514';
+  END IF;
+  ahora := clock_timestamp() AT TIME ZONE 'America/Caracas';
+  IF ahora < p_inicio + make_interval(mins => viaje.minutos_verificacion) THEN
+    RAISE EXCEPTION 'Todavía no se cumple la duración mínima de % min.', viaje.minutos_verificacion
+      USING ERRCODE = '23514';
+  END IF;
+
+  PERFORM 1 FROM credencial c
+    WHERE c.codigo = p_codigo AND c.id_emision = p_emision AND c.nro_documento = p_visitante
+      AND c.estado IN ('Emitido','Canjeado') AND c.fecha_hora_visita::date = ahora::date
+      AND (c.id_experiencia IS NULL OR EXISTS (SELECT 1 FROM experiencia e
+        WHERE e.id_experiencia = c.id_experiencia
+          AND (e.nombre_ruta,e.municipio_ruta,e.estado_ruta) =
+              (viaje.nombre_ruta,viaje.municipio_ruta,viaje.estado_ruta)))
+      AND EXISTS (SELECT 1 FROM recorrido_hito h
+        WHERE (h.nro_documento, h.inicio) = (p_visitante, p_inicio)
+          AND (h.nombre_hito,h.nombre_parroquia,h.nombre_municipio,h.nombre_estado) =
+              (c.nombre_hito,c.nombre_parroquia,c.nombre_municipio,c.nombre_estado))
+      FOR SHARE OF c;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'La credencial no está vigente para este visitante y recorrido.' USING ERRCODE = '23514';
+  END IF;
+  IF EXISTS (SELECT 1 FROM recorrido WHERE emision_cierre = p_emision) THEN
+    RAISE EXCEPTION 'La credencial ya verificó otro recorrido.' USING ERRCODE = '23514';
+  END IF;
+  UPDATE recorrido SET fecha_completado = ahora, emision_cierre = p_emision
+  WHERE (nro_documento, fecha_hora) = (p_visitante, p_inicio);
+END;
+$$;
+
+CREATE PROCEDURE completar_recorrido(p_visitante text, p_inicio timestamp)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  PERFORM pg_advisory_xact_lock(562840, 4);
+  UPDATE recorrido r SET fecha_completado = clock_timestamp() AT TIME ZONE 'America/Caracas'
+  WHERE (r.nro_documento,r.fecha_hora) = (p_visitante,p_inicio)
+    AND r.minutos_verificacion IS NULL AND r.fecha_completado IS NULL
+    AND NOT EXISTS (SELECT 1 FROM recorrido guiado
+      WHERE (guiado.nro_documento,guiado.nombre_ruta,guiado.municipio_ruta,guiado.estado_ruta) =
+        (r.nro_documento,r.nombre_ruta,r.municipio_ruta,r.estado_ruta)
+        AND guiado.minutos_verificacion IS NOT NULL AND guiado.fecha_completado IS NULL);
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'El recorrido no existe, ya se completó o requiere verificación guiada.'
+      USING ERRCODE = '23514', CONSTRAINT = 'ck_recorrido_completar';
+  END IF;
+END;
+$$;
+
+CREATE FUNCTION evaluacion_tiene_evidencia(e evaluacion) RETURNS boolean LANGUAGE sql STABLE AS $$
+  SELECT CASE WHEN e.nombre_ruta IS NOT NULL THEN EXISTS (
+    SELECT 1 FROM recorrido r WHERE r.nro_documento = e.nro_documento
+      AND (r.nombre_ruta,r.municipio_ruta,r.estado_ruta) = (e.nombre_ruta,e.municipio_ruta,e.estado_ruta)
+      AND r.fecha_completado <= e.fecha_emision
+  ) ELSE EXISTS (
+    SELECT 1 FROM visita v WHERE v.nro_documento = e.nro_documento
+      AND (v.nombre_hito,v.nombre_parroquia,v.nombre_municipio,v.nombre_estado) =
+          (e.nombre_hito,e.nombre_parroquia,e.nombre_municipio,e.nombre_estado)
+      AND v.fecha_hora <= e.fecha_emision
+  ) OR EXISTS (
+    SELECT 1 FROM recorrido r JOIN ruta_punto p USING (nombre_ruta, municipio_ruta, estado_ruta)
+    WHERE r.nro_documento = e.nro_documento AND r.fecha_completado <= e.fecha_emision
+      AND r.minutos_verificacion IS NULL
+      AND (p.nombre_hito,p.nombre_parroquia,p.nombre_municipio,p.nombre_estado) =
+          (e.nombre_hito,e.nombre_parroquia,e.nombre_municipio,e.nombre_estado)
+  ) OR EXISTS (
+    SELECT 1 FROM recorrido r JOIN recorrido_hito h
+      ON (h.nro_documento,h.inicio) = (r.nro_documento,r.fecha_hora)
+    WHERE r.nro_documento = e.nro_documento AND r.fecha_completado <= e.fecha_emision
+      AND h.marcado_en IS NOT NULL
+      AND (h.nombre_hito,h.nombre_parroquia,h.nombre_municipio,h.nombre_estado) =
+          (e.nombre_hito,e.nombre_parroquia,e.nombre_municipio,e.nombre_estado)
+  ) END
 $$;

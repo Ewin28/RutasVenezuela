@@ -152,3 +152,14 @@ GRANT SELECT ON intento_verificacion_credencial TO rv_administrador;
 REVOKE TRUNCATE ON intento_verificacion_credencial FROM rv_administrador;
 REVOKE EXECUTE ON FUNCTION registrar_verificacion_credencial(text, text, uuid, text) FROM rv_operador;
 GRANT EXECUTE ON FUNCTION registrar_verificacion_credencial(text, text, uuid, text) TO rv_comercial;
+
+-- VA-04: la aplicación registra o cierra recorridos guiados mediante rutinas.
+REVOKE INSERT, UPDATE ON recorrido FROM rv_monitoreo;
+GRANT INSERT (nro_documento, fecha_hora, nombre_ruta, municipio_ruta, estado_ruta)
+  ON recorrido TO rv_monitoreo;
+REVOKE TRUNCATE ON recorrido_hito FROM rv_administrador;
+REVOKE EXECUTE ON FUNCTION iniciar_recorrido_guiado(text, text, text, text, text),
+  validar_operador_recorrido(text) FROM rv_operador;
+GRANT EXECUTE ON FUNCTION iniciar_recorrido_guiado(text, text, text, text, text) TO rv_monitoreo;
+GRANT EXECUTE ON PROCEDURE marcar_hito_recorrido(text, timestamp, integer, text),
+  cerrar_recorrido_guiado(text, timestamp, text, uuid) TO rv_monitoreo;
