@@ -59,6 +59,7 @@ y el enlace al repositorio dentro del plazo.
 | T10 | API y pantallas por módulo, con paginado, búsqueda y orden | S1, S6 | Edwin, Axel | 01–05/12 | hecho — Territorio, Movilidad, Actores y Patrimonio con API y pantalla; `api:check` 135/135 |
 | T11 | Reportes en la app y funcionalidades VA-01, VA-03, VA-04 y VA-06 | S1 | Edwin, Axel | 06/12 | hecho — Edwin: R-01 a R-04, VA-01 y VA-06 con API y pantalla; `api:check` 161/161. Pendiente de Axel: R-05 a R-08, VA-03 y VA-04 |
 | T12 | README final, verificación y correo de entrega | S2, S9 | Edwin | 06/12 | hecho — README con pasos, ambiente único y SGBD; verificación completa; correo preparado para que lo envíe el grupo antes del 7/12 |
+| T13 | Rediseño visual para la presentación del proyecto | S1, S6 | Edwin | 03/12 | hecho — commit `7c49d99`; tokens, shell, tarjetas, tablas y gráficos; `db:check` 134/134, `api:check` 161/161, `typecheck` y `build` limpios |
 
 ## Log
 
@@ -262,3 +263,19 @@ hace falta integrar JasperReports ni jsreport: la fuente de cada reporte es su f
 pantalla en `src/app/reportes/`. El hueco real es la cobertura: R-01 a R-04 están conectados,
 R-05 sigue con datos en memoria y R-06 a R-08 no existen todavía; los cuatro son de Axel según
 el reparto. Se actualizaron S3 y el README para dejar explícita la opción nativa.
+
+L18 — 03/12: rediseño visual para la presentación, pedido por el usuario: "puedes hacer que el
+front se vea mas agradable para un proyecto". Se cambió la paleta a verde azulado con acentos
+dorados (`#0e5f63`, `#f3f5f1`, `#12242c`), se rehízo el shell con encabezado en degradado,
+marca, migas de pan, menú móvil y barra lateral con iconos por sección, y se pulieron las
+tarjetas, botones, campos, chips y estados de carga compartidos. El panel agrupa los módulos en
+tres columnas de tarjetas sin huecos, y las pantallas CRUD usan formulario y tabla lado a lado
+con la columna de acciones fija a la derecha para que siempre sea alcanzable; los campos largos
+o sensibles (permiso sanitario, cuenta bancaria, idioma nativo, grupo sanguíneo, especialidades
+e idiomas del guía, accesibilidad del visitante) quedan solo en el formulario para que la tabla
+no se corte. Los gráficos de R-01 y VA-06 usan la paleta nueva, sin animación y con topes de
+ancho de barra. Verificación: 24/24 pantallas responden 200, capturas headless de 1440 y 390 px
+revisadas, `db:check` 134/134, `api:check` 161/161, `typecheck` y `build` limpios. Commit
+`7c49d99`, pendiente de push. Risk: none — cambios de presentación; los endpoints, consultas y
+contratos de la API no cambian y las 161 comprobaciones lo confirman.
+
