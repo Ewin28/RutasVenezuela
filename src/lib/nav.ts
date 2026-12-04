@@ -35,7 +35,10 @@ export const NAV: NavSection[] = [
   },
   {
     title: "Monitoreo",
-    items: [{ href: "/monitoreo/incidencias", label: "Incidencias" }],
+    items: [
+      { href: "/monitoreo/incidencias", label: "Incidencias" },
+      { href: "/monitoreo/recorridos", label: "Verificar recorrido (VA-04)" },
+    ],
   },
   {
     title: "Comercial",
@@ -47,7 +50,10 @@ export const NAV: NavSection[] = [
   },
   {
     title: "Comunidad",
-    items: [{ href: "/comunidad/evaluaciones", label: "Evaluaciones" }],
+    items: [
+      { href: "/comunidad/evaluaciones", label: "Evaluaciones" },
+      { href: "/comunidad/historial", label: "Historial del visitante" },
+    ],
   },
   {
     title: "Búsqueda",
