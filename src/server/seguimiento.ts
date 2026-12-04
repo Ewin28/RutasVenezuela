@@ -9,7 +9,7 @@ const fechaSql = 'YYYY-MM-DD"T"HH24:MI:SS';
 const sinHito = [null, null, null, null] as const;
 const sinRuta = [null, null, null] as const;
 
-function momento(valor: unknown, campo: string) {
+export function momento(valor: unknown, campo: string) {
   const texto = requiredString(valor, campo, 19);
   const normalizado = texto.length === 16 ? texto + ":00" : texto;
   const parsed = new Date(normalizado + "Z");
@@ -182,7 +182,7 @@ const seleccionarActividad = `
   SELECT 'Recorrido' AS clase, r.nro_documento AS visitante, concat_ws(' ',v.nombres,v.apellidos) AS "nombreVisitante",
     json_build_array(r.nombre_ruta,r.municipio_ruta,r.estado_ruta) AS objetivo, r.nombre_ruta AS elemento,
     to_char(r.fecha_hora,'${fechaSql}') AS momento, to_char(r.fecha_completado,'${fechaSql}') AS completado
-  FROM recorrido r JOIN visitante v USING (nro_documento)
+  FROM recorrido r JOIN visitante v USING (nro_documento) WHERE r.minutos_verificacion IS NULL
   UNION ALL
   SELECT 'Visita', p.nro_documento, concat_ws(' ',v.nombres,v.apellidos),
     json_build_array(p.nombre_hito,p.nombre_parroquia,p.nombre_municipio,p.nombre_estado), p.nombre_hito,
@@ -226,7 +226,7 @@ export async function borrarActividad(body: Record<string, unknown>) {
   const { visitante, clase, objetivo } = claveActividad(body);
   const fecha = momento(body.momento, "momento");
   const { rows } = clase === "Recorrido"
-    ? await db.query("DELETE FROM recorrido WHERE (nro_documento,fecha_hora) = ($1,$2) RETURNING nro_documento", [visitante, fecha])
+    ? await db.query("DELETE FROM recorrido WHERE (nro_documento,fecha_hora) = ($1,$2) AND minutos_verificacion IS NULL RETURNING nro_documento", [visitante, fecha])
     : await db.query(`DELETE FROM visita WHERE (nro_documento,fecha_hora,nombre_hito,nombre_parroquia,nombre_municipio,nombre_estado)
       = ($1,$2,$3,$4,$5,$6) RETURNING nro_documento`, [visitante, fecha, ...objetivo]);
   return rows.length > 0;
