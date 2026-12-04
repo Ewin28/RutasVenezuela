@@ -43,6 +43,17 @@ trabajo concentrado en un solo día."
 S9 — "Formato de envío": correo con el asunto exacto "Segunda entrega proyecto grupo X NRC Y"
 y el enlace al repositorio dentro del plazo.
 
+S10 — Pedido del usuario: "quiero que tengamos algo que sea como una parte de iniciar sesion que
+inicie como el empleador, y luego una session para el visitante". Alcance: pantalla `/ingresar`
+con dos accesos (empleado y visitante); credenciales verificadas contra la tabla `usuario` con
+el mismo hash scrypt que ya usa la API; cookie de sesión firmada, HttpOnly y SameSite=Lax; el
+modo empleado abre el backoffice y el modo visitante abre `/explorar`; el catálogo y las fichas
+públicas dejan de ser anónimos. Las cuentas de ejemplo de `db/03_seed.sql` usan la contraseña
+`demo1234`. Criterio: un empleado no puede entrar por la pestaña de visitante ni al revés, una
+contraseña incorrecta no crea sesión, una cookie manipulada o vencida se rechaza, y cerrar
+sesión vuelve a `/ingresar`. La API HTTP sigue abierta para las pruebas automatizadas y la
+seguridad de base (roles y privilegios) no cambia.
+
 ## Tasks
 
 | ID | Tarea | Specs | Responsable | Fecha | Estado |
@@ -61,6 +72,7 @@ y el enlace al repositorio dentro del plazo.
 | T12 | README final, verificación y correo de entrega | S2, S9 | Edwin | 06/12 | hecho — README con pasos, ambiente único y SGBD; verificación completa; correo preparado para que lo envíe el grupo antes del 7/12 |
 | T13 | Rediseño visual para la presentación del proyecto | S1, S6 | Edwin | 03/12 | hecho — commit `7c49d99`; tokens, shell, tarjetas, tablas y gráficos; `db:check` 134/134, `api:check` 161/161, `typecheck` y `build` limpios |
 | T14 | Portal de visitante: catálogo público y fichas de ruta e hito | S1, S6 | Edwin | 03/12 | hecho — commit `1a7a423`; modo visitante de solo lectura sobre la misma API, búsqueda y filtros, itinerario, horarios y enlaces a Maps; `db:check` 134/134, `api:check` 161/161, `typecheck` y `build` limpios |
+| T15 | Inicio de sesión: sesión de empleado y sesión de visitante | S1, S10 | Edwin | 03/12 | hecho — commit `8dfaac2`; `/ingresar` con dos accesos, cookie firmada HMAC de 8 h, guardas por rol en el proxy y seed con hashes scrypt; `db:check` 134/134, `api:check` 171/171, `typecheck` y `build` limpios |
 
 ## Log
 
@@ -294,5 +306,24 @@ que sean legibles. Verificación: las tres pantallas responden 200, capturas hea
 500 px revisadas, sin warnings de React en consola, `db:check` 134/134, `api:check` 161/161,
 `typecheck` y `build` limpios. Commit `1a7a423`, pendiente de push. Risk: none — pantallas
 nuevas de solo lectura; el backoffice y la API quedan igual.
+
+L20 — 03/12: pedido del usuario: "quiero que tengamos algo que sea como una parte de iniciar
+sesion que inicie como el empleador, y luego una session para el visitante". Se agregó
+`/ingresar` con dos pestañas: Empleado (cuentas COMERCIO, GUIA o INSTITUCION) y Visitante
+(cuentas VISITANTE). El login consulta `usuario`, verifica el hash scrypt de `contrasena` y
+responde 401 si la clave no coincide o 403 si la cuenta no corresponde a la pestaña. La sesión
+viaja en una cookie `rv_sesion` HttpOnly, SameSite=Lax, firmada con HMAC-SHA256 y con
+vencimiento de 8 horas; el secreto sale de `SESSION_SECRET` y, si falta, se usa uno de
+desarrollo. El proxy de Next manda al login sin sesión, impide que un visitante abra el
+backoffice y deja que un empleado previsualice `/explorar`. Los dos shells muestran el nombre y
+el tipo de cuenta, y suman "Salir". La semilla `db/03_seed.sql` cambió los hashes bcrypt de
+relleno por hashes scrypt reales: todas las cuentas de ejemplo usan `demo1234`. La API HTTP
+sigue abierta para las pruebas y la seguridad de la base no cambió. Verificación: `db:check`
+134/134, `api:check` 171/171 (10 casos nuevos de sesión, más el login de un usuario creado por
+la API), `typecheck` y `build` limpios; 13 comprobaciones HTTP de redirección, guardas, cookie
+manipulada y logout; capturas de `/ingresar` y de los dos modos en 1440 y 500 px. Commit
+`8dfaac2`, pendiente de push. Risk: item 2 (seguridad) — autenticación y sesiones; verificado
+con pruebas automatizadas y en navegador, sin verificador independiente por el límite de
+subagentes.
 
 
