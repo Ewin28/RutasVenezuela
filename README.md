@@ -142,12 +142,13 @@ npm start
 | `npm start` | Sirve el build de producción. | `npm run build` antes. |
 | `npm run typecheck` | TypeScript estricto sin emitir archivos. | — |
 | `npm run db:check` | Aplica los cuatro SQL en PGlite y prueba cada restricción (134 casos). | — |
-| `npm run api:check` | Levanta PGlite + `next start` y ejerce la API (161 casos). | `npm run build` antes. |
+| `npm run api:check` | Levanta PGlite + `next start` y ejerce la API (171 casos). | `npm run build` antes. |
 
 ## Pantallas
 
 | Ruta | Mockup | Estado |
 | --- | --- | --- |
+| `/ingresar` | Inicio de sesión | Dos accesos: empleado (backoffice) y visitante (catálogo). |
 | `/` | Panel inicial | Índice de módulos conectados a la API. |
 | `/territorio` | CRUD patrón A | **Persiste en PostgreSQL**: estados, municipios y parroquias con alta, edición, bajas protegidas y cascada de claves. |
 | `/movilidad` | CRUD patrón A | **Persiste en PostgreSQL**: vías con modos permitidos y paradas con accesibilidad, horario y hitos cercanos. |
@@ -172,7 +173,7 @@ npm start
 | `/reportes/r-05` | 3.8 Experiencias vigentes | Datos en memoria + export CSV (módulo de Axel). |
 | `/reportes/observatorio` | VA-06 Observatorio | **Persiste en PostgreSQL**: series temporales, afluencia por zona, conservación y demanda, con export CSV. |
 | `/buscar` | VA-01 Búsqueda avanzada | **Persiste en PostgreSQL**: filtros combinados, disponibilidad horaria y radio Haversine. |
-| `/explorar` | Portal de visitante | **Catálogo público de solo lectura**: busca y filtra rutas e hitos por categoría, zona y dificultad. |
+| `/explorar` | Portal de visitante | **Requiere sesión**: catálogo público de solo lectura que busca y filtra rutas e hitos por categoría, zona y dificultad. |
 | `/explorar/rutas/:clave` | Ficha pública de ruta | Itinerario, categorías, guías, vías y enlace "Cómo llegar" a Google Maps. |
 | `/explorar/hitos/:clave` | Ficha pública de hito | Estado operativo, horarios, coordenadas, calificación y rutas que pasan por el lugar. |
 
@@ -185,6 +186,27 @@ La aplicación tiene dos modos sobre la misma base de datos y la misma API: **ge
 backoffice con formularios, tablas y reportes) y **visitante** (el catálogo público de solo
 lectura en `/explorar`). El encabezado de cada modo permite cambiar al otro. El portal de
 visitante no muestra formularios ni códigos internos y reutiliza las consultas existentes.
+
+## Acceso y sesiones
+
+La app pide iniciar sesión en `/ingresar`. Hay dos tipos de sesión sobre la misma base:
+
+| Modo | Quién entra | A dónde va | Cuentas de ejemplo |
+| --- | --- | --- | --- |
+| Empleado | Cuentas `COMERCIO`, `GUIA` o `INSTITUCION` de `usuario` | Backoffice completo: CRUD y reportes | `USR-003`, `USR-005`, `USR-007` |
+| Visitante | Cuentas `VISITANTE` | Catálogo público `/explorar` | `USR-001`, `USR-002` |
+
+Todas las cuentas de la semilla usan la contraseña **`demo1234`**. El login verifica el hash
+`scrypt` de `usuario.contrasena`; la API nunca devuelve ese campo.
+
+La sesión se guarda en una cookie `HttpOnly`, `SameSite=Lax`, firmada con HMAC-SHA256 y con
+vencimiento de 8 horas. La firma usa `SESSION_SECRET`; si no está definida, la app usa un
+secreto de desarrollo (ver `.env.example`). El proxy de Next (`src/proxy.ts`) manda al login
+cuando no hay sesión, impide que una sesión de visitante abra el backoffice y deja que un
+empleado previsualice `/explorar`.
+
+La API HTTP queda abierta para las pruebas automatizadas (`npm run api:check`); la seguridad
+de la base sigue en `db/04_seguridad.sql` con los roles `rv_app`, `rv_analista` y `rv_admin`.
 
 ## API
 
@@ -287,16 +309,20 @@ regla del ERE que lo origina.
 │  ├─ app/                Páginas y rutas de API (App Router)
 │  ├─ components/
 │  │  ├─ layout/          AppShell y VisitanteShell: cabecera, breadcrumb, barra lateral
+│  │  ├─ sesion/          Formulario de inicio de sesión
 │  │  ├─ visitante/       Catálogo público del portal de visitante
 │  │  └─ ui/              Card, Button, Field, Chip, Stars, DataTable, Detail
-│  └─ lib/
-│     ├─ data/            Datos de ejemplo para las pantallas sin backend
-│     ├─ apiClient.ts     Cliente HTTP del front
-│     ├─ db.ts            Pool de pg y helper de transacción
-│     ├─ http.ts          Respuestas y traducción de errores de PostgreSQL
-│     ├─ types.ts         Tipos de dominio
-│     └─ use*.ts          Hooks de datos y formulario
-├─ src/server/            Repositorios, validación y reglas de la API
+│  ├─ lib/
+│  │  ├─ data/            Datos de ejemplo para las pantallas sin backend
+│  │  ├─ apiClient.ts     Cliente HTTP del front
+│  │  ├─ db.ts            Pool de pg y helper de transacción
+│  │  ├─ http.ts          Respuestas y traducción de errores de PostgreSQL
+│  │  ├─ password.ts      Hash scrypt y verificación de contraseñas
+│  │  ├─ sesion*.ts       Token firmado, cookie y tipos de la sesión
+│  │  ├─ types.ts         Tipos de dominio
+│  │  └─ use*.ts          Hooks de datos y formulario
+│  ├─ proxy.ts            Guarda de navegación por rol
+│  └─ server/             Repositorios, validación y reglas de la API
 └─ .env.example           Plantilla de configuración
 ```
 
@@ -341,7 +367,7 @@ crear objetos. El detalle y la matriz de permisos están en
 npm run typecheck     # TypeScript estricto
 npm run db:check      # 134/134 comprobaciones del esquema y la seguridad
 npm run build         # build de producción
-npm run api:check     # 161/161 casos de la API (requiere el build anterior)
+npm run api:check     # 171/171 casos de la API (requiere el build anterior)
 ```
 
 `db:check` y `api:check` usan PGlite, el mismo motor PostgreSQL compilado a WebAssembly.
@@ -357,7 +383,7 @@ Hecho:
 - Pantallas de los módulos 3.1–3.5 y reportes 3.6–3.8.
 - Esquema PostgreSQL de territorio, patrimonio, movilidad, actores, rutas, comercial, monitoreo y comunidad, con sus restricciones.
 - Hitos, Rutas, Experiencias, Credenciales, Incidencias, Evaluaciones, Territorio, Movilidad, Actores y Patrimonio conectados a PostgreSQL.
-- Verificación automática del esquema y la seguridad (134 casos) y de la API (161 casos).
+- Verificación automática del esquema y la seguridad (134 casos) y de la API (171 casos).
 - Prueba del esquema completo (35 tablas) contra PostgreSQL 17.10 instalado el 29/11.
 - Funciones de los reportes R-01 a R-04 en el esquema (`reporte_*`), con 13 comprobaciones nuevas.
 - Seguridad de la base: roles por módulo, cuentas `rv_app`/`rv_analista`/`rv_admin` y privilegios del sistema y de objetos (T09).
@@ -365,6 +391,7 @@ Hecho:
 - Reportes R-01 a R-04 conectados a las funciones de PostgreSQL, con filtros, gráficos, paginado, búsqueda, orden y export CSV.
 - Búsqueda avanzada VA-01 y observatorio de estadísticas VA-06 con sus endpoints y pantallas.
 - Portal de visitante con catálogo, fichas públicas de ruta y de hito, y cambio de modo desde el encabezado.
+- Inicio de sesión con dos roles: empleado (backoffice) y visitante (catálogo), con cookie firmada y guardas por rol.
 
 Pendiente:
 

@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cx } from "@/lib/cx";
 import { NAV, PENDING, findNavLocation } from "@/lib/nav";
+import { ETIQUETA_TIPO, iniciales, type Sesion } from "@/lib/sesion-tipos";
+import { BotonSalir } from "@/components/layout/BotonSalir";
 import { VisitanteShell } from "@/components/layout/VisitanteShell";
 
 type IconName =
@@ -130,11 +132,21 @@ function BrandMark() {
   );
 }
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({
+  children,
+  sesion,
+}: {
+  children: React.ReactNode;
+  sesion: Sesion | null;
+}) {
   const pathname = usePathname();
 
+  if (pathname.startsWith("/ingresar")) {
+    return <>{children}</>;
+  }
+
   if (pathname.startsWith("/explorar")) {
-    return <VisitanteShell>{children}</VisitanteShell>;
+    return <VisitanteShell sesion={sesion}>{children}</VisitanteShell>;
   }
 
   const location = findNavLocation(pathname);
@@ -190,12 +202,60 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             Modo visitante
           </Link>
 
+          {sesion ? (
+            <div className="ml-3 hidden items-center gap-2.5 border-l border-white/15 pl-3 md:flex">
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-white/10 text-[10.5px] font-semibold ring-1 ring-white/20">
+                {iniciales(sesion.nombre)}
+              </span>
+              <span className="leading-tight">
+                <span className="block max-w-[150px] truncate text-[11.5px] font-medium">
+                  {sesion.nombre}
+                </span>
+                <span className="block text-[9px] font-medium uppercase tracking-[0.16em] text-white/50">
+                  {ETIQUETA_TIPO[sesion.tipo] ?? sesion.tipo}
+                </span>
+              </span>
+              <BotonSalir className="ml-1 rounded-full border border-white/20 px-2.5 py-1 text-[10.5px] font-medium text-white/75 transition-colors hover:bg-white/10" />
+            </div>
+          ) : (
+            <Link
+              href="/ingresar"
+              className="ml-3 hidden h-8 items-center rounded-full bg-white/10 px-3.5 text-[11.5px] font-semibold text-white ring-1 ring-white/20 transition-colors hover:bg-white/15 md:inline-flex"
+            >
+              Iniciar sesión
+            </Link>
+          )}
+
           <details className="relative ml-auto md:hidden">
             <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg border border-white/20 px-3 py-1.5 text-[12px] font-medium text-white/90 transition-colors hover:bg-white/10 [&::-webkit-details-marker]:hidden">
               <Icon name="menu" className="size-4" />
               Menú
             </summary>
             <div className="absolute right-0 top-11 z-50 max-h-[70vh] w-72 overflow-y-auto rounded-xl border border-line bg-surface p-3 text-ink shadow-lift">
+              {sesion ? (
+                <div className="mb-2 flex items-center gap-2.5 rounded-lg bg-canvas/70 px-3 py-2">
+                  <span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent/10 text-[10px] font-semibold text-accent">
+                    {iniciales(sesion.nombre)}
+                  </span>
+                  <span className="min-w-0 leading-tight">
+                    <span className="block truncate text-[12.5px] font-semibold text-ink">
+                      {sesion.nombre}
+                    </span>
+                    <span className="block text-[9.5px] font-medium uppercase tracking-[0.14em] text-muted">
+                      {ETIQUETA_TIPO[sesion.tipo] ?? sesion.tipo}
+                    </span>
+                  </span>
+                  <BotonSalir className="ml-auto rounded-full border border-line-strong px-2.5 py-1 text-[10.5px] font-medium text-ink-soft transition-colors hover:border-accent/40 hover:text-accent" />
+                </div>
+              ) : (
+                <Link
+                  href="/ingresar"
+                  className="mb-2 flex items-center gap-2 rounded-lg border border-accent/20 bg-accent/5 px-3 py-2 text-[13px] font-semibold text-accent"
+                >
+                  <Icon name="search" className="size-4" />
+                  Iniciar sesión
+                </Link>
+              )}
               <Link
                 href="/"
                 className={cx(

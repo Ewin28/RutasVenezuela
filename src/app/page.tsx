@@ -6,7 +6,7 @@ const stats = [
   { value: "35", label: "tablas en PostgreSQL" },
   { value: "46", label: "restricciones del ERE" },
   { value: "12", label: "roles de seguridad" },
-  { value: "161", label: "pruebas de API" },
+  { value: "171", label: "pruebas de API" },
 ];
 
 export default function HomePage() {

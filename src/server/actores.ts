@@ -1,4 +1,3 @@
-import { randomBytes, scryptSync } from "node:crypto";
 import {
   GRUPOS_SANGUINEOS,
   NIVELES_TERRITORIALES,
@@ -8,6 +7,7 @@ import {
   type Recurso,
 } from "@/lib/actores-constantes";
 import { db, withTransaction } from "@/lib/db";
+import { hashearContrasena } from "@/lib/password";
 import type { Queryable } from "@/server/queryable";
 import {
   ValidationError,
@@ -582,12 +582,6 @@ function parsearUsuario(input: unknown, creando: boolean): DatosUsuario {
   }
 
   return datos;
-}
-
-function hashearContrasena(contrasena: string): string {
-  const salt = randomBytes(16).toString("hex");
-  const hash = scryptSync(contrasena, salt, 64).toString("hex");
-  return `scrypt$${salt}$${hash}`;
 }
 
 async function reemplazarHijos(

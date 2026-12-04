@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cx } from "@/lib/cx";
+import { ETIQUETA_TIPO, type Sesion } from "@/lib/sesion-tipos";
+import { BotonSalir } from "@/components/layout/BotonSalir";
 
 const LINKS = [
   { href: "/explorar", label: "Explorar" },
@@ -30,7 +32,13 @@ function BrandMark() {
   );
 }
 
-export function VisitanteShell({ children }: { children: React.ReactNode }) {
+export function VisitanteShell({
+  children,
+  sesion,
+}: {
+  children: React.ReactNode;
+  sesion: Sesion | null;
+}) {
   const pathname = usePathname();
 
   function activo(href: string) {
@@ -71,14 +79,38 @@ export function VisitanteShell({ children }: { children: React.ReactNode }) {
             ))}
           </nav>
 
-          <Link
-            href="/"
-            className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-full border border-line-strong bg-surface px-3.5 text-[12px] font-medium text-ink-soft transition-colors hover:border-accent/40 hover:text-accent sm:ml-3"
-          >
-            <span className="hidden sm:inline">Modo gestión</span>
-            <span className="sm:hidden">Gestión</span>
-            <span aria-hidden>→</span>
-          </Link>
+          <div className="ml-auto flex items-center gap-2 sm:ml-3">
+            {sesion ? (
+              <>
+                <span className="hidden text-right leading-tight sm:block">
+                  <span className="block max-w-[140px] truncate text-[11.5px] font-medium text-ink">
+                    {sesion.nombre}
+                  </span>
+                  <span className="block text-[9px] font-medium uppercase tracking-[0.16em] text-muted">
+                    {ETIQUETA_TIPO[sesion.tipo] ?? sesion.tipo}
+                  </span>
+                </span>
+                {sesion.rol === "empleado" ? (
+                  <Link
+                    href="/"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line-strong bg-surface px-3.5 text-[12px] font-medium text-ink-soft transition-colors hover:border-accent/40 hover:text-accent"
+                  >
+                    <span className="hidden sm:inline">Modo gestión</span>
+                    <span className="sm:hidden">Gestión</span>
+                    <span aria-hidden>→</span>
+                  </Link>
+                ) : null}
+                <BotonSalir className="inline-flex h-9 items-center rounded-full border border-line-strong bg-surface px-3 text-[12px] font-medium text-ink-soft transition-colors hover:border-accent/40 hover:text-accent" />
+              </>
+            ) : (
+              <Link
+                href="/ingresar"
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-accent px-3.5 text-[12px] font-semibold text-white transition-colors hover:bg-accent-soft"
+              >
+                Iniciar sesión
+              </Link>
+            )}
+          </div>
         </div>
       </header>
 

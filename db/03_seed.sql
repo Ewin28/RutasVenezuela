@@ -211,24 +211,24 @@ INSERT INTO validador (id_validador, tipo, rif_comercio, id_guia) VALUES
   ('VAL-003', 'GUIA', NULL, 'G-001'),
   ('VAL-004', 'GUIA', NULL, 'G-003');
 
--- La aplicación guarda el hash de la contraseña; estos son valores de ejemplo.
+-- La aplicación guarda el hash scrypt de la contraseña; todas las cuentas de ejemplo usan "demo1234".
 INSERT INTO usuario (id_usuario, contrasena, tipo, rif_comercio, id_guia,
                      nro_documento, rif_institucion) VALUES
-  ('USR-001', '$2b$10$CwTycUXWue0Thq9StjUM0uJ8uz1s4vLZ2Qv1Ff3g9H0iJkLmNoPqR',
+  ('USR-001', 'scrypt$3be848f94d7401d8a4e760e77e54e907$b28a0e16978b25db46c844d48dc06ef89c655390f951be040d72dbb357748a03a629c33552dbb4d24960d475888540d62e90cdc9e6cd78c76e97fbd674eaa58a',
    'VISITANTE', NULL, NULL, 'V-12345678', NULL),
-  ('USR-002', '$2b$10$CwTycUXWue0Thq9StjUM0uJ8uz1s4vLZ2Qv1Ff3g9H0iJkLmNoPqR',
+  ('USR-002', 'scrypt$3be848f94d7401d8a4e760e77e54e907$b28a0e16978b25db46c844d48dc06ef89c655390f951be040d72dbb357748a03a629c33552dbb4d24960d475888540d62e90cdc9e6cd78c76e97fbd674eaa58a',
    'VISITANTE', NULL, NULL, 'P-9988776', NULL),
-  ('USR-003', '$2b$10$CwTycUXWue0Thq9StjUM0uJ8uz1s4vLZ2Qv1Ff3g9H0iJkLmNoPqR',
+  ('USR-003', 'scrypt$3be848f94d7401d8a4e760e77e54e907$b28a0e16978b25db46c844d48dc06ef89c655390f951be040d72dbb357748a03a629c33552dbb4d24960d475888540d62e90cdc9e6cd78c76e97fbd674eaa58a',
    'GUIA', NULL, 'G-001', NULL, NULL),
-  ('USR-004', '$2b$10$CwTycUXWue0Thq9StjUM0uJ8uz1s4vLZ2Qv1Ff3g9H0iJkLmNoPqR',
+  ('USR-004', 'scrypt$3be848f94d7401d8a4e760e77e54e907$b28a0e16978b25db46c844d48dc06ef89c655390f951be040d72dbb357748a03a629c33552dbb4d24960d475888540d62e90cdc9e6cd78c76e97fbd674eaa58a',
    'GUIA', NULL, 'G-002', NULL, NULL),
-  ('USR-005', '$2b$10$CwTycUXWue0Thq9StjUM0uJ8uz1s4vLZ2Qv1Ff3g9H0iJkLmNoPqR',
+  ('USR-005', 'scrypt$3be848f94d7401d8a4e760e77e54e907$b28a0e16978b25db46c844d48dc06ef89c655390f951be040d72dbb357748a03a629c33552dbb4d24960d475888540d62e90cdc9e6cd78c76e97fbd674eaa58a',
    'COMERCIO', 'J-41001010-1', NULL, NULL, NULL),
-  ('USR-006', '$2b$10$CwTycUXWue0Thq9StjUM0uJ8uz1s4vLZ2Qv1Ff3g9H0iJkLmNoPqR',
+  ('USR-006', 'scrypt$3be848f94d7401d8a4e760e77e54e907$b28a0e16978b25db46c844d48dc06ef89c655390f951be040d72dbb357748a03a629c33552dbb4d24960d475888540d62e90cdc9e6cd78c76e97fbd674eaa58a',
    'COMERCIO', 'J-41003030-3', NULL, NULL, NULL),
-  ('USR-007', '$2b$10$CwTycUXWue0Thq9StjUM0uJ8uz1s4vLZ2Qv1Ff3g9H0iJkLmNoPqR',
+  ('USR-007', 'scrypt$3be848f94d7401d8a4e760e77e54e907$b28a0e16978b25db46c844d48dc06ef89c655390f951be040d72dbb357748a03a629c33552dbb4d24960d475888540d62e90cdc9e6cd78c76e97fbd674eaa58a',
    'INSTITUCION', NULL, NULL, NULL, 'G-20012345-1'),
-  ('USR-008', '$2b$10$CwTycUXWue0Thq9StjUM0uJ8uz1s4vLZ2Qv1Ff3g9H0iJkLmNoPqR',
+  ('USR-008', 'scrypt$3be848f94d7401d8a4e760e77e54e907$b28a0e16978b25db46c844d48dc06ef89c655390f951be040d72dbb357748a03a629c33552dbb4d24960d475888540d62e90cdc9e6cd78c76e97fbd674eaa58a',
    'INSTITUCION', NULL, NULL, NULL, 'G-20023456-2');
 
 -- Rutas e itinerarios de demostración.

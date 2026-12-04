@@ -49,7 +49,7 @@ async function call(ruta, init) {
       body = texto;
     }
   }
-  return { status: response.status, body };
+  return { status: response.status, body, headers: response.headers };
 }
 
 function send(ruta, method, body) {
@@ -758,6 +758,123 @@ try {
       contrasenaCorta.status === 400 &&
         contrasenaCorta.body?.error?.field === "contrasena",
       JSON.stringify(contrasenaCorta),
+    );
+
+    const loginVisitante = await send("/api/sesion", "POST", {
+      modo: "visitante",
+      usuario: "USR-001",
+      contrasena: "demo1234",
+    });
+    const cookieVisitante = loginVisitante.headers.get("set-cookie") ?? "";
+    assert(
+      "Sesión visitante: entra con la cuenta de la semilla y recibe cookie HttpOnly",
+      loginVisitante.status === 200 &&
+        loginVisitante.body?.data?.rol === "visitante" &&
+        loginVisitante.body?.data?.tipo === "VISITANTE" &&
+        loginVisitante.body?.data?.nombre?.includes("Fern") &&
+        cookieVisitante.includes("rv_sesion=") &&
+        cookieVisitante.includes("HttpOnly"),
+      JSON.stringify({ status: loginVisitante.status, body: loginVisitante.body }),
+    );
+
+    const cookieLimpia = cookieVisitante.split(";")[0];
+    const sesionLeida = await call("/api/sesion", {
+      headers: { Accept: "application/json", Cookie: cookieLimpia },
+    });
+    assert(
+      "Sesión: la cookie firmada se lee de vuelta",
+      sesionLeida.status === 200 && sesionLeida.body?.data?.usuario === "USR-001",
+      JSON.stringify(sesionLeida),
+    );
+
+    const valorCookie = cookieLimpia.split("=")[1] ?? "";
+    const cookieAlterada = `rv_sesion=${(valorCookie[0] === "A" ? "B" : "A") + valorCookie.slice(1)}`;
+    const sesionAlterada = await call("/api/sesion", {
+      headers: { Accept: "application/json", Cookie: cookieAlterada },
+    });
+    assert(
+      "Sesión: una cookie manipulada se rechaza",
+      sesionAlterada.status === 200 && sesionAlterada.body?.data === null,
+      JSON.stringify(sesionAlterada),
+    );
+
+    const loginEmpleado = await send("/api/sesion", "POST", {
+      modo: "empleado",
+      usuario: "USR-003",
+      contrasena: "demo1234",
+    });
+    assert(
+      "Sesión empleado: entra la cuenta de guía de la semilla",
+      loginEmpleado.status === 200 &&
+        loginEmpleado.body?.data?.rol === "empleado" &&
+        loginEmpleado.body?.data?.tipo === "GUIA" &&
+        loginEmpleado.body?.data?.nombre === "Guía G-001",
+      JSON.stringify(loginEmpleado),
+    );
+
+    const loginCruzado = await send("/api/sesion", "POST", {
+      modo: "empleado",
+      usuario: "USR-001",
+      contrasena: "demo1234",
+    });
+    assert(
+      "Sesión: una cuenta de visitante no entra como empleado",
+      loginCruzado.status === 403 && loginCruzado.body?.error?.code === "rol_incorrecto",
+      JSON.stringify(loginCruzado),
+    );
+
+    const loginMalo = await send("/api/sesion", "POST", {
+      modo: "visitante",
+      usuario: "USR-001",
+      contrasena: "incorrecta",
+    });
+    assert(
+      "Sesión: una contraseña incorrecta no crea cookie",
+      loginMalo.status === 401 &&
+        !(loginMalo.headers.get("set-cookie") ?? "").includes("rv_sesion="),
+      JSON.stringify(loginMalo),
+    );
+
+    const loginSinClave = await send("/api/sesion", "POST", {
+      modo: "visitante",
+      usuario: "USR-001",
+    });
+    assert(
+      "Sesión: exige la contraseña",
+      loginSinClave.status === 400 &&
+        loginSinClave.body?.error?.field === "contrasena",
+      JSON.stringify(loginSinClave),
+    );
+
+    const loginCreado = await send("/api/sesion", "POST", {
+      modo: "visitante",
+      usuario: "USR-900",
+      contrasena: "secreta123",
+    });
+    assert(
+      "Sesión: el hash que escribe la API se puede verificar",
+      loginCreado.status === 200 && loginCreado.body?.data?.usuario === "USR-900",
+      JSON.stringify(loginCreado),
+    );
+
+    const sinSesion = await call("/api/sesion");
+    assert(
+      "Sesión: sin cookie no hay usuario",
+      sinSesion.status === 200 && sinSesion.body?.data === null,
+      JSON.stringify(sinSesion),
+    );
+
+    const logout = await call("/api/sesion", {
+      method: "DELETE",
+      headers: { Cookie: cookieLimpia },
+    });
+    const cookieBorrada = logout.headers.get("set-cookie") ?? "";
+    assert(
+      "Sesión: cerrar sesión borra la cookie",
+      logout.status === 204 &&
+        cookieBorrada.includes("rv_sesion=") &&
+        /Max-Age=0|Expires=Thu, 01 Jan 1970/i.test(cookieBorrada),
+      JSON.stringify({ status: logout.status, cookie: cookieBorrada }),
     );
 
     const comercioCreado = await send("/api/actores/comercios", "POST", {
