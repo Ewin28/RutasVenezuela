@@ -360,7 +360,7 @@ export default function MovilidadPage() {
       <Card className="p-4">
         <div className="space-y-5">
           <Panel label="Vías">
-            <div className="grid gap-4 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
+            <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
               <form onSubmit={guardarVia} className="space-y-2.5">
                 <div className="grid grid-cols-2 gap-2">
                   <Field label="Código" htmlFor="via-codigo">
@@ -484,7 +484,7 @@ export default function MovilidadPage() {
           </Panel>
 
           <Panel label="Paradas">
-            <div className="grid gap-4 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
+            <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
               <form onSubmit={guardarParada} className="space-y-2.5">
                 <div className="grid grid-cols-2 gap-2">
                   <Field label="Código oficial" htmlFor="parada-codigo">

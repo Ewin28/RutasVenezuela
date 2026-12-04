@@ -207,7 +207,7 @@ export default function RutasPage() {
       {aviso && <p className="mb-3 text-sm text-ink" role="status">{aviso}</p>}
 
       <Card className="p-4">
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,330px)_minmax(0,1fr)]">
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,330px)_minmax(0,1fr)]">
           <Panel label={editingId ? "Editar ruta" : "Nueva ruta"}>
             <form onSubmit={save}>
               <fieldset disabled={!canEdit} className="min-w-0 space-y-2.5 disabled:opacity-60">

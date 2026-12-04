@@ -26,6 +26,7 @@ const campos: Campo[] = [
     etiqueta: "Idioma nativo",
     tipo: "texto",
     requerido: true,
+    soloFormulario: true,
     placeholder: "español",
   },
   {
@@ -40,6 +41,7 @@ const campos: Campo[] = [
     etiqueta: "Grupo sanguíneo",
     tipo: "select",
     requerido: true,
+    soloFormulario: true,
     inicial: "O+",
     opciones: () => GRUPOS_SANGUINEOS.map((valor) => ({ valor, etiqueta: valor })),
   },
@@ -79,16 +81,6 @@ export default function VisitantesPage() {
           Array.isArray(fila.accesibilidad) ? fila.accesibilidad.join(" ") : "",
         ].join(" ")
       }
-      columnasExtra={[
-        {
-          clave: "accesibilidad",
-          etiqueta: "Accesibilidad",
-          valor: (fila) =>
-            Array.isArray(fila.accesibilidad) && fila.accesibilidad.length > 0
-              ? fila.accesibilidad.join(", ")
-              : "—",
-        },
-      ]}
     />
   );
 }

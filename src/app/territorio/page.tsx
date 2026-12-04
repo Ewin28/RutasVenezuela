@@ -275,7 +275,7 @@ export default function TerritorioPage() {
       <Card className="p-4">
         <div className="space-y-5">
           <Panel label="Estados">
-            <div className="grid gap-4 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
+            <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
               <form onSubmit={guardarEstado} className="space-y-2.5">
                 <Field
                   label={editingEstado ? "Editar estado" : "Nuevo estado"}
@@ -320,7 +320,7 @@ export default function TerritorioPage() {
           </Panel>
 
           <Panel label="Municipios">
-            <div className="grid gap-4 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
+            <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
               <form onSubmit={guardarMunicipio} className="space-y-2.5">
                 <Field
                   label={editingMunicipio ? "Editar municipio" : "Nuevo municipio"}
@@ -390,7 +390,7 @@ export default function TerritorioPage() {
           </Panel>
 
           <Panel label="Parroquias">
-            <div className="grid gap-4 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
+            <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
               <form onSubmit={guardarParroquia} className="space-y-2.5">
                 <Field
                   label={editingParroquia ? "Editar parroquia" : "Nueva parroquia"}

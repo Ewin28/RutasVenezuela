@@ -117,7 +117,7 @@ export default function EvaluacionesPage() {
       <PageHeader title="Evaluaciones verificadas" description="Califica un hito visitado o una ruta completada." />
       <EstadoCarga cargando={cargando} error={error} aviso={aviso} reintentar={!catalogo ? () => void cargar() : undefined} />
       <Card className="p-4">
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,330px)_minmax(0,1fr)]">
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,330px)_minmax(0,1fr)]">
           <Panel label={edicion ? `Editar evaluación #${edicion}` : "Publicar una evaluación"}>
             <form onSubmit={guardar}>
               <fieldset disabled={bloqueado} className="min-w-0 space-y-2.5 disabled:opacity-60">
@@ -183,7 +183,7 @@ export default function EvaluacionesPage() {
       <Card className="mt-4 p-4">
         <details>
           <summary className="cursor-pointer text-sm font-medium">Visitas y recorridos</summary>
-          <div className="mt-3 grid gap-4 lg:grid-cols-[minmax(0,330px)_minmax(0,1fr)]">
+          <div className="mt-3 grid items-start gap-4 lg:grid-cols-[minmax(0,330px)_minmax(0,1fr)]">
             <Panel label="Registrar actividad">
               <form onSubmit={guardarActividad}>
                 <fieldset disabled={bloqueado} className="min-w-0 space-y-2.5 disabled:opacity-60">

@@ -127,7 +127,7 @@ export default function EventosPage() {
 
       <Card className="p-4">
         <Panel label="Eventos">
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
             <form onSubmit={guardarEvento} className="space-y-2.5">
               <Field label="Nombre del evento" htmlFor="evento-nombre">
                 <TextInput

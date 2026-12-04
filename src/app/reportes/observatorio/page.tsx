@@ -57,7 +57,7 @@ const tonoConservacion: Record<string, string> = {
   disponible: "#10b981",
   "en restauración": "#0ea5e9",
   "clausurado temporalmente": "#f59e0b",
-  "cerrado permanentemente": "#64748b",
+  "cerrado permanentemente": "#5c7078",
 };
 
 export default function ObservatorioPage() {
@@ -257,33 +257,36 @@ export default function ObservatorioPage() {
             <div className="h-[240px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={data.serieDiaria} margin={{ top: 8, right: 8, bottom: 8, left: -12 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8e3" vertical={false} />
                   <XAxis
                     dataKey="fecha"
-                    tick={{ fontSize: 9, fill: "#64748b" }}
+                    tick={{ fontSize: 9, fill: "#5c7078" }}
                     tickLine={false}
-                    axisLine={{ stroke: "#e2e8f0" }}
+                    axisLine={{ stroke: "#e2e8e3" }}
                     tickFormatter={(valor) => String(valor).slice(5)}
                   />
                   <YAxis
-                    tick={{ fontSize: 10, fill: "#64748b" }}
+                    allowDecimals={false}
+                    tick={{ fontSize: 10, fill: "#5c7078" }}
                     tickLine={false}
                     axisLine={false}
                   />
                   <Tooltip
-                    contentStyle={{ fontSize: 11, border: "1px solid #e2e8f0", borderRadius: 4 }}
+                    contentStyle={{ fontSize: 11, border: "1px solid #e2e8e3", borderRadius: 8 }}
                     labelFormatter={(valor) => formatDate(String(valor))}
                   />
                   <Legend wrapperStyle={{ fontSize: 10 }} />
                   <Line
+                    isAnimationActive={false}
                     type="monotone"
                     dataKey="recorridos"
                     name="Recorridos"
-                    stroke="#1f2b3d"
+                    stroke="#0e5f63"
                     strokeWidth={2}
                     dot={false}
                   />
                   <Line
+                    isAnimationActive={false}
                     type="monotone"
                     dataKey="visitas"
                     name="Visitas a hitos"
@@ -292,6 +295,7 @@ export default function ObservatorioPage() {
                     dot={false}
                   />
                   <Line
+                    isAnimationActive={false}
                     type="monotone"
                     dataKey="evaluaciones"
                     name="Evaluaciones"
@@ -311,24 +315,25 @@ export default function ObservatorioPage() {
                   data={data.afluenciaPorZona}
                   margin={{ top: 8, right: 8, bottom: 8, left: -12 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8e3" vertical={false} />
                   <XAxis
                     dataKey="zona"
-                    tick={{ fontSize: 10, fill: "#64748b" }}
+                    tick={{ fontSize: 10, fill: "#5c7078" }}
                     tickLine={false}
-                    axisLine={{ stroke: "#e2e8f0" }}
+                    axisLine={{ stroke: "#e2e8e3" }}
                   />
                   <YAxis
-                    tick={{ fontSize: 10, fill: "#64748b" }}
+                    allowDecimals={false}
+                    tick={{ fontSize: 10, fill: "#5c7078" }}
                     tickLine={false}
                     axisLine={false}
                   />
                   <Tooltip
-                    contentStyle={{ fontSize: 11, border: "1px solid #e2e8f0", borderRadius: 4 }}
+                    contentStyle={{ fontSize: 11, border: "1px solid #e2e8e3", borderRadius: 8 }}
                   />
                   <Legend wrapperStyle={{ fontSize: 10 }} />
-                  <Bar dataKey="recorridos" name="Recorridos" fill="#1f2b3d" radius={[2, 2, 0, 0]} />
-                  <Bar dataKey="visitas" name="Visitas" fill="#0ea5e9" radius={[2, 2, 0, 0]} />
+                  <Bar isAnimationActive={false} maxBarSize={56} dataKey="recorridos" name="Recorridos" fill="#0e5f63" radius={[6, 6, 0, 0]} />
+                  <Bar isAnimationActive={false} maxBarSize={56} dataKey="visitas" name="Visitas" fill="#0ea5e9" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -341,27 +346,28 @@ export default function ObservatorioPage() {
                   data={data.conservacion}
                   margin={{ top: 8, right: 8, bottom: 8, left: -12 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8e3" vertical={false} />
                   <XAxis
                     dataKey="estadoOperativo"
-                    tick={{ fontSize: 9, fill: "#64748b" }}
+                    tick={{ fontSize: 9, fill: "#5c7078" }}
                     tickLine={false}
-                    axisLine={{ stroke: "#e2e8f0" }}
+                    axisLine={{ stroke: "#e2e8e3" }}
                   />
                   <YAxis
-                    tick={{ fontSize: 10, fill: "#64748b" }}
+                    allowDecimals={false}
+                    tick={{ fontSize: 10, fill: "#5c7078" }}
                     tickLine={false}
                     axisLine={false}
                   />
                   <Tooltip
-                    contentStyle={{ fontSize: 11, border: "1px solid #e2e8f0", borderRadius: 4 }}
+                    contentStyle={{ fontSize: 11, border: "1px solid #e2e8e3", borderRadius: 8 }}
                   />
-                  <Bar dataKey="hitos" name="Hitos" fill="#10b981" radius={[2, 2, 0, 0]} />
+                  <Bar isAnimationActive={false} maxBarSize={56} dataKey="hitos" name="Hitos" fill="#10b981" radius={[6, 6, 0, 0]} />
                   <Bar
                     dataKey="incidenciasActivas"
                     name="Incidencias activas"
                     fill="#e11d48"
-                    radius={[2, 2, 0, 0]}
+                    radius={[6, 6, 0, 0]}
                   />
                 </BarChart>
               </ResponsiveContainer>
@@ -376,25 +382,26 @@ export default function ObservatorioPage() {
                   layout="vertical"
                   margin={{ top: 8, right: 16, bottom: 8, left: 8 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8e3" horizontal={false} />
                   <XAxis
                     type="number"
-                    tick={{ fontSize: 10, fill: "#64748b" }}
+                    tick={{ fontSize: 10, fill: "#5c7078" }}
                     tickLine={false}
                     axisLine={false}
                   />
                   <YAxis
+                    allowDecimals={false}
                     type="category"
                     dataKey="servicio"
                     width={120}
-                    tick={{ fontSize: 9, fill: "#64748b" }}
+                    tick={{ fontSize: 9, fill: "#5c7078" }}
                     tickLine={false}
                     axisLine={false}
                   />
                   <Tooltip
-                    contentStyle={{ fontSize: 11, border: "1px solid #e2e8f0", borderRadius: 4 }}
+                    contentStyle={{ fontSize: 11, border: "1px solid #e2e8e3", borderRadius: 8 }}
                   />
-                  <Bar dataKey="total" name="Registros" fill="#6366f1" radius={[0, 2, 2, 0]} />
+                  <Bar isAnimationActive={false} maxBarSize={56} dataKey="total" name="Registros" fill="#6366f1" radius={[0, 6, 6, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

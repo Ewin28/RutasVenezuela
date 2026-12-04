@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
-import { Card, Hint, Panel } from "@/components/ui/Card";
+import { Card, Hint } from "@/components/ui/Card";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { ActionButton } from "@/components/ui/Detail";
 import { EstadoCarga } from "@/components/ui/EstadoCarga";
@@ -176,7 +176,7 @@ export function CrudEntidad({
       sortable: false,
       value: () => "",
       cell: (fila: Fila) => (
-        <div className="flex gap-2">
+        <div className="flex gap-1">
           <ActionButton onClick={() => editar(fila)} disabled={!canWrite}>
             Editar
           </ActionButton>
@@ -203,97 +203,113 @@ export function CrudEntidad({
         reintentar={reintentar}
       />
 
-      <Card className="p-4">
-        <Panel label="Registros">
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
-            <form onSubmit={guardar} className="space-y-2.5">
-              <div className="grid grid-cols-2 gap-2">
-                {campos.map((campo) => {
-                  if (campo.ocultoSi?.(valores)) return null;
-                  const id = `campo-${campo.nombre}`;
-                  const opciones = campo.opciones?.(catalogos) ?? [];
-                  const valor = valores[campo.nombre] ?? "";
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
+        <Card className="h-fit p-5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted">
+              {editing ? "Editando registro" : "Nuevo registro"}
+            </p>
+            {editing ? (
+              <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-800 ring-1 ring-amber-200">
+                En edición
+              </span>
+            ) : null}
+          </div>
 
-                  return (
-                    <Field
-                      key={campo.nombre}
-                      label={campo.etiqueta}
-                      htmlFor={id}
-                      className={campo.ancho ? "col-span-2" : undefined}
-                    >
-                      {campo.tipo === "select" ? (
-                        <SelectInput
-                          id={id}
-                          value={valor}
-                          onChange={(event) =>
-                            setValores((actual) => ({
-                              ...actual,
-                              [campo.nombre]: event.target.value,
-                            }))
-                          }
-                        >
-                          <option value="">Seleccione…</option>
-                          {opciones.map((opcion) => (
-                            <option key={opcion.valor} value={opcion.valor}>
-                              {opcion.etiqueta}
-                            </option>
-                          ))}
-                        </SelectInput>
-                      ) : campo.tipo === "area" ? (
-                        <TextArea
-                          id={id}
-                          value={valor}
-                          placeholder={campo.placeholder}
-                          onChange={(event) =>
-                            setValores((actual) => ({
-                              ...actual,
-                              [campo.nombre]: event.target.value,
-                            }))
-                          }
-                        />
-                      ) : (
-                        <TextInput
-                          id={id}
-                          type={
-                            campo.tipo === "numero"
-                              ? "number"
-                              : campo.tipo === "password"
-                                ? "password"
-                                : campo.tipo === "fecha"
-                                  ? "date"
-                                  : "text"
-                          }
-                          step={campo.paso}
-                          min={campo.min}
-                          max={campo.max}
-                          value={valor}
-                          placeholder={campo.placeholder}
-                          onChange={(event) =>
-                            setValores((actual) => ({
-                              ...actual,
-                              [campo.nombre]: event.target.value,
-                            }))
-                          }
-                        />
-                      )}
-                    </Field>
-                  );
-                })}
-              </div>
+          <form onSubmit={guardar} className="mt-4 space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              {campos.map((campo) => {
+                if (campo.ocultoSi?.(valores)) return null;
+                const id = `campo-${campo.nombre}`;
+                const opciones = campo.opciones?.(catalogos) ?? [];
+                const valor = valores[campo.nombre] ?? "";
 
-              <div className="flex gap-2">
-                <Button type="submit" disabled={!canWrite || faltantes.length > 0}>
-                  {editing ? "Guardar cambios" : "Agregar registro"}
+                return (
+                  <Field
+                    key={campo.nombre}
+                    label={campo.etiqueta}
+                    htmlFor={id}
+                    className={campo.ancho ? "col-span-2" : undefined}
+                  >
+                    {campo.tipo === "select" ? (
+                      <SelectInput
+                        id={id}
+                        value={valor}
+                        onChange={(event) =>
+                          setValores((actual) => ({
+                            ...actual,
+                            [campo.nombre]: event.target.value,
+                          }))
+                        }
+                      >
+                        <option value="">Seleccione…</option>
+                        {opciones.map((opcion) => (
+                          <option key={opcion.valor} value={opcion.valor}>
+                            {opcion.etiqueta}
+                          </option>
+                        ))}
+                      </SelectInput>
+                    ) : campo.tipo === "area" ? (
+                      <TextArea
+                        id={id}
+                        value={valor}
+                        placeholder={campo.placeholder}
+                        onChange={(event) =>
+                          setValores((actual) => ({
+                            ...actual,
+                            [campo.nombre]: event.target.value,
+                          }))
+                        }
+                      />
+                    ) : (
+                      <TextInput
+                        id={id}
+                        type={
+                          campo.tipo === "numero"
+                            ? "number"
+                            : campo.tipo === "password"
+                              ? "password"
+                              : campo.tipo === "fecha"
+                                ? "date"
+                                : "text"
+                        }
+                        step={campo.paso}
+                        min={campo.min}
+                        max={campo.max}
+                        value={valor}
+                        placeholder={campo.placeholder}
+                        onChange={(event) =>
+                          setValores((actual) => ({
+                            ...actual,
+                            [campo.nombre]: event.target.value,
+                          }))
+                        }
+                      />
+                    )}
+                  </Field>
+                );
+              })}
+            </div>
+
+            <div className="flex gap-2 pt-1">
+              <Button type="submit" disabled={!canWrite || faltantes.length > 0}>
+                {editing ? "Guardar cambios" : "Agregar registro"}
+              </Button>
+              {editing ? (
+                <Button type="button" variant="secondary" onClick={cancelar}>
+                  Cancelar
                 </Button>
-                {editing ? (
-                  <Button type="button" variant="secondary" onClick={cancelar}>
-                    Cancelar
-                  </Button>
-                ) : null}
-              </div>
-              <Hint>{pista}</Hint>
-            </form>
+              ) : null}
+            </div>
+            <Hint>{pista}</Hint>
+          </form>
+        </Card>
 
+        <Card className="p-5">
+          <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted">
+            Registros
+          </p>
+          <div className="mt-3">
             <DataTable
               rows={filas}
               rowKey={(fila) => String(fila.id)}
@@ -301,11 +317,10 @@ export function CrudEntidad({
               searchText={buscar}
               searchPlaceholder="Buscar…"
               pageSize={5}
-              hint={pista}
             />
           </div>
-        </Panel>
-      </Card>
+        </Card>
+      </div>
     </div>
   );
 }

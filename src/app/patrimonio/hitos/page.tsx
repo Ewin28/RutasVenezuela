@@ -253,7 +253,7 @@ export default function HitosPage() {
       ) : null}
 
       <Card className="p-4">
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,330px)_minmax(0,1fr)]">
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,330px)_minmax(0,1fr)]">
           <Panel label="Formulario">
             <form onSubmit={save} className="space-y-2.5">
               <Field label="Nombre" htmlFor="hito-nombre">

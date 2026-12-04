@@ -213,27 +213,28 @@ export default function ReporteAfluenciaPage() {
                   data={rows}
                   margin={{ top: 8, right: 8, bottom: 8, left: -12 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8e3" vertical={false} />
                   <XAxis
                     dataKey="nombreRuta"
-                    tick={{ fontSize: 10, fill: "#64748b" }}
+                    tick={{ fontSize: 10, fill: "#5c7078" }}
                     tickLine={false}
-                    axisLine={{ stroke: "#e2e8f0" }}
+                    axisLine={{ stroke: "#e2e8e3" }}
                   />
                   <YAxis
-                    tick={{ fontSize: 10, fill: "#64748b" }}
+                    allowDecimals={false}
+                    tick={{ fontSize: 10, fill: "#5c7078" }}
                     tickLine={false}
                     axisLine={false}
                   />
                   <Tooltip
                     contentStyle={{
                       fontSize: 11,
-                      border: "1px solid #e2e8f0",
-                      borderRadius: 4,
+                      border: "1px solid #e2e8e3",
+                      borderRadius: 8,
                     }}
                     formatter={(value) => [formatNumber(Number(value)), "Visitantes"]}
                   />
-                  <Bar dataKey="visitantes" fill="#1f2b3d" radius={[2, 2, 0, 0]} />
+                  <Bar isAnimationActive={false} maxBarSize={64} dataKey="visitantes" fill="#0e5f63" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

@@ -46,12 +46,14 @@ const campos: Campo[] = [
     nombre: "especialidades",
     etiqueta: "Especialidades",
     tipo: "lista",
+    soloFormulario: true,
     placeholder: "historia, gastronomía",
   },
   {
     nombre: "idiomas",
     etiqueta: "Idiomas",
     tipo: "lista",
+    soloFormulario: true,
     placeholder: "español, inglés",
   },
 ];

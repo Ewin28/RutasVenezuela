@@ -12,16 +12,16 @@ export function Chip({
   className?: string;
 }) {
   const tones: Record<string, string> = {
-    default: "border-line-strong text-ink-soft",
-    warning: "border-amber-300 bg-amber-50 text-amber-800",
-    danger: "border-rose-300 bg-rose-50 text-rose-800",
-    success: "border-emerald-300 bg-emerald-50 text-emerald-800",
+    default: "border-line-strong bg-canvas/60 text-ink-soft",
+    warning: "border-amber-200 bg-amber-50 text-amber-800",
+    danger: "border-rose-200 bg-rose-50 text-rose-700",
+    success: "border-emerald-200 bg-emerald-50 text-emerald-700",
   };
 
   return (
     <span
       className={cx(
-        "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium leading-4",
+        "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10.5px] font-medium leading-4",
         selected ? "border-accent bg-accent text-white" : tones[tone],
         className,
       )}
@@ -52,10 +52,10 @@ export function ChipGroup<T extends string>({
           aria-checked={value === option}
           onClick={() => onChange(option)}
           className={cx(
-            "rounded-full border px-2.5 py-0.5 text-[10px] font-medium leading-4 transition-colors",
+            "rounded-full border px-3 py-1 text-[11px] font-medium leading-4 transition-colors",
             value === option
-              ? "border-accent bg-accent text-white"
-              : "border-line-strong bg-surface text-ink-soft hover:bg-canvas",
+              ? "border-accent bg-accent text-white shadow-sm"
+              : "border-line-strong bg-surface text-ink-soft hover:border-accent/40 hover:text-accent",
           )}
         >
           {option}
@@ -87,10 +87,10 @@ export function MultiChipGroup<T extends string>({
             aria-pressed={selected}
             onClick={() => onToggle(option)}
             className={cx(
-              "rounded-full border px-2.5 py-0.5 text-[10px] font-medium leading-4 transition-colors",
+              "rounded-full border px-3 py-1 text-[11px] font-medium leading-4 transition-colors",
               selected
-                ? "border-accent bg-accent text-white"
-                : "border-line-strong bg-surface text-ink-soft hover:bg-canvas",
+                ? "border-accent bg-accent text-white shadow-sm"
+                : "border-line-strong bg-surface text-ink-soft hover:border-accent/40 hover:text-accent",
             )}
           >
             {option}

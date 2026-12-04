@@ -34,6 +34,7 @@ const campos: Campo[] = [
     tipo: "select",
     requerido: true,
     ancho: true,
+    soloFormulario: true,
     ocultoSi: (valores) => valores.tipo !== "COMERCIO",
     opciones: (catalogos) => catalogos.comercios ?? [],
   },
@@ -43,6 +44,7 @@ const campos: Campo[] = [
     tipo: "select",
     requerido: true,
     ancho: true,
+    soloFormulario: true,
     ocultoSi: (valores) => valores.tipo !== "GUIA",
     opciones: (catalogos) => catalogos.guias ?? [],
   },
@@ -52,6 +54,7 @@ const campos: Campo[] = [
     tipo: "select",
     requerido: true,
     ancho: true,
+    soloFormulario: true,
     ocultoSi: (valores) => valores.tipo !== "VISITANTE",
     opciones: (catalogos) => catalogos.visitantes ?? [],
   },
@@ -61,6 +64,7 @@ const campos: Campo[] = [
     tipo: "select",
     requerido: true,
     ancho: true,
+    soloFormulario: true,
     ocultoSi: (valores) => valores.tipo !== "INSTITUCION",
     opciones: (catalogos) => catalogos.instituciones ?? [],
   },
@@ -103,12 +107,34 @@ export default function UsuariosPage() {
       onCreate={(body) => actores.crear("usuarios", body)}
       onUpdate={(id, body) => actores.actualizar("usuarios", id, body)}
       onDelete={(id) => actores.eliminar("usuarios", id)}
-      buscar={(fila) => [fila.idUsuario, fila.tipo, fila.etiqueta].join(" ")}
+      buscar={(fila) =>
+        [
+          fila.idUsuario,
+          fila.tipo,
+          fila.etiqueta,
+          fila.rifComercio,
+          fila.idGuia,
+          fila.nroDocumento,
+          fila.rifInstitucion,
+        ]
+          .filter(Boolean)
+          .join(" ")
+      }
       columnasExtra={[
         {
-          clave: "etiqueta",
-          etiqueta: "Cuenta de",
-          valor: (fila) => String(fila.etiqueta ?? ""),
+          clave: "actor",
+          etiqueta: "Actor",
+          valor: (fila) => {
+            const etiqueta = String(fila.etiqueta ?? "");
+            const referencia = String(
+              fila.rifComercio ??
+                fila.idGuia ??
+                fila.nroDocumento ??
+                fila.rifInstitucion ??
+                "",
+            );
+            return [etiqueta, referencia].filter(Boolean).join(" · ");
+          },
         },
       ]}
     />

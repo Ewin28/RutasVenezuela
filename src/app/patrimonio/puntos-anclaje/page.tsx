@@ -179,7 +179,7 @@ export default function PuntosAnclajePage() {
 
       <Card className="p-4">
         <Panel label="Puntos de anclaje">
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)]">
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)]">
             <form onSubmit={guardarPunto} className="space-y-2.5">
               <div className="grid grid-cols-2 gap-2">
                 <Field label="Código" htmlFor="punto-codigo">

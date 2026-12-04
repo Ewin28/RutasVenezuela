@@ -8,7 +8,9 @@ export function Card({
   children: React.ReactNode;
 }) {
   return (
-    <section className={cx("rounded-md border border-line bg-surface", className)}>
+    <section
+      className={cx("rounded-xl border border-line bg-surface shadow-card", className)}
+    >
       {children}
     </section>
   );
@@ -24,9 +26,9 @@ export function Panel({
   children: React.ReactNode;
 }) {
   return (
-    <div className={cx("rounded border border-dashed border-line-strong p-4", className)}>
+    <div className={cx("rounded-xl border border-line bg-canvas/50 p-4", className)}>
       {label ? (
-        <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
+        <p className="mb-3 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted">
           {label}
         </p>
       ) : null}
@@ -37,12 +39,14 @@ export function Panel({
 
 export function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
+    <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted">
       {children}
     </p>
   );
 }
 
 export function Hint({ children }: { children: React.ReactNode }) {
-  return <p className="mt-2 text-[10px] italic leading-relaxed text-muted-soft">{children}</p>;
+  return (
+    <p className="mt-2 text-[11px] leading-relaxed text-muted-soft">{children}</p>
+  );
 }

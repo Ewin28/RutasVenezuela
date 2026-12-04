@@ -125,7 +125,7 @@ export default function CredencialesPage() {
       <EstadoCarga cargando={cargando} error={error} aviso={aviso}
         reintentar={!catalogos ? () => void cargar() : undefined} />
       <Card className="p-4">
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,330px)_minmax(0,1fr)]">
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,330px)_minmax(0,1fr)]">
           <Panel label={edicion ? "Editar credencial" : "Emitir credencial"}>
             <form onSubmit={guardar}>
               <fieldset disabled={bloqueado} className="min-w-0 space-y-2.5 disabled:opacity-60">

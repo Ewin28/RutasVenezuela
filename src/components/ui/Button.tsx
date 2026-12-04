@@ -10,10 +10,10 @@ export function Button({ variant = "primary", className, ...props }: Props) {
   return (
     <button
       className={cx(
-        "inline-flex h-8 items-center justify-center gap-1.5 rounded-sm border px-3 text-[12px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45",
+        "inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border px-3.5 text-[12.5px] font-medium shadow-sm transition-all active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none",
         variant === "primary"
-          ? "border-accent bg-accent text-white hover:bg-accent-soft"
-          : "border-line-strong bg-surface text-ink-soft hover:bg-canvas",
+          ? "border-accent bg-accent text-white hover:border-accent-soft hover:bg-accent-soft"
+          : "border-line-strong bg-surface text-ink-soft hover:border-accent/40 hover:text-accent",
         className,
       )}
       {...props}

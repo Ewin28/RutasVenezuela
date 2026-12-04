@@ -36,6 +36,7 @@ const campos: Campo[] = [
     nombre: "permisoSanitario",
     etiqueta: "Permiso sanitario",
     tipo: "texto",
+    soloFormulario: true,
     placeholder: "opcional",
   },
   {
@@ -43,6 +44,7 @@ const campos: Campo[] = [
     etiqueta: "Cuenta bancaria",
     tipo: "texto",
     requerido: true,
+    soloFormulario: true,
   },
   {
     nombre: "horario",
