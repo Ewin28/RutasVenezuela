@@ -14,6 +14,7 @@ export const NAV: NavSection[] = [
     title: "Patrimonio",
     items: [
       { href: "/patrimonio/hitos", label: "Hitos turísticos" },
+      { href: "/patrimonio/categorias", label: "Categorías" },
       { href: "/patrimonio/eventos", label: "Eventos" },
       { href: "/patrimonio/puntos-anclaje", label: "Puntos de anclaje" },
     ],

@@ -109,8 +109,7 @@ else pass(coberturaSemilla);
 await expectCount("semilla: 8 hitos", "SELECT count(*) FROM hito", 8);
 await expectCount("semilla: 6 categorías", "SELECT count(*) FROM categoria", 6);
 await expectCount("semilla: 6 horarios", "SELECT count(*) FROM hito_horario", 6);
-await expectCount("semilla: 13 clasificaciones", "SELECT count(*) FROM hito_categoria", 13);
-await expectCount("semilla: 2 eventos", "SELECT count(*) FROM evento", 2);
+await expectCount("semilla: 13 clasificaciones", "SELECT count(*) FROM hito_categoria", 13);await expectCount("semilla: 2 eventos", "SELECT count(*) FROM evento", 2);
 await expectCount("semilla: 2 puntos de anclaje", "SELECT count(*) FROM punto_anclaje", 2);
 await expectCount("semilla: 5 vías", "SELECT count(*) FROM via", 5);
 await expectCount("semilla: 11 modos permitidos", "SELECT count(*) FROM via_modo_permitido", 11);
@@ -1081,6 +1080,14 @@ await expectCount(
   "corrección ERE: el equipamiento de la parada es un atributo multivaluado",
   `SELECT (to_regclass('public.parada_equipamiento') IS NOT NULL)::int`,
   1,
+);
+
+// CRUD de categoría: el borrado está protegido por las claves foráneas de hitos y rutas.
+await expectError(
+  "categoría: no se elimina si tiene hitos o rutas asociadas",
+  `DELETE FROM categoria
+    WHERE nombre_categoria = (SELECT nombre_categoria FROM hito_categoria LIMIT 1)`,
+  "fk_hito_categoria_categoria",
 );
 
 // Corrección del ERE: el punto de anclaje deja de ser débil y pasa a ser una entidad

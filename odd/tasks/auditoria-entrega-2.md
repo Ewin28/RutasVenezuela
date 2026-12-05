@@ -1,0 +1,64 @@
+# Auditoría de la Segunda Entrega — huecos detectados y su implementación
+
+Objetivo: cerrar los huecos que la auditoría de entidades dejó al descubierto y que son
+responsabilidad de Edwin. Rama `main`. Entrega por commits de unidad de trabajo. Runner:
+`npm run db:check`, `npm run api:check`, `npm run typecheck` y `npm run build`.
+
+## Specs
+
+S1 — CRUD de Categoría. El documento de la Primera Entrega define el patrón A con "Entidades
+similares: Municipio, Parroquia y Categoría tienen un CRUD similar al de Estado" y el borrado
+"solo si no tiene hitos". Hoy la categoría solo existe como catálogo de lectura y como filtro.
+
+S2 — Ruta dinámica creada por el visitante. Enunciado: "rutas dinámicas creadas a la medida por
+los propios visitantes mediante la selección personalizada de hitos, orden de visita y
+preferencias de transporte". El esquema y la API ya lo soportan; falta el flujo del portal.
+
+S3 — Consultas que no existen. Del documento de la Primera Entrega: C-01 "Dada una latitud,
+longitud y elevación, ¿qué recursos 3D deben cargarse en la vista AR? (cálculo de distancia con
+radio_activacion)", C-03 "Dada una ruta, ¿cuál es el tiempo estimado de llegada desde el inicio a
+cada uno de sus hitos?", C-04 "¿Qué incidencias críticas están activas en las vías adyacentes a
+una parada de transporte?", C-07 "Dado un punto de origen, ¿cuál es la secuencia ordenada de
+paradas de transporte y hitos hasta un destino?", P-09 "¿Qué hitos comparten la misma coordenada
+espacial?" y P-10 "¿Cuáles son los anclajes AR disponibles cerca de una ubicación?". Del
+enunciado, las consultas indispensables 3, 5 y 6.
+
+S4 — Participaciones (1,n) del modelo relacional: T01 "Todo estado tiene al menos un municipio",
+T02 "Todo municipio tiene al menos una parroquia" y T03 "Todo hito pertenece al menos a una
+categoría".
+
+S5 — Filtros en el servidor. El documento define la lectura de cada CRUD con filtros: vías por
+estado y tipo; paradas por modalidad, vía o estado operativo; rutas por tipo, municipio o
+categoría; guías por zona, idioma o especialidad; comercios por categoría.
+
+S6 — Volumen de datos de prueba. Enunciado: "Carga de datos de prueba con un volumen
+significativo, realista y coherente referido al contexto turístico y urbano venezolano" y "La
+ausencia de datos suficientes impedirá la correcta y completa evaluación".
+
+S7 — Autoría explícita en los scripts. Enunciado: "especificando explícitamente la autoría de
+cada integrante sobre los scripts, tablas o sentencias". Además, nueve restricciones están
+implementadas sin su identificador y hay que etiquetarlas.
+
+S8 — `tipo_documento` en visitante, corrección del ERE. Requiere coordinación con Axel porque
+cambia las firmas de los procedimientos de VA-04.
+
+## Tasks
+
+| ID | Tarea | Specs | Responsable | Fecha | Estado |
+| --- | --- | --- | --- | --- | --- |
+| T1 | CRUD de Categoría: endpoint, pantalla y menú | S1 | Edwin | 05/12 | hecho — `src/server/categorias.ts`, `/api/categorias`, hook `useCategorias` y pantalla `/patrimonio/categorias`; `db:check` 156/156 y `api:check` 211/211 |
+| T2 | Ruta dinámica creada por el visitante | S2 | Edwin | 05/12 | pendiente |
+| T3 | Consultas C-01, C-03, C-04, C-07, P-09 y P-10 | S3 | Edwin | 05/12 | pendiente |
+| T4 | Participaciones T01, T02 y T03 | S4 | Edwin | 05/12 | pendiente |
+| T5 | Filtros en el servidor de los módulos de Edwin | S5 | Edwin | 05/12 | pendiente |
+| T6 | Volumen de datos de prueba | S6 | Edwin, Axel | 05/12 | pendiente |
+| T7 | Autoría en los scripts y etiquetas de trazabilidad | S7 | Edwin | 05/12 | pendiente |
+| T8 | `tipo_documento` en visitante | S8 | Edwin, Axel | 05/12 | pendiente — requiere coordinación con Axel |
+
+## Log
+
+L1 — 05/12: pedido del usuario: "bueno haz lo que falta ya le dire a axel que haga su parte",
+en respuesta a la auditoría de entidades. Se implementan los huecos de responsabilidad de
+Edwin; lo de Axel (cupo de Experiencia, Modelo ER corregido, filtros de sus módulos, etiquetas
+de sus restricciones) queda a su cargo. `tipo_documento` se deja al final porque cambia las
+firmas de los procedimientos de VA-04.

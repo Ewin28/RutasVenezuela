@@ -1777,6 +1777,70 @@ try {
       }
     }
 
+    // Categorías: CRUD completo con borrado protegido por hitos y rutas.
+    {
+      const categorias = await call("/api/categorias");
+      const lista = categorias.body?.data ?? [];
+      assert(
+        "GET /api/categorias: 6 categorías con conteo de hitos y rutas",
+        categorias.status === 200 &&
+          lista.length === 6 &&
+          lista.every(
+            (item) => typeof item.hitos === "number" && typeof item.rutas === "number",
+          ),
+        JSON.stringify(lista.slice(0, 2)),
+      );
+
+      const creada = await send("/api/categorias", "POST", {
+        nombre: "Gastronómico",
+        descripcion: "Mercados, restaurantes y tradición culinaria.",
+      });
+      assert(
+        "POST categoría: 201 con descripción y sin hitos",
+        creada.status === 201 &&
+          creada.body?.data?.nombre === "Gastronómico" &&
+          creada.body?.data?.hitos === 0,
+        JSON.stringify(creada),
+      );
+
+      const duplicada = await send("/api/categorias", "POST", { nombre: "Gastronómico" });
+      assert("POST categoría duplicada: 409", duplicada.status === 409, JSON.stringify(duplicada));
+
+      const sinNombre = await send("/api/categorias", "POST", { descripcion: "Sin nombre" });
+      assert(
+        "POST categoría sin nombre: 400 en el campo nombre",
+        sinNombre.status === 400 && sinNombre.body?.error?.field === "nombre",
+        JSON.stringify(sinNombre),
+      );
+
+      const renombrada = await send("/api/categorias/Gastron%C3%B3mico", "PUT", {
+        nombre: "Gastronomía",
+        descripcion: "Mercados, restaurantes y tradición culinaria.",
+      });
+      assert(
+        "PUT categoría: cambia el nombre",
+        renombrada.status === 200 && renombrada.body?.data?.nombre === "Gastronomía",
+        JSON.stringify(renombrada),
+      );
+      assert(
+        "PUT categoría: la clave anterior deja de existir",
+        (await call("/api/categorias/Gastron%C3%B3mico")).status === 404,
+      );
+
+      const enUso = await send(
+        `/api/categorias/${encodeURIComponent(lista[0]?.nombre ?? "Histórico")}`,
+        "DELETE",
+      );
+      assert(
+        "DELETE categoría en uso: 400 explicado",
+        enUso.status === 400 && /hitos o rutas/.test(enUso.body?.error?.message ?? ""),
+        JSON.stringify(enUso),
+      );
+
+      const borrada = await send("/api/categorias/Gastronom%C3%ADa", "DELETE");
+      assert("DELETE categoría sin uso: 204", borrada.status === 204, String(borrada.status));
+    }
+
   }
 } catch (error) {
   record("ejecución sin excepciones", false, String(error?.stack ?? error));

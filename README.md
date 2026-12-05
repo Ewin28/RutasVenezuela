@@ -253,6 +253,11 @@ Todas las rutas devuelven JSON. Base: `http://localhost:3000`.
 | PUT | `/api/patrimonio/:recurso/:clave` | Edición; la clave compuesta puede cambiar. |
 | DELETE | `/api/patrimonio/:recurso/:clave` | Baja; responde 400 si hay dependientes. |
 | GET | `/api/hitos` | Listado de hitos. Acepta `?q=`, `?parroquia=`, `?estado=`, `?categoria=`. |
+| GET | `/api/categorias` | Categorías con la cantidad de hitos y rutas asociadas. |
+| POST | `/api/categorias` | Alta de categoría. |
+| GET | `/api/categorias/:nombre` | Categoría puntual. |
+| PUT | `/api/categorias/:nombre` | Edición; el nombre puede cambiar y arrastra hitos y rutas. |
+| DELETE | `/api/categorias/:nombre` | Baja; responde 400 si tiene hitos o rutas asociadas. |
 | POST | `/api/hitos` | Alta con categorías y horarios en una transacción. |
 | GET | `/api/hitos/:clave` | Ficha por clave compuesta. |
 | PUT | `/api/hitos/:clave` | Actualización completa; puede cambiar la clave y arrastra los hijos. |
