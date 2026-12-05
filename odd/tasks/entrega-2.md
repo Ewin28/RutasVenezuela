@@ -381,3 +381,15 @@ Commit `b4b14a8`, pendiente de push. Risk: item 2 (seguridad) — privilegios de
 la aplicación; verificado con pruebas de privilegios y de ejecución, sin verificador
 independiente por el límite de subagentes.
 
+L24 — 04/12: revisión nativa del rango `f5c90af..429227c` (base `f5c90af`, cinco archivos, 49
+líneas). `gentle-ai review assess` dio `review_due: high_risk` con el ítem 2 escalado; el
+usuario eligió "Revisar este cambio" y la transacción se creó con los lentes
+`review-risk`, `review-readability` y `review-reliability`. Los tres resultados se admitieron
+y el ciclo terminó en `approved` con el reconocimiento ejecutado: autoridad quemada en el
+lineage `review-c46fd44589be23b7`. Hallazgos no bloqueantes que quedan como seguimiento:
+riesgo (WARNING) — `rv_app` puede leer el hash de todas las cuentas, no solo la que intenta
+entrar; es el alcance de la opción A elegida; legibilidad (WARNING) — `db/README.md` y este
+log describen la herencia de `rv_app` de dos formas distintas; confiabilidad (SUGGESTION) —
+falta una aserción funcional para `rv_lectura` y los reportes, y una aserción de API que
+confirme que ninguna respuesta incluye el hash. No se aplicaron todavía.
+
