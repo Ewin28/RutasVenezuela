@@ -11,7 +11,7 @@ Se aplican en este orden:
 | Archivo | Contenido |
 | --- | --- |
 | `01_drop.sql` | Borra los objetos del proyecto en la base seleccionada. Conserva las cuentas y los roles del clúster. |
-| `02_schema.sql` | Crea las tablas, claves, `CHECK`, índices y triggers. |
+| `02_schema.sql` | Crea las tablas, claves, `CHECK`, índices y triggers, y aplica las modificaciones de tablas (`ALTER TABLE`) de VA-03 y VA-04. |
 | `03_seed.sql` | Datos de prueba en una sola transacción. |
 | `04_seguridad.sql` | Crea los roles y cuentas que falten y otorga privilegios a la base. Conserva las contraseñas de cuentas existentes. |
 
@@ -192,7 +192,6 @@ Los roles de grupo agrupan permisos por módulo y las cuentas de acceso los here
 | Rol de grupo | Privilegios sobre objetos |
 | --- | --- |
 | `rv_lectura` | Lectura de tablas operativas con permisos por columna en `usuario` y `comercio`. |
-| `rv_app` (cuenta) | Además de `rv_operador`, `SELECT` sobre `usuario.contrasena` para autenticar el inicio de sesión. |
 | `rv_territorio` | `INSERT`, `UPDATE`, `DELETE` en `estado`, `municipio` y `parroquia`. |
 | `rv_patrimonio` | DML en `categoria`, `hito`, `hito_categoria`, `hito_horario`, `evento` y `punto_anclaje`. |
 | `rv_movilidad` | DML en `via`, `via_modo_permitido`, `parada` y `parada_cercana_hito`. |
@@ -207,7 +206,7 @@ Los roles de grupo agrupan permisos por módulo y las cuentas de acceso los here
 
 | Cuenta | Hereda | Uso |
 | --- | --- | --- |
-| `rv_app` | `rv_operador` | Aplicación web: lectura general y escritura de los ocho módulos. |
+| `rv_app` | `rv_operador` → `rv_reporte` → `rv_lectura` | Aplicación web: lectura general y escritura de los ocho módulos. Además, `SELECT` sobre `usuario.contrasena` para autenticar el inicio de sesión; ese permiso es solo de la cuenta y no llega a `rv_lectura`, a los reportes ni a `rv_analista`. |
 | `rv_analista` | `rv_reporte` | Solo lectura y reportes. |
 | `rv_admin` | `rv_administrador` | Mantenimiento, incluido `TRUNCATE`. |
 

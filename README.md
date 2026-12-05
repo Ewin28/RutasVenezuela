@@ -391,7 +391,7 @@ el puerto 55433): el 25/11 la versión de 22 tablas, el 29/11 la de 35 tablas y 
 versión completa con seguridad, con los cuatro scripts aplicados dos veces seguidas sin errores.
 
 El 03/12 se cargaron los cuatro scripts en PostgreSQL 17.12 para Windows en una base
-de ensayo. Las 36 tablas tenían datos, la web y la API leyeron el servidor local y
+de ensayo. Las 37 tablas tenían datos, la web y la API leyeron el servidor local y
 se comprobó el canje con `rv_app` y el bloqueo de lectura de hashes con `rv_analista`.
 Para practicar con pgAdmin, consultar el [guion de defensa](docs/defensa.md).
 
@@ -410,7 +410,7 @@ Hecho:
 - Esquema PostgreSQL de territorio, patrimonio, movilidad, actores, rutas, comercial, monitoreo y comunidad, con sus restricciones.
 - Hitos, Rutas, Experiencias, Credenciales, Incidencias, Evaluaciones, Territorio, Movilidad, Actores y Patrimonio conectados a PostgreSQL.
 - Verificación automática del esquema y la seguridad (151 casos) y de la API (200 casos).
-- Prueba del esquema completo (35 tablas) contra PostgreSQL 17.10 instalado el 29/11.
+- Prueba del esquema completo (37 tablas) contra PostgreSQL 17.10 instalado el 29/11 y reinstalación desde cero en PostgreSQL 17.12 el 03/12.
 - Funciones de los reportes R-01 a R-04 en el esquema (`reporte_*`), con 13 comprobaciones nuevas.
 - Seguridad de la base: roles por módulo, cuentas `rv_app`/`rv_analista`/`rv_admin` y privilegios del sistema y de objetos (T09).
 - Pantallas de territorio, movilidad, actores y patrimonio conectadas a la API.

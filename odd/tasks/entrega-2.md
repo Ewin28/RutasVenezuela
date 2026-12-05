@@ -393,3 +393,18 @@ log describen la herencia de `rv_app` de dos formas distintas; confiabilidad (SU
 falta una aserción funcional para `rv_lectura` y los reportes, y una aserción de API que
 confirme que ninguna respuesta incluye el hash. No se aplicaron todavía.
 
+L25 — 04/12: auditoría del itinerario pedida por el usuario: "revisa el itinerario de que es lo
+que falta en el proyecto, si no falta nada se hace push de una". Resultado: no falta ningún
+requisito de S1 a S10. S1 y S6: todas las tablas de la aplicación salen de `DataTable`, que
+aporta paginado, búsqueda y orden; el único `<table>` del código está dentro de ese
+componente y `/comercial/verificar` es un formulario. S3: los cuatro scripts cubren creación,
+eliminación, inserción y modificación (`ALTER TABLE` de VA-03 y VA-04 en `02_schema.sql`),
+`db:check` verifica que todas las tablas tengan datos de prueba, y la seguridad está en
+`04_seguridad.sql`. S8: los commits locales salen de la cuenta de Edwin y los de Axel ya están
+en `main`. Se corrigieron tres inconsistencias de documentación: el conteo de tablas del
+README (35 y 36 → 37), la fila de `rv_app` que estaba en la tabla de roles de grupo y la
+cadena de herencia (`rv_app` → `rv_operador` → `rv_reporte` → `rv_lectura`), y la descripción
+de `02_schema.sql` que no mencionaba las modificaciones. Queda fuera del repositorio: el
+asunto del correo con el grupo y el NRC reales, confirmar que Marlene abre el repositorio, la
+reinstalación del sábado 5/12 y el simulacro del domingo 6/12.
+
