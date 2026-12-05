@@ -32,6 +32,15 @@ Tablas: `estado`, `municipio`, `parroquia`, `categoria`, `hito`, `hito_categoria
 Los nombres de tablas, columnas y claves siguen el modelo relacional (T01–T03, T09–T11,
 T19, M01–M21 y M46).
 
+### Clave de `via`
+
+`via.codigo` es un identificador interno del tramo. El enunciado define un código oficial solo
+para las paradas de transporte ("código oficial de terminal"), no para las vías, así que este
+código no se presenta como oficial. Es la clave que referencian `parada`, `incidencia`,
+`ruta_via` y `via_modo_permitido`; reemplazarla por una clave natural obligaría a migrar esas
+cuatro relaciones. La corrección del ERE sobre este punto está anotada para consultar con la
+profesora.
+
 Restricciones implementadas:
 
 | Regla | Implementación |

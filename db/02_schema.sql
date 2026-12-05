@@ -202,6 +202,13 @@ CREATE TABLE punto_anclaje (
 -- Movilidad — vía, modos permitidos y paradas
 -- ---------------------------------------------------------------------------
 
+-- El identificador de una vía es `codigo`, un código interno del tramo. El enunciado
+-- solo define un código oficial para las paradas de transporte ("código oficial de
+-- terminal"), no para las vías; por eso aquí es interno y no se presenta como oficial.
+-- Es la clave que referencian `parada`, `incidencia`, `ruta_via` y
+-- `via_modo_permitido`, de modo que quitarlo obligaría a rehacer esas cuatro
+-- relaciones. La corrección del ERE sobre este punto queda anotada para consultar
+-- con la profesora: si ella prefiere una clave natural, hay que migrar las cuatro.
 CREATE TABLE via (
   codigo            varchar(20)  NOT NULL,
   nombre            varchar(80)  NOT NULL,
