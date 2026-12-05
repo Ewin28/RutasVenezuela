@@ -160,7 +160,7 @@ npm start
 | `/ingresar` | Inicio de sesión | Dos accesos: empleado (backoffice) y visitante (catálogo). |
 | `/consultas` | Consultas del enunciado | C-01 y P-10 (anclajes AR cercanos), C-03 (tiempos de llegada), C-04 (incidencias críticas por parada), C-07 (secuencia origen → destino) y P-09 (coordenadas repetidas). |
 | `/` | Panel inicial | Índice de módulos conectados a la API. |
-| `/territorio` | CRUD patrón A | **Persiste en PostgreSQL**: estados, municipios y parroquias con alta, edición, bajas protegidas y cascada de claves. |
+| `/territorio` | CRUD patrón A | **Persiste en PostgreSQL**: estados, municipios y parroquias con alta, edición, bajas protegidas y cascada de claves. El alta de un estado crea su primer municipio y su primera parroquia; la de un municipio crea su primera parroquia (T01 y T02). |
 | `/movilidad` | CRUD patrón A | **Persiste en PostgreSQL**: vías con modos permitidos y paradas con accesibilidad, horario y hitos cercanos. |
 | `/patrimonio/eventos` | CRUD patrón A | **Persiste en PostgreSQL**: eventos con fechas validadas (M07) y hito abierto (M08). |
 | `/patrimonio/puntos-anclaje` | CRUD patrón A | **Persiste en PostgreSQL**: puntos de anclaje con escala, radio y orientación del recurso 3D (R09). |

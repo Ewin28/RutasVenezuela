@@ -230,7 +230,26 @@ async function crearEnTx(
 ): Promise<TerritorioRegistro> {
   if (nivel === "estados") {
     const datos = parsearEstado(input);
+    const primerMunicipio = requiredString(
+      (input as Record<string, unknown>).primerMunicipio,
+      "primerMunicipio",
+      60,
+    );
+    const primerParroquia = requiredString(
+      (input as Record<string, unknown>).primerParroquia,
+      "primerParroquia",
+      60,
+    );
     await tx.query("INSERT INTO estado (nombre_estado) VALUES ($1)", [datos.nombre]);
+    await tx.query(
+      "INSERT INTO municipio (nombre_municipio, nombre_estado) VALUES ($1, $2)",
+      [primerMunicipio, datos.nombre],
+    );
+    await tx.query(
+      `INSERT INTO parroquia (nombre_parroquia, nombre_municipio, nombre_estado)
+       VALUES ($1, $2, $3)`,
+      [primerParroquia, primerMunicipio, datos.nombre],
+    );
     const creado = (await listarTerritorio(tx)).estados.find(
       (estado) => estado.nombre === datos.nombre,
     );
@@ -240,9 +259,19 @@ async function crearEnTx(
 
   if (nivel === "municipios") {
     const datos = parsearMunicipio(input);
+    const primerParroquia = requiredString(
+      (input as Record<string, unknown>).primerParroquia,
+      "primerParroquia",
+      60,
+    );
     await tx.query(
       "INSERT INTO municipio (nombre_municipio, nombre_estado) VALUES ($1, $2)",
       [datos.nombre, datos.estado],
+    );
+    await tx.query(
+      `INSERT INTO parroquia (nombre_parroquia, nombre_municipio, nombre_estado)
+       VALUES ($1, $2, $3)`,
+      [primerParroquia, datos.nombre, datos.estado],
     );
     const creado = (await listarTerritorio(tx)).municipios.find(
       (municipio) => municipio.nombre === datos.nombre && municipio.estado === datos.estado,

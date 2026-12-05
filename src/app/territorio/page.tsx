@@ -12,12 +12,12 @@ import { useForm } from "@/lib/useRows";
 import { useTerritorio } from "@/lib/useTerritorio";
 import type { EstadoDto, MunicipioDto, ParroquiaDto } from "@/server/territorio";
 
-type FormEstado = { nombre: string };
-type FormMunicipio = { estado: string; nombre: string };
+type FormEstado = { nombre: string; primerMunicipio: string; primerParroquia: string };
+type FormMunicipio = { estado: string; nombre: string; primerParroquia: string };
 type FormParroquia = { estado: string; municipio: string; nombre: string };
 
-const estadoInicial: FormEstado = { nombre: "" };
-const municipioInicial: FormMunicipio = { estado: "", nombre: "" };
+const estadoInicial: FormEstado = { nombre: "", primerMunicipio: "", primerParroquia: "" };
+const municipioInicial: FormMunicipio = { estado: "", nombre: "", primerParroquia: "" };
 const parroquiaInicial: FormParroquia = { estado: "", municipio: "", nombre: "" };
 
 export default function TerritorioPage() {
@@ -46,7 +46,7 @@ export default function TerritorioPage() {
   }
 
   function editarEstado(estado: EstadoDto) {
-    formEstado.load({ nombre: estado.nombre });
+    formEstado.load({ nombre: estado.nombre, primerMunicipio: "", primerParroquia: "" });
     setEditingEstado(estado.id);
   }
 
@@ -57,7 +57,11 @@ export default function TerritorioPage() {
 
     const resultado = editingEstado
       ? await territorio.actualizar("estados", editingEstado, { nombre })
-      : await territorio.crear("estados", { nombre });
+      : await territorio.crear("estados", {
+          nombre,
+          primerMunicipio: formEstado.values.primerMunicipio.trim(),
+          primerParroquia: formEstado.values.primerParroquia.trim(),
+        });
 
     if (resultado.ok) cancelarEstado();
   }
@@ -68,7 +72,7 @@ export default function TerritorioPage() {
   }
 
   function editarMunicipio(municipio: MunicipioDto) {
-    formMunicipio.load({ estado: municipio.estado, nombre: municipio.nombre });
+    formMunicipio.load({ estado: municipio.estado, nombre: municipio.nombre, primerParroquia: "" });
     setEditingMunicipio(municipio.id);
   }
 
@@ -82,7 +86,11 @@ export default function TerritorioPage() {
           nombre,
           estado: estadoMunicipio,
         })
-      : await territorio.crear("municipios", { nombre, estado: estadoMunicipio });
+      : await territorio.crear("municipios", {
+          nombre,
+          estado: estadoMunicipio,
+          primerParroquia: formMunicipio.values.primerParroquia.trim(),
+        });
 
     if (resultado.ok) cancelarMunicipio();
   }
@@ -288,10 +296,40 @@ export default function TerritorioPage() {
                     placeholder="Nueva Esparta"
                   />
                 </Field>
+                {!editingEstado && (
+                  <>
+                  <Field label="Primer municipio" htmlFor="estado-primer-municipio">
+                    <TextInput
+                      id="estado-primer-municipio"
+                      value={formEstado.values.primerMunicipio}
+                      onChange={(event) =>
+                        formEstado.set("primerMunicipio", event.target.value)
+                      }
+                      placeholder="Maneiro"
+                    />
+                  </Field>
+                  <Field label="Primera parroquia" htmlFor="estado-primera-parroquia">
+                    <TextInput
+                      id="estado-primera-parroquia"
+                      value={formEstado.values.primerParroquia}
+                      onChange={(event) =>
+                        formEstado.set("primerParroquia", event.target.value)
+                      }
+                      placeholder="Porlamar"
+                    />
+                  </Field>
+                  </>
+                )}
                 <div className="flex gap-2">
                   <Button
                     type="submit"
-                    disabled={!territorio.canWrite || !formEstado.values.nombre.trim()}
+                    disabled={
+                      !territorio.canWrite ||
+                      !formEstado.values.nombre.trim() ||
+                      (!editingEstado &&
+                        (!formEstado.values.primerMunicipio.trim() ||
+                          !formEstado.values.primerParroquia.trim()))
+                    }
                   >
                     {editingEstado ? "Guardar cambios" : "Agregar estado"}
                   </Button>
@@ -354,13 +392,26 @@ export default function TerritorioPage() {
                     />
                   </div>
                 </Field>
+                {!editingMunicipio && (
+                  <Field label="Primera parroquia" htmlFor="municipio-primera-parroquia">
+                    <TextInput
+                      id="municipio-primera-parroquia"
+                      value={formMunicipio.values.primerParroquia}
+                      onChange={(event) =>
+                        formMunicipio.set("primerParroquia", event.target.value)
+                      }
+                      placeholder="Porlamar"
+                    />
+                  </Field>
+                )}
                 <div className="flex gap-2">
                   <Button
                     type="submit"
                     disabled={
                       !territorio.canWrite ||
                       !formMunicipio.values.nombre.trim() ||
-                      !estadoMunicipio
+                      !estadoMunicipio ||
+                      (!editingMunicipio && !formMunicipio.values.primerParroquia.trim())
                     }
                   >
                     {editingMunicipio ? "Guardar cambios" : "Agregar municipio"}

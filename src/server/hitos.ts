@@ -177,6 +177,12 @@ export function parseHitoInput(input: unknown): DatosHito {
       ),
     ),
   ];
+  if (!categorias.length) {
+    throw new ValidationError(
+      "categorias",
+      "El hito debe pertenecer al menos a una categoría (T03).",
+    );
+  }
 
   const horariosBrutos = body.horarios ?? [];
   if (!Array.isArray(horariosBrutos)) {

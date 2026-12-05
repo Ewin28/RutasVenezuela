@@ -78,15 +78,16 @@ El punto de anclaje es una entidad fuerte: su clave es `codigo` y el hito queda 
 obligatoria por clave foránea. La corrección del ERE cuestionaba que fuera débil teniendo código
 propio, así que se dejó fuerte.
 
-### Participaciones (1,n) no automatizadas
+### Participaciones (1,n) T01–T03
 
 T01 (todo estado tiene al menos un municipio), T02 (todo municipio tiene al menos una parroquia)
-y T03 (todo hito tiene al menos una categoría) son participaciones del modelo relacional y no
-están automatizadas con triggers. El motivo es que el CRUD crea el padre antes que sus hijos: un
-alta de estado o de hito sin dependientes es parte del flujo normal de la aplicación, y un
-trigger diferido la rechazaría al confirmar la transacción. `db:check` verifica que los datos
-cargados sí las cumplen. Automatizarlas exige un flujo de alta combinado, que es una decisión de
-diseño a acordar con la profesora.
+y T03 (todo hito tiene al menos una categoría) están automatizados con triggers de restricción
+diferidos que se comprueban al confirmar la transacción. Por eso el alta de un estado exige
+`primerMunicipio`, la de un municipio exige `primerParroquia` y la de un hito exige al menos una
+categoría: el padre y su primer hijo se insertan juntos en la misma transacción. `db:check`
+verifica los tres rechazos y que los datos de prueba sí cumplen las participaciones. Los triggers
+no se disparan al borrar, para permitir la secuencia parroquia → municipio → estado: cada
+borrado en orden deja la base consistente al confirmar la transacción.
 
 Restricciones implementadas:
 

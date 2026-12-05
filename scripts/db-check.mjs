@@ -190,6 +190,9 @@ await expectError(
                      estado_operativo, libre_acceso, latitud, longitud)
    VALUES ('Hito sin horario', 'Catedral', 'Libertador', 'Distrito Capital',
            'disponible', false, 10.51, -66.91);
+   INSERT INTO hito_categoria (nombre_hito, nombre_parroquia, nombre_municipio,
+                               nombre_estado, nombre_categoria)
+   VALUES ('Hito sin horario', 'Catedral', 'Libertador', 'Distrito Capital', 'Histórico');
    COMMIT;`,
   "ck_hito_libre_acceso_horarios",
 );
@@ -1113,6 +1116,33 @@ await expectCount(
                        WHERE (hc.nombre_hito, hc.nombre_parroquia, hc.nombre_municipio, hc.nombre_estado) =
                              (h.nombre_hito, h.nombre_parroquia, h.nombre_municipio, h.nombre_estado))`,
   0,
+);
+
+// T01–T03 ahora se automatizan con triggers diferidos al confirmar la transacción.
+await expectError(
+  "T01/T02: no se puede crear un estado sin municipio",
+  `BEGIN;
+   INSERT INTO estado (nombre_estado) VALUES ('Estado sin municipio');
+   COMMIT;`,
+  "t01_t02_participacion_territorio",
+);
+await expectError(
+  "T01/T02: no se puede crear un municipio sin parroquia",
+  `BEGIN;
+   INSERT INTO municipio (nombre_municipio, nombre_estado)
+   VALUES ('Municipio sin parroquia', 'Distrito Capital');
+   COMMIT;`,
+  "t01_t02_participacion_territorio",
+);
+await expectError(
+  "T03: no se puede crear un hito sin categoría",
+  `BEGIN;
+   INSERT INTO hito (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado,
+                     estado_operativo, libre_acceso, latitud, longitud)
+   VALUES ('Hito sin categoria', 'Catedral', 'Libertador', 'Distrito Capital',
+           'disponible', true, 10.51, -66.91);
+   COMMIT;`,
+  "t03_hito_categoria",
 );
 
 // Consultas del enunciado y de la Primera Entrega: C-01, C-03, C-04, C-07, P-09 y P-10.

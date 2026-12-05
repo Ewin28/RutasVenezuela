@@ -2407,3 +2407,71 @@ RETURNS TABLE (
   HAVING count(*) > 1
    ORDER BY count(*) DESC, h.latitud, h.longitud;
 $$;
+
+-- ============================================================================
+-- Participaciones (1,n) del modelo relacional: T01, T02 y T03.
+-- Se comprueban al confirmar la transacción, porque el alta de un estado o de un
+-- municipio debe poder crear sus hijos en el mismo bloque antes de verificar.
+-- ============================================================================
+
+CREATE FUNCTION validar_participacion_territorio() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM estado e
+     WHERE NOT EXISTS (SELECT 1 FROM municipio m WHERE m.nombre_estado = e.nombre_estado)
+  ) OR EXISTS (
+    SELECT 1 FROM municipio m
+     WHERE NOT EXISTS (
+       SELECT 1 FROM parroquia p
+        WHERE (p.nombre_municipio, p.nombre_estado) =
+              (m.nombre_municipio, m.nombre_estado)
+     )
+  ) THEN
+    RAISE EXCEPTION 'T01/T02: cada estado debe tener al menos un municipio y cada municipio al menos una parroquia.'
+      USING ERRCODE = '23514', CONSTRAINT = 't01_t02_participacion_territorio';
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
+CREATE CONSTRAINT TRIGGER t01_t02_estado
+  AFTER INSERT OR UPDATE ON estado
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
+  EXECUTE FUNCTION validar_participacion_territorio();
+
+CREATE CONSTRAINT TRIGGER t01_t02_municipio
+  AFTER INSERT OR UPDATE ON municipio
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
+  EXECUTE FUNCTION validar_participacion_territorio();
+
+CREATE CONSTRAINT TRIGGER t01_t02_parroquia
+  AFTER UPDATE ON parroquia
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
+  EXECUTE FUNCTION validar_participacion_territorio();
+
+CREATE FUNCTION validar_hito_categoria() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM hito h
+     WHERE NOT EXISTS (
+       SELECT 1 FROM hito_categoria hc
+        WHERE (hc.nombre_hito, hc.nombre_parroquia, hc.nombre_municipio, hc.nombre_estado) =
+              (h.nombre_hito, h.nombre_parroquia, h.nombre_municipio, h.nombre_estado)
+     )
+  ) THEN
+    RAISE EXCEPTION 'T03: cada hito debe pertenecer al menos a una categoría.'
+      USING ERRCODE = '23514', CONSTRAINT = 't03_hito_categoria';
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
+CREATE CONSTRAINT TRIGGER t03_hito_alta
+  AFTER INSERT OR UPDATE ON hito
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
+  EXECUTE FUNCTION validar_hito_categoria();
+
+CREATE CONSTRAINT TRIGGER t03_hito_categoria_cambio
+  AFTER UPDATE ON hito_categoria
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
+  EXECUTE FUNCTION validar_hito_categoria();

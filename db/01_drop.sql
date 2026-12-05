@@ -9,6 +9,8 @@ SET client_encoding = 'UTF8';
 
 BEGIN;
 
+DROP FUNCTION IF EXISTS validar_hito_categoria() CASCADE;
+DROP FUNCTION IF EXISTS validar_participacion_territorio() CASCADE;
 DROP FUNCTION IF EXISTS hitos_coordenada_repetida();
 DROP FUNCTION IF EXISTS secuencia_origen_destino(text, text, text, text, text, text, text, text);
 DROP FUNCTION IF EXISTS incidencias_criticas_de_parada(text);
