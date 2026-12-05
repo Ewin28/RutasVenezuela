@@ -3,9 +3,9 @@ import { listarCredenciales, guardarCredencial } from "@/server/comercial";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    return json({ data: await listarCredenciales() });
+    return json({ data: await listarCredenciales(new URL(request.url).searchParams) });
   } catch (error) {
     return handleError(error);
   }

@@ -152,12 +152,12 @@ const CONSULTA_PARADAS = `
          p.latitud,
          p.longitud,
          p.elevacion,
-         p.techo,
-         p.iluminacion,
-         p.taquilla,
-         p.vigilancia,
-         p.estacionamiento,
-         p.bicicletas,
+         'techo' = ANY(e.equipos) AS techo,
+         'iluminacion' = ANY(e.equipos) AS iluminacion,
+         'taquilla' = ANY(e.equipos) AS taquilla,
+         'vigilancia' = ANY(e.equipos) AS vigilancia,
+         'estacionamiento' = ANY(e.equipos) AS estacionamiento,
+         'bicicletas' = ANY(e.equipos) AS bicicletas,
          p.codigo_via,
          v.nombre AS via,
          COALESCE((
@@ -171,6 +171,10 @@ const CONSULTA_PARADAS = `
             WHERE pch.codigo_oficial = p.codigo_oficial
          ), '[]'::json) AS hitos
     FROM parada p
+    CROSS JOIN LATERAL (
+      SELECT ARRAY(SELECT pe.equipamiento FROM parada_equipamiento pe
+        WHERE pe.codigo_oficial = p.codigo_oficial) AS equipos
+    ) e
     JOIN via v ON v.codigo = p.codigo_via
    ORDER BY p.codigo_oficial
 `;
@@ -432,6 +436,17 @@ async function reemplazarModos(
   }
 }
 
+async function reemplazarEquipamiento(tx: Queryable, datos: DatosParada) {
+  const opciones = ["techo", "iluminacion", "taquilla", "vigilancia", "estacionamiento", "bicicletas"] as const;
+  const presentes = opciones.filter((equipo) => datos[equipo]);
+  await tx.query("DELETE FROM parada_equipamiento WHERE codigo_oficial = $1", [datos.codigoOficial]);
+  await tx.query(
+    `INSERT INTO parada_equipamiento (codigo_oficial, equipamiento)
+     SELECT $1, equipo FROM unnest($2::text[]) AS equipo`,
+    [datos.codigoOficial, presentes],
+  );
+}
+
 async function reemplazarHitos(
   tx: Queryable,
   codigo: string,
@@ -513,10 +528,9 @@ async function crearParadaEnTx(tx: Queryable, input: unknown): Promise<ParadaDto
     `INSERT INTO parada
        (codigo_oficial, nombre, modalidad, tarifa, nivel_accesibilidad,
         estado_operativo, frecuencia_min, aforo_max, apertura, cierre,
-        latitud, longitud, elevacion, techo, iluminacion, taquilla,
-        vigilancia, estacionamiento, bicicletas, codigo_via)
+        latitud, longitud, elevacion, codigo_via)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
-             $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)`,
+             $11, $12, $13, $14)`,
     [
       datos.codigoOficial,
       datos.nombre,
@@ -531,15 +545,10 @@ async function crearParadaEnTx(tx: Queryable, input: unknown): Promise<ParadaDto
       datos.latitud,
       datos.longitud,
       datos.elevacion ?? null,
-      datos.techo,
-      datos.iluminacion,
-      datos.taquilla,
-      datos.vigilancia,
-      datos.estacionamiento,
-      datos.bicicletas,
       datos.codigoVia,
     ],
   );
+  await reemplazarEquipamiento(tx, datos);
   await reemplazarHitos(tx, datos.codigoOficial, datos.hitos ?? []);
   return leerParada(tx, datos.codigoOficial);
 }
@@ -615,14 +624,8 @@ async function actualizarParadaEnTx(
             latitud = $11,
             longitud = $12,
             elevacion = $13,
-            techo = $14,
-            iluminacion = $15,
-            taquilla = $16,
-            vigilancia = $17,
-            estacionamiento = $18,
-            bicicletas = $19,
-            codigo_via = $20
-      WHERE codigo_oficial = $21
+            codigo_via = $14
+      WHERE codigo_oficial = $15
       RETURNING codigo_oficial`,
     [
       datos.codigoOficial,
@@ -638,18 +641,13 @@ async function actualizarParadaEnTx(
       datos.latitud,
       datos.longitud,
       datos.elevacion ?? null,
-      datos.techo,
-      datos.iluminacion,
-      datos.taquilla,
-      datos.vigilancia,
-      datos.estacionamiento,
-      datos.bicicletas,
       datos.codigoVia,
       codigoAnterior,
     ],
   );
   if (resultado.rows.length === 0) return null;
 
+  await reemplazarEquipamiento(tx, datos);
   if (datos.hitos !== undefined) {
     await reemplazarHitos(tx, datos.codigoOficial, datos.hitos);
   }

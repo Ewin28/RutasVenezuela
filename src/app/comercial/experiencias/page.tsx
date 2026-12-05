@@ -22,12 +22,13 @@ const vacia: ExperienciaDatos = {
 const endpoint = "/api/experiencias";
 
 export default function ExperienciasPage() {
+  const [soloVigentes, setSoloVigentes] = useState(false);
+
   const { filas, setFilas, catalogos, cargando, guardando, error, aviso, cargar, ejecutar } =
-    useComercial<Experiencia>(endpoint);
+    useComercial<Experiencia>(soloVigentes ? `${endpoint}?vigente=true` : endpoint);
   const { values, set, setValues, load, reset } = useForm(vacia);
   const [edicion, setEdicion] = useState<number | null>(null);
   const [ficha, setFicha] = useState<Experiencia | null>(null);
-  const [soloVigentes, setSoloVigentes] = useState(false);
   const ruta = catalogos?.rutas.find(({ id }) => id === values.ruta);
   const guias = catalogos?.guias.filter(({ id }) => ruta?.guias.includes(id)) ?? [];
   const hitos = catalogos?.hitos.filter(({ id }) => ruta?.hitos.includes(id)) ?? [];
@@ -66,7 +67,7 @@ export default function ExperienciasPage() {
     { key: "ruta", header: "Ruta", value: (e) => e.nombreRuta },
     { key: "comercio", header: "Comercio", value: (e) => e.nombreComercio },
     { key: "vencimiento", header: "Vence", value: (e) => e.vencimiento, cell: (e) => formatDate(e.vencimiento) },
-    { key: "cupo", header: "Cupo por grupo", value: (e) => e.cupo },
+    { key: "cupo", header: "Cupo por credencial", value: (e) => e.cupo },
     { key: "precio", header: "Precio", value: (e) => e.precio, cell: (e) => formatBs(e.precio) },
     {
       key: "vigencia", header: "Vigencia", value: (e) => Number(e.vigente),
@@ -147,15 +148,15 @@ export default function ExperienciasPage() {
                     <TextInput id="exp-vencimiento" type="date" required min={values.activacion || undefined} value={values.vencimiento}
                       onChange={(e) => set("vencimiento", e.target.value)} />
                   </Field>
-                  <Field label="Precio total (Bs.)" htmlFor="exp-precio">
+                  <Field label="Precio total (Bs.) · M24" htmlFor="exp-precio">
                     <TextInput id="exp-precio" type="number" required min={0} step="0.01" value={Number.isNaN(values.precio) ? "" : values.precio}
                       onChange={(e) => set("precio", e.target.valueAsNumber)} />
                   </Field>
-                  <Field label="Cupo máximo por grupo" htmlFor="exp-cupo">
+                  <Field label="Cupo máximo por credencial · M23" htmlFor="exp-cupo">
                     <TextInput id="exp-cupo" type="number" required min={1} value={values.cupo || ""}
                       onChange={(e) => set("cupo", Number(e.target.value))} />
                   </Field>
-                  <Field label="Descuento (%)" htmlFor="exp-descuento">
+                  <Field label="Descuento (%) · M24" htmlFor="exp-descuento">
                     <TextInput id="exp-descuento" type="number" required min={0} max={100} step="0.01" value={Number.isNaN(values.descuento) ? "" : values.descuento}
                       onChange={(e) => set("descuento", e.target.valueAsNumber)} />
                   </Field>
@@ -172,7 +173,7 @@ export default function ExperienciasPage() {
             </form>
           </Panel>
           <Panel label="Listado">
-            <DataTable rows={soloVigentes ? filas.filter((e) => e.vigente) : filas}
+            <DataTable rows={filas}
               columns={columnas} rowKey={(e) => String(e.id)} pageSize={5}
               searchText={(e) => `${e.titulo} ${e.nombreRuta} ${e.nombreComercio} ${e.promo}`}
               searchPlaceholder="Buscar experiencia, ruta o comercio…"
@@ -188,7 +189,7 @@ export default function ExperienciasPage() {
                     { label: "Guía", value: catalogos?.guias.find(({ id }) => id === ficha.guia)?.nombre },
                     { label: "Activación", value: formatDate(ficha.activacion) },
                     { label: "Vencimiento", value: formatDate(ficha.vencimiento) },
-                    { label: "Cupo por grupo", value: ficha.cupo },
+                    { label: "Cupo por credencial", value: ficha.cupo },
                     { label: "Descuento", value: `${ficha.descuento}%` },
                     { label: "Código promocional", value: ficha.promo },
                     { label: "Hitos", value: ficha.hitos.map((clave) =>

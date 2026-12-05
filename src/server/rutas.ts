@@ -51,7 +51,7 @@ function validarRuta(body: Record<string, unknown>) {
       duracionMin < 1 || duracionMin > 2147483647) {
     throw new ValidationError("duracionMin", "La duración debe ser un número entero de minutos mayor que cero.");
   }
-  const creador = tipo === "Dinámica" ? requiredString(body.creador, "creador", 30) : null;
+  const creador = tipo === "Dinámica" ? requiredString(body.creador, "creador", 32) : null;
   const categorias = optionalStringArray(body.categorias, "categorias", 40) ?? [];
   const guias = optionalStringArray(body.guias, "guias", 20) ?? [];
   const vias = optionalStringArray(body.vias, "vias", 20) ?? [];
@@ -201,8 +201,8 @@ export async function catalogosRuta(): Promise<CatalogosRuta> {
     db.query<OpcionRuta>(`
       SELECT id_guia AS id, concat_ws(' · ', zona_asignada, licencia) AS nombre FROM guia ORDER BY zona_asignada, licencia`),
     db.query<OpcionRuta>(`
-      SELECT nro_documento AS id, concat_ws(' · ', concat_ws(' ', nombres, apellidos), nro_documento) AS nombre
-      FROM visitante ORDER BY apellidos, nombres, nro_documento`),
+      SELECT documento_ref AS id, concat_ws(' · ', concat_ws(' ', nombres, apellidos), nro_documento) AS nombre
+      FROM visitante ORDER BY apellidos, nombres, documento_ref`),
   ]);
   return {
     estados: base.estados,

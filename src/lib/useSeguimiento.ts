@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { apiGet, describeApiError } from "@/lib/apiClient";
 import type { Actividad, CatalogosSeguimiento } from "@/lib/seguimiento";
 
@@ -13,7 +13,10 @@ export function useSeguimiento<T extends { id: number }>(url: string, incluirAct
   const [error, setError] = useState("");
   const [aviso, setAviso] = useState("");
 
+  const ultimaCarga = useRef(0);
+
   const cargar = useCallback(async () => {
+    const id = ++ultimaCarga.current;
     setCargando(true);
     setError("");
     try {
@@ -22,17 +25,21 @@ export function useSeguimiento<T extends { id: number }>(url: string, incluirAct
         apiGet<{ data: CatalogosSeguimiento }>("/api/seguimiento/catalogos"),
         incluirActividad ? apiGet<{ data: Actividad[] }>("/api/actividad") : null,
       ]);
+      if (id !== ultimaCarga.current) return;
       setFilas(registros.data);
       setCatalogo(opciones.data);
       if (evidencia) setActividad(evidencia.data);
     } catch (err) {
-      setError(describeApiError(err));
+      if (id === ultimaCarga.current) setError(describeApiError(err));
     } finally {
-      setCargando(false);
+      if (id === ultimaCarga.current) setCargando(false);
     }
   }, [url, incluirActividad]);
 
-  useEffect(() => { void cargar(); }, [cargar]);
+  useEffect(() => {
+    void cargar();
+    return () => { ultimaCarga.current += 1; };
+  }, [cargar]);
 
   async function ejecutar(operacion: () => Promise<void>, mensaje: string) {
     setGuardando(true);
@@ -40,6 +47,7 @@ export function useSeguimiento<T extends { id: number }>(url: string, incluirAct
     setAviso("");
     try {
       await operacion();
+      if (url.includes("?")) await cargar();
       setAviso(mensaje);
     } catch (err) {
       setError(describeApiError(err));

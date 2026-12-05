@@ -133,18 +133,23 @@ INSERT INTO via_modo_permitido (codigo_via, modo) VALUES
 -- Paradas de transporte.
 INSERT INTO parada (codigo_oficial, nombre, modalidad, tarifa, nivel_accesibilidad,
                     estado_operativo, frecuencia_min, aforo_max, apertura, cierre,
-                    latitud, longitud, elevacion, techo, iluminacion, taquilla,
-                    vigilancia, estacionamiento, bicicletas, codigo_via) VALUES
+                    latitud, longitud, elevacion, codigo_via) VALUES
   ('P-001', 'Estación Bellas Artes', 'metro', 0.00, 3, 'activa', 5, 1200,
-   '05:00', '23:00', 10.4978, -66.8890, 900, true, true, true, true, false, true, 'V-001'),
+   '05:00', '23:00', 10.4978, -66.8890, 900, 'V-001'),
   ('P-002', 'Parada Sabana Grande', 'autobús urbano', 0.50, 2, 'activa', 10, 80,
-   '06:00', '21:00', 10.4940, -66.8740, 890, false, true, false, false, false, false, 'V-002'),
+   '06:00', '21:00', 10.4940, -66.8740, 890, 'V-002'),
   ('P-003', 'Estación Parque Carabobo', 'metro', 0.00, 3, 'en mantenimiento', 4, 900,
-   '05:30', '22:30', 10.4970, -66.9000, 880, true, true, true, true, false, false, 'V-001'),
+   '05:30', '22:30', 10.4970, -66.9000, 880, 'V-001'),
   ('P-004', 'Estación Teleférico Waraira', 'transporte por cable', 1.50, 2, 'activa', 15, 60,
-   '08:00', '18:00', 10.5380, -66.8990, 1100, true, false, true, true, true, false, 'V-005'),
+   '08:00', '18:00', 10.5380, -66.8990, 1100, 'V-005'),
   ('P-005', 'Parada Camino de la Colonia', 'autobús urbano', 0.50, 1, 'fuera de servicio', 30, 40,
-   '07:00', '17:00', 10.5200, -66.8600, 980, false, false, false, false, false, false, 'V-004');
+   '07:00', '17:00', 10.5200, -66.8600, 980, 'V-004');
+
+INSERT INTO parada_equipamiento (codigo_oficial, equipamiento) VALUES
+  ('P-001','techo'), ('P-001','iluminacion'), ('P-001','taquilla'), ('P-001','vigilancia'), ('P-001','bicicletas'),
+  ('P-002','iluminacion'),
+  ('P-003','techo'), ('P-003','iluminacion'), ('P-003','taquilla'), ('P-003','vigilancia'),
+  ('P-004','techo'), ('P-004','taquilla'), ('P-004','vigilancia'), ('P-004','estacionamiento');
 
 -- Paradas cercanas a hitos.
 INSERT INTO parada_cercana_hito (codigo_oficial, nombre_hito, nombre_parroquia,
@@ -156,12 +161,12 @@ INSERT INTO parada_cercana_hito (codigo_oficial, nombre_hito, nombre_parroquia,
   ('P-004', 'Panteón Nacional', 'Altagracia', 'Libertador', 'Distrito Capital');
 
 -- Actores: visitantes, guías, comercios, instituciones, validadores y cuentas.
-INSERT INTO visitante (nro_documento, nombres, apellidos, pais_origen, idioma_nativo,
+INSERT INTO visitante (tipo_documento, nro_documento, nombres, apellidos, pais_origen, idioma_nativo,
                        telefono_emergencia, grupo_sanguineo) VALUES
-  ('V-12345678', 'María',  'Fernández', 'Venezuela',     'español', '+58 412-5550101', 'O+'),
-  ('V-23456789', 'Carlos', 'Rangel',    'Venezuela',     'español', '+58 414-5550202', 'A-'),
-  ('E-8451236',  'Lucía',  'Gómez',     'Colombia',      'español', '+57 310-5550303', 'AB+'),
-  ('P-9988776',  'John',   'Smith',     'Estados Unidos', 'inglés', '+1 305-5550404',  'B+');
+  ('CEDULA', 'V-12345678', 'María',  'Fernández', 'Venezuela',     'español', '+58 412-5550101', 'O+'),
+  ('CEDULA', 'V-23456789', 'Carlos', 'Rangel',    'Venezuela',     'español', '+58 414-5550202', 'A-'),
+  ('CEDULA', 'E-8451236',  'Lucía',  'Gómez',     'Colombia',      'español', '+57 310-5550303', 'AB+'),
+  ('PASAPORTE', '9988776', 'John',   'Smith',     'Estados Unidos', 'inglés', '+1 305-5550404',  'B+');
 
 INSERT INTO visitante_accesibilidad (nro_documento, necesidad) VALUES
   ('V-12345678', 'silla de ruedas'),

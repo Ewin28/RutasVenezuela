@@ -151,7 +151,7 @@ npm start
 | `npm start` | Sirve el build de producción. | `npm run build` antes. |
 | `npm run typecheck` | TypeScript estricto sin emitir archivos. | — |
 | `npm run db:check` | Aplica los cuatro SQL en PGlite y prueba cada restricción (151 casos). | — |
-| `npm run api:check` | Levanta PGlite + `next start` y ejerce la API (200 casos). | `npm run build` antes. |
+| `npm run api:check` | Levanta PGlite + `next start` y ejerce la API (207 casos). | `npm run build` antes. |
 
 ## Pantallas
 
@@ -346,7 +346,7 @@ regla del ERE que lo origina.
 Para preparar o reiniciar la base de prueba, los scripts se aplican en este orden: `01_drop.sql` → `02_schema.sql` →
 `03_seed.sql` → `04_seguridad.sql`. El detalle de cada tabla y restricción está en [`db/README.md`](db/README.md).
 
-El reinicio borra los objetos y datos del proyecto solo de la base indicada. Conserva las cuentas y los roles del gestor. El esquema actual incluye 37 tablas de territorio, patrimonio, movilidad, actores, rutas, comercial, monitoreo y comunidad.
+El reinicio borra los objetos y datos del proyecto solo de la base indicada. Conserva las cuentas y los roles del gestor. El esquema actual incluye 38 tablas de territorio, patrimonio, movilidad, actores, rutas, comercial, monitoreo y comunidad.
 El detalle está en [`db/README.md`](db/README.md).
 
 Restricciones implementadas: R01–R05, R07–R09, R16–R20, T09–T11, T19 y M01–M05,
@@ -382,7 +382,7 @@ crear objetos. El detalle y la matriz de permisos están en
 npm run typecheck     # TypeScript estricto
 npm run db:check      # 151/151 comprobaciones del esquema y la seguridad
 npm run build         # build de producción
-npm run api:check     # 200/200 casos de la API (requiere el build anterior)
+npm run api:check     # 207/207 casos de la API (requiere el build anterior)
 ```
 
 `db:check` y `api:check` usan PGlite, el mismo motor PostgreSQL compilado a WebAssembly.
@@ -409,7 +409,7 @@ Hecho:
 - Pantallas de los módulos 3.1–3.5 y reportes 3.6–3.8.
 - Esquema PostgreSQL de territorio, patrimonio, movilidad, actores, rutas, comercial, monitoreo y comunidad, con sus restricciones.
 - Hitos, Rutas, Experiencias, Credenciales, Incidencias, Evaluaciones, Territorio, Movilidad, Actores y Patrimonio conectados a PostgreSQL.
-- Verificación automática del esquema y la seguridad (151 casos) y de la API (200 casos).
+- Verificación automática del esquema y la seguridad (151 casos) y de la API (207 casos).
 - Prueba del esquema completo (37 tablas) contra PostgreSQL 17.10 instalado el 29/11 y reinstalación desde cero en PostgreSQL 17.12 el 03/12.
 - Funciones de los reportes R-01 a R-04 en el esquema (`reporte_*`), con 13 comprobaciones nuevas.
 - Seguridad de la base: roles por módulo, cuentas `rv_app`/`rv_analista`/`rv_admin` y privilegios del sistema y de objetos (T09).

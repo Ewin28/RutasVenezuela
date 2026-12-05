@@ -23,6 +23,21 @@ psql -U postgres -d rutasvenezuela -v ON_ERROR_STOP=1 -f db/03_seed.sql
 psql -U postgres -d rutasvenezuela -v ON_ERROR_STOP=1 -f db/04_seguridad.sql
 ```
 
+## Correcciones del ER para la defensa
+
+- **Visitante** se identifica por `(tipo_documento, nro_documento)`. La columna generada
+  `documento_ref` es una clave alternativa derivada del par que conserva la forma de
+  las referencias de la aplicación. Por ejemplo, un pasaporte con número `12345`
+  se referencia como `P-12345`. Las claves externas existentes de credenciales,
+  usuarios y recorridos apuntan a esa clave alternativa.
+- **Parada** registra cada equipamiento presente en `parada_equipamiento`. Los formularios
+  conservan las casillas de selección y el servidor traduce la selección a filas.
+- **Vía** conserva su código interno. **Experiencia** conserva `cupo_max` como límite
+  de beneficiarios por credencial.
+- **Punto de anclaje** conserva su código parcial dentro de la clave completa de Hito.
+  **Ruta** pertenece a Municipio, tiene categorías y enlaza puntos ordenados. Cada punto
+  referencia un Hito o una Parada. **Incidencia** referencia Vía o Hito directamente.
+
 ## Alcance de esta iteración
 
 Tablas: `estado`, `municipio`, `parroquia`, `categoria`, `hito`, `hito_categoria`,

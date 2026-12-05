@@ -1,5 +1,5 @@
 import { db, withTransaction } from "@/lib/db";
-import type { CatalogosComerciales, Credencial, Experiencia } from "@/lib/comercial";
+import { ESTADOS_CREDENCIAL, type CatalogosComerciales, type Credencial, type Experiencia } from "@/lib/comercial";
 import type { OpcionRuta } from "@/lib/rutas";
 import { claveFirmaCredencial, firmarCredencial } from "@/server/firma-credencial";
 import { claveHitoRuta, claveRuta, listRutas } from "@/server/rutas";
@@ -67,9 +67,12 @@ function experienciaDto({ ruta, hitos, ...fila }: ExperienciaFila): Experiencia 
   return { ...fila, ruta: JSON.stringify(ruta), hitos: hitos.map((hito) => JSON.stringify(hito)) };
 }
 
-export async function listarExperiencias() {
+export async function listarExperiencias(filtros = new URLSearchParams()) {
+  const vigente = filtros.get("vigente");
+  const soloVigentes = vigente ? requiredEnum(vigente, "vigente", ["true", "false"] as const) === "true" : null;
   const { rows } = await db.query<ExperienciaFila>(`${seleccionarExperiencia}
-      ORDER BY e.fecha_activacion DESC, e.titulo, e.id_experiencia`);
+      WHERE ($1::boolean IS NULL OR (${hoy} BETWEEN e.fecha_activacion AND e.fecha_vencimiento) = $1)
+      ORDER BY e.fecha_activacion DESC, e.titulo, e.id_experiencia`, [soloVigentes]);
   return rows.map(experienciaDto);
 }
 
@@ -138,15 +141,27 @@ const seleccionarCredencial = `
     c.monto::float8 AS monto, c.cantidad_beneficiarios AS beneficiarios,
     estado_credencial(c.estado, c.fecha_hora_visita) AS estado, c.id_validador AS validador,
     to_char(c.fecha_hora_canje, 'YYYY-MM-DD"T"HH24:MI:SS') AS canje
-  FROM credencial c JOIN visitante v USING (nro_documento)
+  FROM credencial c JOIN visitante v ON v.documento_ref = c.nro_documento
   LEFT JOIN experiencia e USING (id_experiencia)`;
 
 function credencialDto({ hito, ...fila }: CredencialFila): Credencial {
   return { ...fila, hito: JSON.stringify(hito) };
 }
 
-export async function listarCredenciales() {
-  const { rows } = await db.query<CredencialFila>(`${seleccionarCredencial} ORDER BY c.fecha_hora_visita DESC, c.codigo`);
+export async function listarCredenciales(filtros = new URLSearchParams()) {
+  const estado = filtros.get("estado");
+  const experiencia = filtros.get("experiencia");
+  const estadoValidado = estado ? requiredEnum(estado, "estado", ESTADOS_CREDENCIAL) : null;
+  if (experiencia && experiencia !== "directa" &&
+      (!/^[1-9]\d*$/.test(experiencia) || Number(experiencia) > 2147483647)) {
+    throw new ValidationError("experiencia", "Selecciona una experiencia válida.");
+  }
+  const id = experiencia && experiencia !== "directa" ? Number(experiencia) : null;
+  const { rows } = await db.query<CredencialFila>(`${seleccionarCredencial}
+    WHERE ($1::text IS NULL OR estado_credencial(c.estado,c.fecha_hora_visita) = $1)
+      AND (NOT $2::boolean OR c.id_experiencia IS NULL)
+      AND ($3::integer IS NULL OR c.id_experiencia = $3)
+    ORDER BY c.fecha_hora_visita DESC, c.codigo`, [estadoValidado, experiencia === "directa", id]);
   return rows.map(credencialDto);
 }
 
@@ -158,7 +173,7 @@ export async function getCredencial(codigo: string, executor: Queryable = db) {
 export async function guardarCredencial(body: Record<string, unknown>, anterior?: string) {
   const codigo = codigoCredencial(body.codigo);
   if (anterior && codigo !== anterior) throw new ValidationError("codigo", "El código de la credencial es permanente.");
-  const visitante = requiredString(body.visitante, "visitante", 30);
+  const visitante = requiredString(body.visitante, "visitante", 32);
   const hito = claveHitoRuta(requiredString(body.hito, "hito", 1800));
   const experiencia = body.experiencia == null ? null : idExperiencia(body.experiencia);
   const visita = requiredString(body.visita, "visita", 16);
@@ -228,8 +243,8 @@ export async function catalogosComerciales(): Promise<CatalogosComerciales> {
       FROM hito WHERE estado_operativo <> 'cerrado permanentemente' ORDER BY nombre`),
     db.query<OpcionRuta>(`SELECT id_guia AS id, concat_ws(' · ', zona_asignada, licencia) AS nombre FROM guia ORDER BY nombre`),
     db.query<OpcionRuta>("SELECT rif AS id, razon_social AS nombre FROM comercio ORDER BY razon_social"),
-    db.query<OpcionRuta>(`SELECT nro_documento AS id, concat_ws(' · ', concat_ws(' ', nombres, apellidos), nro_documento) AS nombre
-      FROM visitante ORDER BY apellidos, nombres, nro_documento`),
+    db.query<OpcionRuta>(`SELECT documento_ref AS id, concat_ws(' · ', concat_ws(' ', nombres, apellidos), nro_documento) AS nombre
+      FROM visitante ORDER BY apellidos, nombres, documento_ref`),
     db.query<OpcionRuta>(`
       SELECT v.id_validador AS id, coalesce(c.razon_social, concat_ws(' · ', g.zona_asignada, g.licencia)) AS nombre
       FROM validador v LEFT JOIN comercio c ON c.rif = v.rif_comercio LEFT JOIN guia g ON g.id_guia = v.id_guia
