@@ -1090,6 +1090,31 @@ await expectError(
   "fk_hito_categoria_categoria",
 );
 
+// Participaciones (1,n) del modelo relacional. No están automatizadas con triggers:
+// el CRUD crea el padre antes que sus hijos, así que se verifican sobre los datos.
+await expectCount(
+  "T01: todo estado tiene al menos un municipio en los datos",
+  `SELECT count(*)::int FROM estado e
+    WHERE NOT EXISTS (SELECT 1 FROM municipio m WHERE m.nombre_estado = e.nombre_estado)`,
+  0,
+);
+await expectCount(
+  "T02: todo municipio tiene al menos una parroquia en los datos",
+  `SELECT count(*)::int FROM municipio m
+    WHERE NOT EXISTS (SELECT 1 FROM parroquia p
+                       WHERE (p.nombre_municipio, p.nombre_estado) =
+                             (m.nombre_municipio, m.nombre_estado))`,
+  0,
+);
+await expectCount(
+  "T03: todo hito tiene al menos una categoría en los datos",
+  `SELECT count(*)::int FROM hito h
+    WHERE NOT EXISTS (SELECT 1 FROM hito_categoria hc
+                       WHERE (hc.nombre_hito, hc.nombre_parroquia, hc.nombre_municipio, hc.nombre_estado) =
+                             (h.nombre_hito, h.nombre_parroquia, h.nombre_municipio, h.nombre_estado))`,
+  0,
+);
+
 // Consultas del enunciado y de la Primera Entrega: C-01, C-03, C-04, C-07, P-09 y P-10.
 await expectCount(
   "C-01 y P-10: anclajes_cercanos devuelve el anclaje que alcanza la posición",
