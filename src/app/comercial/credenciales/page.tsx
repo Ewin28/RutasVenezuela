@@ -30,16 +30,17 @@ function fechaVisible(fecha: string | null) {
 }
 
 export default function CredencialesPage() {
+  const [filtroEstado, setFiltroEstado] = useState("");
+  const [filtroExperiencia, setFiltroExperiencia] = useState("");
+
   const { filas, setFilas, catalogos, experiencias, cargando, guardando, error, aviso, cargar, ejecutar } =
-    useComercial<Credencial>(endpoint, true);
+    useComercial<Credencial>(`${endpoint}?${new URLSearchParams({ estado: filtroEstado, experiencia: filtroExperiencia })}`, true);
   const { values, set, setValues, load, reset } = useForm(vacia);
   const [edicion, setEdicion] = useState<string | null>(null);
   const [ficha, setFicha] = useState<Credencial | null>(null);
   const [validador, setValidador] = useState("");
   const [tokenEmitido, setTokenEmitido] = useState("");
   const [avisoCopia, setAvisoCopia] = useState("");
-  const [filtroEstado, setFiltroEstado] = useState("");
-  const [filtroExperiencia, setFiltroExperiencia] = useState("");
   const bloqueado = !catalogos || cargando || guardando;
   const experiencia = experiencias.find(({ id }) => id === values.experiencia);
   const fechaVisita = values.visita.slice(0, 10);
@@ -47,9 +48,6 @@ export default function CredencialesPage() {
   const ofertasDisponibles = experiencias.filter((oferta) =>
     oferta.id === values.experiencia || (!catalogos || oferta.vencimiento >= catalogos.hoy) &&
       (!fechaVisita || (oferta.activacion <= fechaVisita && fechaVisita <= oferta.vencimiento)));
-  const filtradas = filas.filter((c) => (!filtroEstado || c.estado === filtroEstado) &&
-    (!filtroExperiencia || (filtroExperiencia === "directa"
-      ? c.experiencia === null : String(c.experiencia) === filtroExperiencia)));
 
   function limpiar() {
     reset();
@@ -191,12 +189,12 @@ export default function CredencialesPage() {
                   </SelectInput>
                 </Field>
                 <div className="grid grid-cols-2 gap-2">
-                  <Field label="Monto (Bs.)" htmlFor="cre-monto">
+                  <Field label="Monto (Bs.) · M29" htmlFor="cre-monto">
                     <TextInput id="cre-monto" required type="number" min={0} step="0.01"
                       value={Number.isNaN(values.monto) ? "" : values.monto}
                       onChange={(e) => set("monto", e.target.valueAsNumber)} />
                   </Field>
-                  <Field label="Beneficiarios" htmlFor="cre-beneficiarios">
+                  <Field label="Beneficiarios · M29" htmlFor="cre-beneficiarios">
                     <TextInput id="cre-beneficiarios" required type="number" min={1} max={experiencia?.cupo}
                       value={values.beneficiarios || ""} onChange={(e) => set("beneficiarios", Number(e.target.value))} />
                   </Field>
@@ -209,12 +207,12 @@ export default function CredencialesPage() {
             </form>
           </Panel>
           <Panel label="Listado">
-            <DataTable rows={filtradas} columns={columnas} rowKey={(c) => c.codigo} pageSize={5}
+            <DataTable rows={filas} columns={columnas} rowKey={(c) => c.codigo} pageSize={5}
               searchText={(c) => `${c.codigo} ${c.nombreVisitante} ${c.nombreHito} ${c.tituloExperiencia ?? ""}`}
               searchPlaceholder="Buscar por código, visitante o hito…"
               filters={
                 <>
-                  <SelectInput aria-label="Filtrar por estado" className="w-32" value={filtroEstado}
+                  <SelectInput aria-label="Filtrar por estado · M28" className="w-32" value={filtroEstado}
                     onChange={(e) => setFiltroEstado(e.target.value)}>
                     <option value="">Todos los estados</option>
                     {ESTADOS_CREDENCIAL.map((estado) => <option key={estado}>{estado}</option>)}

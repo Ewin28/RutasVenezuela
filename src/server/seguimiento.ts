@@ -1,5 +1,5 @@
 import { db, withTransaction } from "@/lib/db";
-import { SEVERIDADES, type Actividad, type CatalogosSeguimiento, type Evaluacion, type Incidencia } from "@/lib/seguimiento";
+import { ESTADOS_INCIDENCIA, SEVERIDADES, type Actividad, type CatalogosSeguimiento, type Evaluacion, type Incidencia } from "@/lib/seguimiento";
 import { claveHitoRuta, claveRuta } from "@/server/rutas";
 import type { Queryable } from "@/server/queryable";
 import { requiredEnum, requiredString, ValidationError } from "@/server/validation";
@@ -52,8 +52,18 @@ function incidenciaDto(fila: IncidenciaFila): Incidencia {
   return { ...fila, objetivo: typeof fila.objetivo === "string" ? fila.objetivo : JSON.stringify(fila.objetivo) };
 }
 
-export async function listarIncidencias() {
-  const { rows } = await db.query<IncidenciaFila>(`${seleccionarIncidencias} ORDER BY i.nro_reporte DESC`);
+export async function listarIncidencias(filtros = new URLSearchParams()) {
+  const estado = filtros.get("estado");
+  const severidad = filtros.get("severidad");
+  const estadoValidado = estado
+    ? requiredEnum(estado, "estado", [...ESTADOS_INCIDENCIA, "Fuera de plazo"] as const) : null;
+  const severidadValidada = severidad ? requiredEnum(severidad, "severidad", SEVERIDADES) : null;
+  const { rows } = await db.query<IncidenciaFila>(`
+    SELECT * FROM (${seleccionarIncidencias}) AS listado
+    WHERE ($1::text IS NULL OR CASE WHEN estado = 'Activa' AND NOT activa
+      THEN 'Fuera de plazo' ELSE estado END = $1)
+      AND ($2::text IS NULL OR severidad = $2)
+    ORDER BY id DESC`, [estadoValidado, severidadValidada]);
   return rows.map(incidenciaDto);
 }
 
@@ -120,14 +130,18 @@ const seleccionarEvaluaciones = `
       ELSE json_build_array(e.nombre_ruta,e.municipio_ruta,e.estado_ruta) END AS objetivo,
     coalesce(e.nombre_hito,e.nombre_ruta) AS elemento, e.calificacion, e.indice_seguridad AS seguridad,
     to_char(e.fecha_emision, '${fechaSql}') AS emitida, e.opinion, e.verificado
-  FROM evaluacion e JOIN visitante v USING (nro_documento)`;
+  FROM evaluacion e JOIN visitante v ON v.documento_ref = e.nro_documento`;
 
 function evaluacionDto(fila: EvaluacionFila): Evaluacion {
   return { ...fila, objetivo: JSON.stringify(fila.objetivo) };
 }
 
-export async function listarEvaluaciones() {
-  const { rows } = await db.query<EvaluacionFila>(`${seleccionarEvaluaciones} ORDER BY e.codigo DESC`);
+export async function listarEvaluaciones(filtros = new URLSearchParams()) {
+  const clase = filtros.get("clase");
+  const claseValidada = clase ? requiredEnum(clase, "clase", ["Hito", "Ruta"] as const) : null;
+  const { rows } = await db.query<EvaluacionFila>(`
+    SELECT * FROM (${seleccionarEvaluaciones}) AS listado
+    WHERE ($1::text IS NULL OR clase = $1) ORDER BY id DESC`, [claseValidada]);
   return rows.map(evaluacionDto);
 }
 
@@ -149,7 +163,7 @@ function contenidoEvaluacion(body: Record<string, unknown>) {
 }
 
 export async function crearEvaluacion(body: Record<string, unknown>) {
-  const visitante = requiredString(body.visitante, "visitante", 30);
+  const visitante = requiredString(body.visitante, "visitante", 32);
   const clase = requiredEnum(body.clase, "clase", ["Ruta", "Hito"] as const);
   const ruta = clase === "Ruta" ? claveRuta(requiredString(body.objetivo, "ruta", 1800)) : sinRuta;
   const hito = clase === "Hito" ? claveHitoRuta(body.objetivo) : sinHito;
@@ -182,12 +196,12 @@ const seleccionarActividad = `
   SELECT 'Recorrido' AS clase, r.nro_documento AS visitante, concat_ws(' ',v.nombres,v.apellidos) AS "nombreVisitante",
     json_build_array(r.nombre_ruta,r.municipio_ruta,r.estado_ruta) AS objetivo, r.nombre_ruta AS elemento,
     to_char(r.fecha_hora,'${fechaSql}') AS momento, to_char(r.fecha_completado,'${fechaSql}') AS completado
-  FROM recorrido r JOIN visitante v USING (nro_documento) WHERE r.minutos_verificacion IS NULL
+  FROM recorrido r JOIN visitante v ON v.documento_ref = r.nro_documento WHERE r.minutos_verificacion IS NULL
   UNION ALL
   SELECT 'Visita', p.nro_documento, concat_ws(' ',v.nombres,v.apellidos),
     json_build_array(p.nombre_hito,p.nombre_parroquia,p.nombre_municipio,p.nombre_estado), p.nombre_hito,
     to_char(p.fecha_hora,'${fechaSql}'), NULL
-  FROM visita p JOIN visitante v USING (nro_documento)`;
+  FROM visita p JOIN visitante v ON v.documento_ref = p.nro_documento`;
 
 export async function listarActividad() {
   const { rows } = await db.query<ActividadFila>(`${seleccionarActividad} ORDER BY momento DESC, visitante, clase, elemento`);
@@ -195,7 +209,7 @@ export async function listarActividad() {
 }
 
 function claveActividad(body: Record<string, unknown>) {
-  const visitante = requiredString(body.visitante, "visitante", 30);
+  const visitante = requiredString(body.visitante, "visitante", 32);
   const clase = requiredEnum(body.clase, "clase", ["Recorrido", "Visita"] as const);
   const objetivo = clase === "Recorrido"
     ? claveRuta(requiredString(body.objetivo, "ruta", 1800)) : claveHitoRuta(body.objetivo);
@@ -219,7 +233,7 @@ export async function registrarActividad(body: Record<string, unknown>) {
 
 export async function completarActividad(body: Record<string, unknown>) {
   await db.query("CALL completar_recorrido($1,$2)",
-    [requiredString(body.visitante, "visitante", 30), momento(body.momento, "momento")]);
+    [requiredString(body.visitante, "visitante", 32), momento(body.momento, "momento")]);
 }
 
 export async function borrarActividad(body: Record<string, unknown>) {
@@ -239,11 +253,11 @@ export async function catalogosSeguimiento(): Promise<CatalogosSeguimiento> {
         WHEN 'VISITANTE' THEN concat_ws(' ',v.nombres,v.apellidos) || ' · Visitante'
         WHEN 'GUIA' THEN g.licencia || ' · Guía'
         ELSE i.denominacion || ' · Institución' END AS nombre
-      FROM usuario u LEFT JOIN visitante v USING (nro_documento)
+      FROM usuario u LEFT JOIN visitante v ON v.documento_ref = u.nro_documento
       LEFT JOIN guia g USING (id_guia) LEFT JOIN institucion i ON i.rif = u.rif_institucion
       WHERE u.tipo IN ('VISITANTE','GUIA','INSTITUCION') ORDER BY nombre`),
     db.query<CatalogosSeguimiento["instituciones"][number]>("SELECT rif AS id, denominacion AS nombre FROM institucion ORDER BY nombre"),
-    db.query<CatalogosSeguimiento["visitantes"][number]>("SELECT nro_documento AS id, concat_ws(' ',nombres,apellidos) AS nombre FROM visitante ORDER BY nombre"),
+    db.query<CatalogosSeguimiento["visitantes"][number]>("SELECT documento_ref AS id, concat_ws(' ',nombres,apellidos) AS nombre FROM visitante ORDER BY nombre"),
     db.query<{ clave: string[]; nombre: string }>(`
       SELECT json_build_array(nombre_hito,nombre_parroquia,nombre_municipio,nombre_estado) AS clave,
         concat_ws(' · ',nombre_hito,nombre_parroquia,nombre_municipio,nombre_estado) AS nombre FROM hito ORDER BY nombre`),

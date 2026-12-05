@@ -160,6 +160,10 @@ const CONSULTA_PARADAS = `
             WHERE pch.codigo_oficial = p.codigo_oficial
          ), '[]'::json) AS hitos
     FROM parada p
+    CROSS JOIN LATERAL (
+      SELECT ARRAY(SELECT pe.equipamiento FROM parada_equipamiento pe
+        WHERE pe.codigo_oficial = p.codigo_oficial) AS equipos
+    ) e
     JOIN via v ON v.codigo = p.codigo_via
    ORDER BY p.codigo_oficial
 `;
@@ -455,6 +459,20 @@ async function reemplazarModos(
   }
 }
 
+async function reemplazarEquipamiento(
+  tx: Queryable,
+  codigo: string,
+  equipamiento: string[],
+): Promise<void> {
+  await tx.query("DELETE FROM parada_equipamiento WHERE codigo_oficial = $1", [codigo]);
+  for (const item of equipamiento) {
+    await tx.query(
+      "INSERT INTO parada_equipamiento (codigo_oficial, equipamiento) VALUES ($1, $2)",
+      [codigo, item],
+    );
+  }
+}
+
 async function reemplazarHitos(
   tx: Queryable,
   codigo: string,
@@ -467,20 +485,6 @@ async function reemplazarHitos(
          (codigo_oficial, nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado)
        VALUES ($1, $2, $3, $4, $5)`,
       [codigo, hito.nombre, hito.parroquia, hito.municipio, hito.estado],
-    );
-  }
-}
-
-async function reemplazarEquipamiento(
-  tx: Queryable,
-  codigo: string,
-  equipamiento: string[],
-): Promise<void> {
-  await tx.query("DELETE FROM parada_equipamiento WHERE codigo_oficial = $1", [codigo]);
-  for (const item of equipamiento) {
-    await tx.query(
-      "INSERT INTO parada_equipamiento (codigo_oficial, equipamiento) VALUES ($1, $2)",
-      [codigo, item],
     );
   }
 }

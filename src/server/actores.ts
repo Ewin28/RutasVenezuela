@@ -18,6 +18,7 @@ import {
 } from "@/server/validation";
 
 export type VisitanteDto = {
+  tipoDocumento: "CEDULA" | "PASAPORTE";
   id: string;
   nroDocumento: string;
   nombres: string;
@@ -108,6 +109,8 @@ export type ActorDto =
   | UsuarioDto;
 
 type FilaVisitante = {
+  documento_ref: string;
+  tipo_documento: VisitanteDto["tipoDocumento"];
   nro_documento: string;
   nombres: string;
   apellidos: string;
@@ -167,15 +170,15 @@ type FilaUsuario = {
 };
 
 const CONSULTA_VISITANTES = `
-  SELECT v.nro_documento, v.nombres, v.apellidos, v.pais_origen,
+  SELECT v.documento_ref, v.tipo_documento, v.nro_documento, v.nombres, v.apellidos, v.pais_origen,
          v.idioma_nativo, v.telefono_emergencia, v.grupo_sanguineo,
          COALESCE((
            SELECT json_agg(a.necesidad ORDER BY a.necesidad)
              FROM visitante_accesibilidad a
-            WHERE a.nro_documento = v.nro_documento
+            WHERE a.nro_documento = v.documento_ref
          ), '[]'::json) AS accesibilidad
     FROM visitante v
-   ORDER BY v.nro_documento
+   ORDER BY v.documento_ref
 `;
 
 const CONSULTA_GUIAS = `
@@ -228,14 +231,15 @@ const CONSULTA_USUARIOS = `
     FROM usuario u
     LEFT JOIN comercio c ON c.rif = u.rif_comercio
     LEFT JOIN guia g ON g.id_guia = u.id_guia
-    LEFT JOIN visitante v ON v.nro_documento = u.nro_documento
+    LEFT JOIN visitante v ON v.documento_ref = u.nro_documento
     LEFT JOIN institucion i ON i.rif = u.rif_institucion
    ORDER BY u.id_usuario
 `;
 
 function mapVisitante(fila: FilaVisitante): VisitanteDto {
   return {
-    id: fila.nro_documento,
+    id: fila.documento_ref,
+    tipoDocumento: fila.tipo_documento,
     nroDocumento: fila.nro_documento,
     nombres: fila.nombres,
     apellidos: fila.apellidos,
@@ -353,8 +357,8 @@ export async function listarActores(executor: Queryable = db): Promise<ActoresDt
         etiqueta: `${guia.idGuia} — ${guia.acreditacion}`,
       })),
       visitantes: listaVisitantes.map((visitante) => ({
-        id: visitante.nroDocumento,
-        etiqueta: `${visitante.nroDocumento} — ${visitante.nombres} ${visitante.apellidos}`,
+        id: visitante.id,
+        etiqueta: `${visitante.id} — ${visitante.nombres} ${visitante.apellidos}`,
       })),
       instituciones: listaInstituciones.map((institucion) => ({
         id: institucion.rif,
@@ -410,6 +414,7 @@ function listaOpcional(
 }
 
 export type DatosVisitante = {
+  tipoDocumento: VisitanteDto["tipoDocumento"];
   nroDocumento: string;
   nombres: string;
   apellidos: string;
@@ -422,8 +427,17 @@ export type DatosVisitante = {
 
 function parsearVisitante(input: unknown): DatosVisitante {
   const body = leerObjeto(input);
+  const documento = texto(body, "nroDocumento", 32);
+  const conTipo = body.tipoDocumento !== undefined;
+  const tipoDocumento = conTipo
+    ? requiredEnum(body.tipoDocumento, "tipoDocumento", ["CEDULA", "PASAPORTE"] as const)
+    : /^P-/i.test(documento) ? "PASAPORTE" : "CEDULA";
+  const nroDocumento = requiredString(
+    !conTipo && tipoDocumento === "PASAPORTE" ? documento.slice(2) : documento, "nroDocumento", 30,
+  );
   return {
-    nroDocumento: texto(body, "nroDocumento", 30),
+    tipoDocumento,
+    nroDocumento,
     nombres: texto(body, "nombres", 80),
     apellidos: texto(body, "apellidos", 80),
     paisOrigen: texto(body, "paisOrigen", 60),
@@ -567,7 +581,7 @@ function parsearUsuario(input: unknown, creando: boolean): DatosUsuario {
       datos.idGuia = texto(body, "idGuia", 20);
       break;
     case "VISITANTE":
-      datos.nroDocumento = texto(body, "nroDocumento", 30);
+      datos.nroDocumento = texto(body, "nroDocumento", 32);
       break;
     case "INSTITUCION":
       datos.rifInstitucion = texto(body, "rifInstitucion", 20);
@@ -603,7 +617,7 @@ async function reemplazarHijos(
 
 async function leerVisitante(tx: Queryable, clave: string): Promise<VisitanteDto> {
   const filas = await tx.query<FilaVisitante>(
-    CONSULTA_VISITANTES.replace("ORDER BY v.nro_documento", "WHERE v.nro_documento = $1"),
+    CONSULTA_VISITANTES.replace("ORDER BY v.documento_ref", "WHERE v.documento_ref = $1"),
     [clave],
   );
   const fila = filas.rows[0];
@@ -666,11 +680,12 @@ async function leerUsuario(tx: Queryable, clave: string): Promise<UsuarioDto> {
 
 async function crearVisitanteEnTx(tx: Queryable, input: unknown): Promise<VisitanteDto> {
   const datos = parsearVisitante(input);
-  await tx.query(
+  const { rows: [fila] } = await tx.query<{ documento_ref: string }>(
     `INSERT INTO visitante
        (nro_documento, nombres, apellidos, pais_origen, idioma_nativo,
-        telefono_emergencia, grupo_sanguineo)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        telefono_emergencia, grupo_sanguineo, tipo_documento)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+     RETURNING documento_ref`,
     [
       datos.nroDocumento,
       datos.nombres,
@@ -679,6 +694,7 @@ async function crearVisitanteEnTx(tx: Queryable, input: unknown): Promise<Visita
       datos.idiomaNativo,
       datos.telefonoEmergencia,
       datos.grupoSanguineo,
+      datos.tipoDocumento,
     ],
   );
   await reemplazarHijos(
@@ -686,10 +702,10 @@ async function crearVisitanteEnTx(tx: Queryable, input: unknown): Promise<Visita
     "visitante_accesibilidad",
     "nro_documento",
     "necesidad",
-    datos.nroDocumento,
+    fila.documento_ref,
     datos.accesibilidad ?? [],
   );
-  return leerVisitante(tx, datos.nroDocumento);
+  return leerVisitante(tx, fila.documento_ref);
 }
 
 async function actualizarVisitanteEnTx(
@@ -698,12 +714,12 @@ async function actualizarVisitanteEnTx(
   input: unknown,
 ): Promise<VisitanteDto | null> {
   const datos = parsearVisitante(input);
-  const resultado = await tx.query(
+  const resultado = await tx.query<{ documento_ref: string }>(
     `UPDATE visitante
         SET nro_documento = $1, nombres = $2, apellidos = $3, pais_origen = $4,
-            idioma_nativo = $5, telefono_emergencia = $6, grupo_sanguineo = $7
-      WHERE nro_documento = $8
-      RETURNING nro_documento`,
+            idioma_nativo = $5, telefono_emergencia = $6, grupo_sanguineo = $7, tipo_documento = $8
+      WHERE documento_ref = $9
+      RETURNING documento_ref`,
     [
       datos.nroDocumento,
       datos.nombres,
@@ -712,6 +728,7 @@ async function actualizarVisitanteEnTx(
       datos.idiomaNativo,
       datos.telefonoEmergencia,
       datos.grupoSanguineo,
+      datos.tipoDocumento,
       clave,
     ],
   );
@@ -722,11 +739,11 @@ async function actualizarVisitanteEnTx(
       "visitante_accesibilidad",
       "nro_documento",
       "necesidad",
-      datos.nroDocumento,
+      resultado.rows[0].documento_ref,
       datos.accesibilidad,
     );
   }
-  return leerVisitante(tx, datos.nroDocumento);
+  return leerVisitante(tx, resultado.rows[0].documento_ref);
 }
 
 async function crearGuiaEnTx(tx: Queryable, input: unknown): Promise<GuiaDto> {
@@ -1067,8 +1084,8 @@ async function buscarEnTx(
     case "visitantes": {
       const filas = await tx.query<FilaVisitante>(
         CONSULTA_VISITANTES.replace(
-          "ORDER BY v.nro_documento",
-          "WHERE v.nro_documento = $1",
+          "ORDER BY v.documento_ref",
+          "WHERE v.documento_ref = $1",
         ),
         [clave],
       );
@@ -1149,7 +1166,7 @@ async function eliminarEnTx(
   clave: string,
 ): Promise<boolean> {
   const sentencias: Record<Recurso, string> = {
-    visitantes: "DELETE FROM visitante WHERE nro_documento = $1 RETURNING nro_documento",
+    visitantes: "DELETE FROM visitante WHERE documento_ref = $1 RETURNING documento_ref",
     guias: "DELETE FROM guia WHERE id_guia = $1 RETURNING id_guia",
     comercios: "DELETE FROM comercio WHERE rif = $1 RETURNING rif",
     instituciones: "DELETE FROM institucion WHERE rif = $1 RETURNING rif",

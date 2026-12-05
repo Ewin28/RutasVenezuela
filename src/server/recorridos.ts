@@ -8,7 +8,7 @@ import { requiredEnum, requiredNumberInRange, requiredString, ValidationError } 
 const fechaSql = 'YYYY-MM-DD"T"HH24:MI:SS';
 
 export async function listarRecorridosGuiados(documento: unknown) {
-  const visitante = requiredString(documento, "visitante", 30);
+  const visitante = requiredString(documento, "visitante", 32);
   const { rows } = await db.query<RecorridoGuiado>(`
     SELECT r.nro_documento AS visitante,
       concat_ws(' · ',r.nombre_ruta,r.municipio_ruta,r.estado_ruta) AS ruta,
@@ -25,7 +25,7 @@ export async function listarRecorridosGuiados(documento: unknown) {
 
 export async function actualizarRecorridoGuiado(body: Record<string, unknown>) {
   const accion = requiredEnum(body.accion, "accion", ["iniciar", "marcar", "cerrar"] as const);
-  const visitante = requiredString(body.visitante, "visitante", 30);
+  const visitante = requiredString(body.visitante, "visitante", 32);
   if (accion === "iniciar") {
     const clave = claveRuta(requiredString(body.ruta, "ruta", 1800));
     const operador = requiredString(body.operador, "operador", 30);
@@ -61,7 +61,7 @@ export async function historialVisitante(token: unknown) {
   const { rows: [fila] } = await db.query<{ visitante: string; eventos: EventoVisitante[] }>(`
     WITH titular AS (
       SELECT c.nro_documento, concat_ws(' ',v.nombres,v.apellidos) AS visitante
-      FROM credencial c JOIN visitante v USING (nro_documento)
+      FROM credencial c JOIN visitante v ON v.documento_ref = c.nro_documento
       WHERE c.codigo = $1 AND c.id_emision = $2 AND c.estado <> 'Cancelado'
     ), eventos AS (
       SELECT concat('visita-', json_build_array(v.nombre_hito,v.nombre_parroquia,v.nombre_municipio,

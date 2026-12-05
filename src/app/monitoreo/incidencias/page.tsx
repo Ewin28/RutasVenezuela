@@ -28,14 +28,15 @@ function estadoVisible(i: Incidencia) {
 }
 
 export default function IncidenciasPage() {
+  const [filtroEstado, setFiltroEstado] = useState("");
+  const [filtroSeveridad, setFiltroSeveridad] = useState("");
+
   const { filas, catalogo, cargando, bloqueado, error, aviso, cargar, ejecutar, actualizar, quitar } =
-    useSeguimiento<Incidencia>(endpoint);
+    useSeguimiento<Incidencia>(`${endpoint}?${new URLSearchParams({ estado: filtroEstado, severidad: filtroSeveridad })}`);
   const form = useForm(vacia);
   const acto = useForm(actoVacio);
   const [edicion, setEdicion] = useState<number | null>(null);
   const [ficha, setFicha] = useState<Incidencia | null>(null);
-  const [filtroEstado, setFiltroEstado] = useState("");
-  const [filtroSeveridad, setFiltroSeveridad] = useState("");
   const objetivos = (form.values.clase === "Hito" ? catalogo?.hitos : catalogo?.vias) ?? [];
 
   function mostrar(i: Incidencia) {
@@ -122,7 +123,7 @@ export default function IncidenciasPage() {
                     <SelectorCatalogo id="inc-objetivo" required opciones={objetivos} value={form.values.objetivo}
                       onChange={(e) => form.set("objetivo", e.target.value)} />
                   </Field>
-                  <Field label="Severidad" htmlFor="inc-severidad">
+                  <Field label="Severidad · M33" htmlFor="inc-severidad">
                     <SelectInput id="inc-severidad" value={form.values.severidad}
                       onChange={(e) => form.set("severidad", e.target.value as IncidenciaDatos["severidad"])}>
                       {SEVERIDADES.map((s) => <option key={s}>{s}</option>)}
@@ -151,11 +152,10 @@ export default function IncidenciasPage() {
           </Panel>
 
           <Panel label="Listado">
-            <DataTable rows={filas.filter((i) => (!filtroEstado || estadoVisible(i) === filtroEstado) &&
-              (!filtroSeveridad || i.severidad === filtroSeveridad))} rowKey={(i) => String(i.id)} columns={columnas} pageSize={5}
+            <DataTable rows={filas} rowKey={(i) => String(i.id)} columns={columnas} pageSize={5}
               searchText={(i) => `#${i.id} ${i.elemento} ${i.narrativa} ${i.clase}`} searchPlaceholder="Buscar por reporte o elemento…"
               filters={<>
-                <SelectInput aria-label="Filtrar por estado" className="w-32" value={filtroEstado}
+                <SelectInput aria-label="Filtrar por estado · M33" className="w-32" value={filtroEstado}
                   onChange={(e) => setFiltroEstado(e.target.value)}>
                   <option value="">Todos los estados</option>
                   {[...ESTADOS_INCIDENCIA, "Fuera de plazo"].map((s) => <option key={s}>{s}</option>)}

@@ -591,15 +591,21 @@ CREATE TRIGGER trg_hito_cierre_valida_eventos
 -- ---------------------------------------------------------------------------
 
 CREATE TABLE visitante (
+  tipo_documento      text        NOT NULL DEFAULT 'CEDULA',
   nro_documento       varchar(30) NOT NULL,
+  documento_ref       varchar(32) GENERATED ALWAYS AS (
+    CASE WHEN tipo_documento = 'PASAPORTE' THEN 'P-' || nro_documento ELSE nro_documento END
+  ) STORED UNIQUE,
   nombres             varchar(80) NOT NULL,
   apellidos           varchar(80) NOT NULL,
   pais_origen         varchar(60) NOT NULL,
   idioma_nativo       varchar(40) NOT NULL,
   telefono_emergencia varchar(30) NOT NULL,
   grupo_sanguineo     varchar(3)  NOT NULL,
-  CONSTRAINT pk_visitante PRIMARY KEY (nro_documento),
-  CONSTRAINT ck_visitante_documento CHECK (btrim(nro_documento) <> ''),
+  CONSTRAINT pk_visitante PRIMARY KEY (tipo_documento, nro_documento),
+  CONSTRAINT ck_visitante_tipo_documento CHECK (tipo_documento IN ('CEDULA', 'PASAPORTE')),
+  CONSTRAINT ck_visitante_documento CHECK (btrim(nro_documento) <> '' AND nro_documento = btrim(nro_documento)
+     AND (tipo_documento <> 'CEDULA' OR upper(left(nro_documento, 2)) <> 'P-')),
   CONSTRAINT ck_visitante_nombres CHECK (btrim(nombres) <> '' AND btrim(apellidos) <> ''),
   -- M46 / R46: grupo sanguíneo dentro del dominio.
   CONSTRAINT ck_visitante_grupo_sanguineo CHECK (
@@ -608,11 +614,11 @@ CREATE TABLE visitante (
 );
 
 CREATE TABLE visitante_accesibilidad (
-  nro_documento varchar(30) NOT NULL,
+  nro_documento varchar(32) NOT NULL,
   necesidad     varchar(60) NOT NULL,
   CONSTRAINT pk_visitante_accesibilidad PRIMARY KEY (nro_documento, necesidad),
   CONSTRAINT fk_visitante_accesibilidad_visitante
-    FOREIGN KEY (nro_documento) REFERENCES visitante (nro_documento)
+    FOREIGN KEY (nro_documento) REFERENCES visitante (documento_ref)
     ON UPDATE CASCADE ON DELETE CASCADE,
   CONSTRAINT ck_visitante_accesibilidad_necesidad CHECK (btrim(necesidad) <> '')
 );
@@ -710,7 +716,7 @@ CREATE TABLE usuario (
   tipo            varchar(20)  NOT NULL,
   rif_comercio    varchar(20),
   id_guia         varchar(20),
-  nro_documento   varchar(30),
+  nro_documento   varchar(32),
   rif_institucion varchar(20),
   CONSTRAINT pk_usuario PRIMARY KEY (id_usuario),
   CONSTRAINT fk_usuario_comercio
@@ -720,7 +726,7 @@ CREATE TABLE usuario (
     FOREIGN KEY (id_guia) REFERENCES guia (id_guia)
     ON UPDATE CASCADE ON DELETE RESTRICT,
   CONSTRAINT fk_usuario_visitante
-    FOREIGN KEY (nro_documento) REFERENCES visitante (nro_documento)
+    FOREIGN KEY (nro_documento) REFERENCES visitante (documento_ref)
     ON UPDATE CASCADE ON DELETE RESTRICT,
   CONSTRAINT fk_usuario_institucion
     FOREIGN KEY (rif_institucion) REFERENCES institucion (rif)
@@ -769,7 +775,7 @@ CREATE TABLE ruta (
   mejor_horario_inicio time NOT NULL CHECK (mejor_horario_inicio < TIME '24:00'),
   -- M13: los niveles de dificultad son baja, media y alta.
   nivel_dificultad text NOT NULL CHECK (nivel_dificultad IN ('Baja', 'Media', 'Alta')),
-  nro_documento varchar(30) REFERENCES visitante ON UPDATE CASCADE ON DELETE RESTRICT,
+  nro_documento varchar(32) REFERENCES visitante (documento_ref) ON UPDATE CASCADE ON DELETE RESTRICT,
   PRIMARY KEY (nombre_ruta, municipio_ruta, estado_ruta),
   FOREIGN KEY (municipio_ruta, estado_ruta) REFERENCES municipio
     ON UPDATE CASCADE ON DELETE RESTRICT,
@@ -1066,9 +1072,9 @@ CREATE TABLE experiencia (
   fecha_activacion date NOT NULL,
   fecha_vencimiento date NOT NULL,
   descripcion text NOT NULL CHECK (btrim(descripcion) <> ''),
-  precio_total numeric(12, 2) NOT NULL CHECK (precio_total >= 0),
-  cupo_max integer NOT NULL CHECK (cupo_max >= 1),
-  porcentaje_descuento numeric(5, 2) NOT NULL CHECK (porcentaje_descuento BETWEEN 0 AND 100),
+  precio_total numeric(12, 2) NOT NULL CONSTRAINT m24_experiencia_precio CHECK (precio_total >= 0),
+  cupo_max integer NOT NULL CONSTRAINT m23_experiencia_cupo_minimo CHECK (cupo_max >= 1),
+  porcentaje_descuento numeric(5, 2) NOT NULL CONSTRAINT m24_experiencia_descuento CHECK (porcentaje_descuento BETWEEN 0 AND 100),
   codigo_promocional varchar(30) CHECK (codigo_promocional ~ '^[A-Z0-9]+(-[A-Z0-9]+)*$'),
   rif_comercio varchar(20) NOT NULL REFERENCES comercio ON UPDATE CASCADE ON DELETE RESTRICT,
   id_guia varchar(20) NOT NULL,
@@ -1099,10 +1105,10 @@ CREATE TABLE experiencia_incluye_hito (
 CREATE TABLE credencial (
   codigo varchar(40) PRIMARY KEY CHECK (codigo ~ '^[A-Z0-9]+(-[A-Z0-9]+)*$'),
   fecha_hora_visita timestamp(0) NOT NULL CHECK (isfinite(fecha_hora_visita)),
-  monto numeric(12, 2) NOT NULL CHECK (monto >= 0),
-  cantidad_beneficiarios integer NOT NULL CHECK (cantidad_beneficiarios >= 1),
-  estado text NOT NULL DEFAULT 'Emitido' CHECK (estado IN ('Emitido', 'Canjeado', 'Cancelado', 'Vencido')),
-  nro_documento varchar(30) NOT NULL REFERENCES visitante ON UPDATE CASCADE ON DELETE RESTRICT,
+  monto numeric(12, 2) NOT NULL CONSTRAINT m29_credencial_monto CHECK (monto >= 0),
+  cantidad_beneficiarios integer NOT NULL CONSTRAINT m29_credencial_beneficiarios CHECK (cantidad_beneficiarios >= 1),
+  estado text NOT NULL DEFAULT 'Emitido' CONSTRAINT m28_credencial_estado CHECK (estado IN ('Emitido', 'Canjeado', 'Cancelado', 'Vencido')),
+  nro_documento varchar(32) NOT NULL REFERENCES visitante (documento_ref) ON UPDATE CASCADE ON DELETE RESTRICT,
   nombre_hito varchar(80) NOT NULL,
   nombre_parroquia varchar(60) NOT NULL,
   nombre_municipio varchar(60) NOT NULL,
@@ -1314,8 +1320,8 @@ CREATE TABLE incidencia (
   FOREIGN KEY (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado) REFERENCES hito MATCH FULL ON UPDATE CASCADE ON DELETE RESTRICT,
   CONSTRAINT ck_incidencia_objetivo CHECK ((nombre_hito IS NULL) <> (codigo_via IS NULL)),
   narrativa text NOT NULL CHECK (btrim(narrativa) <> ''),
-  severidad text NOT NULL CHECK (severidad IN ('Bajo','Medio','Crítico')),
-  estado text NOT NULL CHECK (estado IN ('Preliminar','Activa','Resuelta')),
+  severidad text NOT NULL CONSTRAINT m33_incidencia_severidad CHECK (severidad IN ('Bajo','Medio','Crítico')),
+  estado text NOT NULL CONSTRAINT m33_incidencia_estado CHECK (estado IN ('Preliminar','Activa','Resuelta')),
   fecha_hora_deteccion timestamp NOT NULL CHECK (isfinite(fecha_hora_deteccion)),
   fecha_estimada_resolucion timestamp NOT NULL CHECK (isfinite(fecha_estimada_resolucion)),
   fecha_prorroga timestamp CHECK (isfinite(fecha_prorroga)),
@@ -1459,7 +1465,7 @@ END;
 $$;
 
 CREATE TABLE recorrido (
-  nro_documento varchar(30) REFERENCES visitante ON UPDATE CASCADE ON DELETE RESTRICT,
+  nro_documento varchar(32) REFERENCES visitante (documento_ref) ON UPDATE CASCADE ON DELETE RESTRICT,
   fecha_hora timestamp(0) CHECK (isfinite(fecha_hora)),
   nombre_ruta varchar(80) NOT NULL, municipio_ruta varchar(60) NOT NULL, estado_ruta varchar(60) NOT NULL,
   fecha_completado timestamp CHECK (isfinite(fecha_completado) AND fecha_completado > fecha_hora),
@@ -1467,7 +1473,7 @@ CREATE TABLE recorrido (
   FOREIGN KEY (nombre_ruta, municipio_ruta, estado_ruta) REFERENCES ruta ON UPDATE CASCADE ON DELETE RESTRICT
 );
 CREATE TABLE visita (
-  nro_documento varchar(30) REFERENCES visitante ON UPDATE CASCADE ON DELETE RESTRICT,
+  nro_documento varchar(32) REFERENCES visitante (documento_ref) ON UPDATE CASCADE ON DELETE RESTRICT,
   nombre_hito varchar(80), nombre_parroquia varchar(60), nombre_municipio varchar(60), nombre_estado varchar(60),
   fecha_hora timestamp(0) CHECK (isfinite(fecha_hora)),
   PRIMARY KEY (nro_documento, nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado, fecha_hora),
@@ -1476,17 +1482,17 @@ CREATE TABLE visita (
 
 CREATE TABLE evaluacion (
   codigo integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  nro_documento varchar(30) NOT NULL REFERENCES visitante ON UPDATE CASCADE ON DELETE RESTRICT,
+  nro_documento varchar(32) NOT NULL REFERENCES visitante (documento_ref) ON UPDATE CASCADE ON DELETE RESTRICT,
   nombre_hito varchar(80), nombre_parroquia varchar(60), nombre_municipio varchar(60), nombre_estado varchar(60),
   nombre_ruta varchar(80), municipio_ruta varchar(60), estado_ruta varchar(60),
   FOREIGN KEY (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado) REFERENCES hito MATCH FULL ON UPDATE CASCADE ON DELETE RESTRICT,
   FOREIGN KEY (nombre_ruta, municipio_ruta, estado_ruta) REFERENCES ruta MATCH FULL ON UPDATE CASCADE ON DELETE RESTRICT,
   CONSTRAINT ck_evaluacion_objetivo CHECK ((nombre_hito IS NULL) <> (nombre_ruta IS NULL)),
-  calificacion smallint NOT NULL CHECK (calificacion BETWEEN 1 AND 5),
-  indice_seguridad smallint NOT NULL CHECK (indice_seguridad BETWEEN 1 AND 5),
+  calificacion smallint NOT NULL CONSTRAINT m42_evaluacion_calificacion CHECK (calificacion BETWEEN 1 AND 5),
+  indice_seguridad smallint NOT NULL CONSTRAINT m42_evaluacion_seguridad CHECK (indice_seguridad BETWEEN 1 AND 5),
   fecha_emision timestamp NOT NULL DEFAULT (CURRENT_TIMESTAMP AT TIME ZONE 'America/Caracas') CHECK (isfinite(fecha_emision)),
   opinion text NOT NULL CHECK (btrim(opinion) <> ''),
-  verificado boolean NOT NULL DEFAULT true CHECK (verificado)
+  verificado boolean NOT NULL DEFAULT true CONSTRAINT m45_evaluacion_verificada CHECK (verificado)
 );
 CREATE INDEX ix_evaluacion_hito ON evaluacion (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado);
 CREATE INDEX ix_recorrido_ruta ON recorrido (nombre_ruta, municipio_ruta, estado_ruta);
@@ -2028,7 +2034,7 @@ CREATE UNIQUE INDEX uq_recorrido_guiado_abierto
   WHERE minutos_verificacion IS NOT NULL AND fecha_completado IS NULL;
 
 CREATE TABLE recorrido_hito (
-  nro_documento varchar(30),
+  nro_documento varchar(32),
   inicio timestamp(0),
   orden integer CHECK (orden > 0),
   nombre_hito varchar(80) NOT NULL,

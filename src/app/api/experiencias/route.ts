@@ -3,9 +3,9 @@ import { listarExperiencias, guardarExperiencia } from "@/server/comercial";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    return json({ data: await listarExperiencias() });
+    return json({ data: await listarExperiencias(new URL(request.url).searchParams) });
   } catch (error) {
     return handleError(error);
   }

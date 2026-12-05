@@ -676,6 +676,14 @@ try {
       (await call("/api/movilidad/paradas/P-900")).status === 404,
     );
 
+    assert(
+      "Equipamiento: al quitar el techo solo queda lo que se envió",
+      paradaEditada.body?.data?.equipamiento?.length === 1 &&
+        !paradaEditada.body?.data?.equipamiento?.includes("techo") &&
+        (await db.query(
+          "SELECT equipamiento FROM parada_equipamiento WHERE codigo_oficial = 'P-901'",
+        )).rows.every((fila) => fila.equipamiento === "vigilancia"),
+    );
     const viaConParadas = await send("/api/movilidad/vias/V-900", "DELETE");
     assert(
       "DELETE vía con paradas: 400 explicado",
@@ -749,6 +757,18 @@ try {
         visitanteCreado.body?.data?.accesibilidad?.length === 2,
       JSON.stringify(visitanteCreado),
     );
+    const pasaporteMismoNumero = await send("/api/actores/visitantes", "POST", {
+      nroDocumento: "V-90000001", tipoDocumento: "PASAPORTE",
+      nombres: "Prueba", apellidos: "Pasaporte", paisOrigen: "Venezuela",
+      idiomaNativo: "español", telefonoEmergencia: "+58 412-0000000", grupoSanguineo: "O+",
+    });
+    assert("Visitante: dos tipos de documento admiten el mismo número",
+      pasaporteMismoNumero.status === 201 && visitanteCreado.body?.data?.tipoDocumento === "CEDULA" &&
+      pasaporteMismoNumero.body?.data?.tipoDocumento === "PASAPORTE" &&
+      pasaporteMismoNumero.body?.data?.nroDocumento === visitanteCreado.body?.data?.nroDocumento &&
+      pasaporteMismoNumero.body?.data?.id !== visitanteCreado.body?.data?.id,
+      JSON.stringify(pasaporteMismoNumero));
+    await send("/api/actores/visitantes/P-V-90000001", "DELETE");
     const visitanteDuplicado = await send("/api/actores/visitantes", "POST", {
       nroDocumento: "V-90000001",
       nombres: "Otra",
@@ -1381,6 +1401,12 @@ try {
           codigo: "CR-INTEGRACION-01", visitante: "V-12345678", hito: oferta.hitos[0], experiencia: id,
           visita: opciones.hoy + "T10:00", monto: 200, beneficiarios: 1,
         };
+        const excedeCupo = await send("/api/credenciales", "POST", {
+          ...pase, codigo: "CR-INTEGRACION-CUPO", beneficiarios: oferta.cupo + 1,
+        });
+        assert("Experiencia: una credencial no puede superar cupo_max",
+          excedeCupo.status === 400 &&
+          excedeCupo.body?.error?.constraint === "ck_credencial_experiencia_cupo_vigencia");
         const incompatible = await send("/api/credenciales", "POST", {
           ...pase, codigo: "CR-INTEGRACION-MAL", hito: rutaOferta.hitos.find((clave) => clave.includes("Panteón")),
         });
@@ -1693,6 +1719,24 @@ try {
     assert("VA-01: rechaza un estado operativo desconocido",
       busquedaEstadoInvalido.status === 400 && busquedaEstadoInvalido.body?.error?.field === "estado",
       JSON.stringify(busquedaEstadoInvalido));
+
+    // Los filtros se aplican en PostgreSQL antes de entregar cada listado.
+    const filtroCredenciales = await call("/api/credenciales?estado=Vencido");
+    assert("Credenciales: el listado filtra por estado efectivo en el servidor",
+      filtroCredenciales.status === 200 && filtroCredenciales.body?.data?.length > 0 &&
+      filtroCredenciales.body.data.every((fila) => fila.estado === "Vencido"));
+    const filtroExperiencias = await call("/api/experiencias?vigente=true");
+    assert("Experiencias: el listado filtra las promociones vigentes en el servidor",
+      filtroExperiencias.status === 200 && filtroExperiencias.body?.data?.length > 0 &&
+      filtroExperiencias.body.data.every((fila) => fila.vigente));
+    const filtroIncidencias = await call("/api/incidencias?estado=Resuelta");
+    assert("Incidencias: el listado filtra estados en el servidor",
+      filtroIncidencias.status === 200 && filtroIncidencias.body?.data?.length > 0 &&
+      filtroIncidencias.body.data.every((fila) => fila.estado === "Resuelta"));
+    const filtroEvaluaciones = await call("/api/evaluaciones?clase=Ruta");
+    assert("Evaluaciones: el listado filtra los objetivos en el servidor",
+      filtroEvaluaciones.status === 200 && filtroEvaluaciones.body?.data?.length > 0 &&
+      filtroEvaluaciones.body.data.every((fila) => fila.clase === "Ruta"));
 
     // --- VA-04: recorrido guiado e historial --------------------------------
     const guiados = "/api/recorridos/guiados";

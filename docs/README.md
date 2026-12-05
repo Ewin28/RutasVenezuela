@@ -8,6 +8,16 @@ UCAB. Son la fuente de verdad para el modelo de datos, los requisitos y las inte
 | [RutasVenezuela_Proyecto_Entrega1_v10.pdf](RutasVenezuela_Proyecto_Entrega1_v10.pdf) | Planificación, requisitos y diseño conceptual: alcance operativo, mockups, cronograma y trazabilidad. |
 | [RutasVenezuela_Restricciones_ERE_y_Modelo_Relacionalv7.pdf](RutasVenezuela_Restricciones_ERE_y_Modelo_Relacionalv7.pdf) | Catálogo R01–R46 de restricciones explícitas, traducción al modelo relacional (T01–T19, M01–M46) y claves foráneas justificadas. |
 
+## Modelo ER corregido para la defensa
+
+- [PDF para la defensa](RutasVenezuela-ER-corregido.pdf)
+- [Diagrama editable](RutasVenezuela-ER-corregido.drawio)
+
+El diagrama se generó del esquema de PostgreSQL 17.12. Contiene 38 tablas y 58 claves
+foráneas repartidas en seis módulos. La clave de Visitante usa tipo y número. Vía
+conserva un identificador interno, Experiencia limita los beneficiarios por credencial
+y el equipamiento de Parada se registra como una relación multivaluada.
+
 ## Qué define cada documento
 
 ### Entrega 1 — requisitos y diseño

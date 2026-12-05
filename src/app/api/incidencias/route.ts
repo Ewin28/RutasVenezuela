@@ -3,9 +3,9 @@ import { listarIncidencias, crearIncidencia } from "@/server/seguimiento";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    return json({ data: await listarIncidencias() });
+    return json({ data: await listarIncidencias(new URL(request.url).searchParams) });
   } catch (error) {
     return handleError(error);
   }

@@ -28,13 +28,14 @@ function fechaVisible(valor: string) {
 }
 
 export default function EvaluacionesPage() {
+  const [tipo, setTipo] = useState("");
+
   const { filas, actividad, setActividad, catalogo, cargando, bloqueado, error, aviso, cargar, ejecutar, actualizar, quitar } =
-    useSeguimiento<Evaluacion>(endpoint, true);
+    useSeguimiento<Evaluacion>(`${endpoint}?${new URLSearchParams({ clase: tipo })}`, true);
   const form = useForm(vacia);
   const registro = useForm(actividadVacia);
   const [edicion, setEdicion] = useState<number | null>(null);
   const [ficha, setFicha] = useState<Evaluacion | null>(null);
-  const [tipo, setTipo] = useState("");
 
   function limpiar() {
     form.reset();
@@ -138,11 +139,11 @@ export default function EvaluacionesPage() {
                       onChange={(e) => form.set("objetivo", e.target.value)} />
                   </Field>
                 </>}
-                <Field label="Calificación">
-                  <StarRating label="Calificación" value={form.values.calificacion} onChange={(n) => form.set("calificacion", n)} />
+                <Field label="Calificación · M42">
+                  <StarRating label="Calificación · M42" value={form.values.calificacion} onChange={(n) => form.set("calificacion", n)} />
                 </Field>
-                <Field label="Seguridad percibida">
-                  <StarRating label="Seguridad percibida" value={form.values.seguridad} onChange={(n) => form.set("seguridad", n)} />
+                <Field label="Seguridad percibida · M42">
+                  <StarRating label="Seguridad percibida · M42" value={form.values.seguridad} onChange={(n) => form.set("seguridad", n)} />
                 </Field>
                 <Field label="Opinión" htmlFor="ev-opinion">
                   <TextArea id="ev-opinion" required maxLength={4000} value={form.values.opinion}
@@ -157,7 +158,7 @@ export default function EvaluacionesPage() {
             </form>
           </Panel>
           <Panel label="Listado">
-            <DataTable rows={filas.filter((e) => !tipo || e.clase === tipo)} rowKey={(e) => String(e.id)} columns={columnas} pageSize={5}
+            <DataTable rows={filas} rowKey={(e) => String(e.id)} columns={columnas} pageSize={5}
               searchText={(e) => `#${e.id} ${e.nombreVisitante} ${e.elemento} ${e.opinion}`}
               searchPlaceholder="Buscar por visitante o lugar…"
               filters={<SelectInput aria-label="Filtrar por tipo" className="w-32" value={tipo} onChange={(e) => setTipo(e.target.value)}>
@@ -171,7 +172,7 @@ export default function EvaluacionesPage() {
                   { label: "Fecha", value: fechaVisible(ficha.emitida) },
                   { label: "Calificación", value: `${ficha.calificacion}/5` },
                   { label: "Seguridad", value: `${ficha.seguridad}/5` },
-                  { label: "Actividad", value: <Chip tone="success">Verificada</Chip> },
+                  { label: "Actividad · M45", value: <Chip tone="success">Verificada</Chip> },
                 ]} />
                 <Button className="mt-3" variant="secondary" onClick={() => setFicha(null)}>Cerrar ficha</Button>
               </Panel>

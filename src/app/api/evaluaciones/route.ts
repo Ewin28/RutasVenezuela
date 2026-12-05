@@ -3,9 +3,9 @@ import { listarEvaluaciones, crearEvaluacion } from "@/server/seguimiento";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    return json({ data: await listarEvaluaciones() });
+    return json({ data: await listarEvaluaciones(new URL(request.url).searchParams) });
   } catch (error) {
     return handleError(error);
   }

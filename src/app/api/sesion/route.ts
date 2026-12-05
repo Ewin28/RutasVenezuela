@@ -26,7 +26,7 @@ const SQL_LOGIN = `
            WHEN 'GUIA'        THEN 'Guía ' || g.id_guia
          END AS nombre
     FROM usuario u
-    LEFT JOIN visitante v   ON v.nro_documento = u.nro_documento
+    LEFT JOIN visitante v   ON v.documento_ref = u.nro_documento
     LEFT JOIN comercio c    ON c.rif = u.rif_comercio
     LEFT JOIN institucion i ON i.rif = u.rif_institucion
     LEFT JOIN guia g        ON g.id_guia = u.id_guia

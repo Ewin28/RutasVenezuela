@@ -167,12 +167,12 @@ INSERT INTO parada_cercana_hito (codigo_oficial, nombre_hito, nombre_parroquia,
   ('P-004', 'Panteón Nacional', 'Altagracia', 'Libertador', 'Distrito Capital');
 
 -- Actores: visitantes, guías, comercios, instituciones, validadores y cuentas.
-INSERT INTO visitante (nro_documento, nombres, apellidos, pais_origen, idioma_nativo,
+INSERT INTO visitante (tipo_documento, nro_documento, nombres, apellidos, pais_origen, idioma_nativo,
                        telefono_emergencia, grupo_sanguineo) VALUES
-  ('V-12345678', 'María',  'Fernández', 'Venezuela',     'español', '+58 412-5550101', 'O+'),
-  ('V-23456789', 'Carlos', 'Rangel',    'Venezuela',     'español', '+58 414-5550202', 'A-'),
-  ('E-8451236',  'Lucía',  'Gómez',     'Colombia',      'español', '+57 310-5550303', 'AB+'),
-  ('P-9988776',  'John',   'Smith',     'Estados Unidos', 'inglés', '+1 305-5550404',  'B+');
+  ('CEDULA', 'V-12345678', 'María',  'Fernández', 'Venezuela',     'español', '+58 412-5550101', 'O+'),
+  ('CEDULA', 'V-23456789', 'Carlos', 'Rangel',    'Venezuela',     'español', '+58 414-5550202', 'A-'),
+  ('CEDULA', 'E-8451236',  'Lucía',  'Gómez',     'Colombia',      'español', '+57 310-5550303', 'AB+'),
+  ('PASAPORTE', '9988776', 'John',   'Smith',     'Estados Unidos', 'inglés', '+1 305-5550404',  'B+');
 
 INSERT INTO visitante_accesibilidad (nro_documento, necesidad) VALUES
   ('V-12345678', 'silla de ruedas'),

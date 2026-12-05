@@ -32,6 +32,21 @@ de `02_schema.sql` reproduce el reparto y los comentarios junto a cada restricci
 identificador se implementa. Las correcciones del ERE posteriores a la Primera Entrega están
 anotadas en los comentarios de `parada_equipamiento`, `punto_anclaje` y `via`.
 
+## Correcciones del ER para la defensa
+
+- **Visitante** se identifica por `(tipo_documento, nro_documento)`. La columna generada
+  `documento_ref` es una clave alternativa derivada del par que conserva la forma de
+  las referencias de la aplicación. Por ejemplo, un pasaporte con número `12345`
+  se referencia como `P-12345`. Las claves externas existentes de credenciales,
+  usuarios y recorridos apuntan a esa clave alternativa.
+- **Parada** registra cada equipamiento presente en `parada_equipamiento`. Los formularios
+  conservan las casillas de selección y el servidor traduce la selección a filas.
+- **Vía** conserva su código interno. **Experiencia** conserva `cupo_max` como límite
+  de beneficiarios por credencial.
+- **Punto de anclaje** es una entidad fuerte y su clave es el propio `codigo`; el hito queda
+  como clave foránea obligatoria. La corrección del ERE cuestionaba que fuera débil teniendo
+  código propio, así que se dejó fuerte.
+
 ## Alcance de esta iteración
 
 Tablas: `estado`, `municipio`, `parroquia`, `categoria`, `hito`, `hito_categoria`,

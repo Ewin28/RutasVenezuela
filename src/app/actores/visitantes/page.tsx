@@ -6,6 +6,17 @@ import { useActores } from "@/lib/useActores";
 
 const campos: Campo[] = [
   {
+    nombre: "tipoDocumento",
+    etiqueta: "Tipo de documento",
+    tipo: "select",
+    requerido: true,
+    inicial: "CEDULA",
+    opciones: () => [
+      { valor: "CEDULA", etiqueta: "Cédula" },
+      { valor: "PASAPORTE", etiqueta: "Pasaporte" },
+    ],
+  },
+  {
     nombre: "nroDocumento",
     etiqueta: "Nro. documento",
     tipo: "texto",
@@ -61,7 +72,7 @@ export default function VisitantesPage() {
     <CrudEntidad
       titulo="Actores: Visitantes"
       descripcion="Visitantes registrados con su documento, procedencia, contacto de emergencia y necesidades de accesibilidad. La tabla tiene paginado, búsqueda y orden por columnas."
-      pista="El documento identifica al visitante y no se puede repetir. Las necesidades de accesibilidad se separan con comas y se reemplazan completas en cada guardado."
+      pista="La combinación de tipo y número de documento identifica al visitante. Las necesidades de accesibilidad se separan con comas y se reemplazan completas en cada guardado."
       campos={campos}
       filas={actores.visitantes}
       cargando={actores.source === "loading"}
