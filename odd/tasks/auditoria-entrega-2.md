@@ -42,6 +42,8 @@ implementadas sin su identificador y hay que etiquetarlas.
 S8 — `tipo_documento` en visitante, corrección del ERE. Requiere coordinación con Axel porque
 cambia las firmas de los procedimientos de VA-04.
 
+S9 — Checklist del sábado 5: "Edición de evaluaciones. Confirmar la regla del emisor y el plazo, y alinear el código y el documento con lo acordado." Regla aplicada: solo el visitante que emitió la evaluación puede editarla y dentro de 7 días desde `fecha_emision`.
+
 ## Tasks
 
 | ID | Tarea | Specs | Responsable | Fecha | Estado |
@@ -53,7 +55,8 @@ cambia las firmas de los procedimientos de VA-04.
 | T5 | Filtros en el servidor de los módulos de Edwin | S5 | Edwin | 05/12 | hecho — `/api/movilidad` filtra vías por estado y tipo y paradas por modalidad, vía y estado; `/api/rutas` filtra por tipo, municipio y categoría; `api:check` 237/237 |
 | T6 | Volumen de datos de prueba | S6 | Edwin, Axel | 05/12 | parcial — se agregó un municipio y una parroquia en Miranda para cumplir T01/T02; falta ampliar el resto del volumen (tarea compartida con Axel) |
 | T7 | Autoría en los scripts y etiquetas de trazabilidad | S7 | Edwin | 05/12 | hecho — reparto de autoría en `02_schema.sql` y `db/README.md`, etiquetas M12 y M13 y notas de T01–T03; `db:check` 166/166 |
-| T8 | `tipo_documento` en visitante | S8 | Edwin, Axel | 05/12 | pendiente — requiere coordinación con Axel: cambia las firmas de los procedimientos de VA-04 y sus grants en `04_seguridad.sql` |
+| T8 | `tipo_documento` en visitante | S8 | Edwin, Axel | 05/12 | hecho por Axel — `tipo_documento` con clave `(tipo_documento, nro_documento)` y clave alternativa `documento_ref` para las referencias existentes |
+| T9 | Regla de edición de evaluaciones: emisor y plazo | S9 | Edwin | 05/12 | hecho — `editarEvaluacion` exige el documento del emisor y 7 días desde la emisión; el formulario muestra el visitante solo lectura al editar; `api:check` 246/246 |
 
 ## Log
 

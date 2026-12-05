@@ -177,8 +177,33 @@ export async function crearEvaluacion(body: Record<string, unknown>) {
   });
 }
 
+const PLAZO_EDICION_EVALUACION_DIAS = 7;
+
 export async function editarEvaluacion(id: number, body: Record<string, unknown>) {
   return withTransaction(async (tx) => {
+    const { rows: previas } = await tx.query<{
+      nro_documento: string;
+      fecha_emision: string | Date;
+    }>("SELECT nro_documento, fecha_emision FROM evaluacion WHERE codigo = $1 FOR UPDATE", [id]);
+    const previa = previas[0];
+    if (!previa) return null;
+
+    const visitante = requiredString(body.visitante, "visitante", 32);
+    if (visitante !== previa.nro_documento) {
+      throw new ValidationError(
+        "visitante",
+        "Solo el visitante que emitió la evaluación puede editarla.",
+      );
+    }
+    const emitida = new Date(previa.fecha_emision).getTime();
+    const limite = emitida + PLAZO_EDICION_EVALUACION_DIAS * 24 * 60 * 60 * 1000;
+    if (!Number.isFinite(emitida) || Date.now() > limite) {
+      throw new ValidationError(
+        "plazo",
+        `El plazo para editar la evaluación venció (${PLAZO_EDICION_EVALUACION_DIAS} días desde la emisión).`,
+      );
+    }
+
     const { rows } = await tx.query(`UPDATE evaluacion SET (calificacion,indice_seguridad,opinion) = ($2,$3,$4)
       WHERE codigo = $1 RETURNING codigo`, [id, ...contenidoEvaluacion(body)]);
     return rows.length ? getEvaluacion(id, tx) : null;

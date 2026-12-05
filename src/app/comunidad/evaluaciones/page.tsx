@@ -122,11 +122,30 @@ export default function EvaluacionesPage() {
           <Panel label={edicion ? `Editar evaluación #${edicion}` : "Publicar una evaluación"}>
             <form onSubmit={guardar}>
               <fieldset disabled={bloqueado} className="min-w-0 space-y-2.5 disabled:opacity-60">
+                <Field label="Visitante que evalúa" htmlFor="ev-visitante">
+                  {edicion ? (
+                    <TextInput
+                      id="ev-visitante"
+                      value={form.values.visitante}
+                      readOnly
+                      aria-describedby="ev-visitante-ayuda"
+                    />
+                  ) : (
+                    <SelectorCatalogo
+                      id="ev-visitante"
+                      required
+                      opciones={catalogo?.visitantes ?? []}
+                      value={form.values.visitante}
+                      onChange={(e) => form.set("visitante", e.target.value)}
+                    />
+                  )}
+                  <p id="ev-visitante-ayuda" className="mt-1 text-[10.5px] text-muted">
+                    {edicion
+                      ? "Solo puede editar quien emitió la evaluación y dentro de los 7 días."
+                      : "Quien emite la evaluación debe tener una visita o un recorrido verificado."}
+                  </p>
+                </Field>
                 {!edicion && <>
-                  <Field label="Visitante que evalúa" htmlFor="ev-visitante">
-                    <SelectorCatalogo id="ev-visitante" required opciones={catalogo?.visitantes ?? []} value={form.values.visitante}
-                      onChange={(e) => form.set("visitante", e.target.value)} />
-                  </Field>
                   <Field label="Tipo de evaluación" htmlFor="ev-clase">
                     <SelectInput id="ev-clase" value={form.values.clase} onChange={(e) =>
                       form.setValues({ ...form.values, clase: e.target.value as EvaluacionDatos["clase"], objetivo: "" })}>

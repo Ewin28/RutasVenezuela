@@ -176,7 +176,7 @@ npm start
 | `/comercial/experiencias` | Experiencias promocionales | Persiste en PostgreSQL y enlaza rutas, guías, comercios e hitos. |
 | `/comercial/credenciales` | 3.4 Credencial digital | Emite códigos firmados y guarda edición, cancelación y canje en PostgreSQL. |
 | `/comercial/verificar` | VA-03 Verificación de credencial | Comprueba formato, firma y estado. Registra cada intento en la bitácora. |
-| `/comunidad/evaluaciones` | 3.5 Evaluación | Guarda evaluaciones y su actividad verificable. |
+| `/comunidad/evaluaciones` | 3.5 Evaluación | Guarda evaluaciones y su actividad verificable. Solo el visitante emisor edita, dentro de los 7 días desde la emisión. |
 | `/reportes/r-01` | 3.6 Afluencia por ruta | **Persiste en PostgreSQL**: función `reporte_afluencia_ruta`, gráfico de barras y export CSV. |
 | `/reportes/r-02` | 3.7 Incidencias por zona | **Persiste en PostgreSQL**: función `reporte_incidencias_zona`, mapa de calor y export CSV. |
 | `/reportes/r-03` | Reporte de conservación | **Persiste en PostgreSQL**: función `reporte_conservacion_hitos` y export CSV. |

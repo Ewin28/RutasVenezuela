@@ -1536,9 +1536,27 @@ try {
         const protectedActivity = await send("/api/actividad", "DELETE", recorrido);
         assert("La actividad que respalda una evaluación no puede borrarse", protectedActivity.status === 400);
         const editada = await send(urlOpinion, "PUT", { ...evaluacion, opinion: "Buena señalización y acceso." });
-        assert("Evaluación: consulta, edición y baja",
-          editada.status === 200 && (await call(urlOpinion)).body?.data?.opinion === "Buena señalización y acceso." &&
-          (await send(urlOpinion, "DELETE")).status === 204 && (await send("/api/actividad", "DELETE", recorrido)).status === 200);
+        assert(
+          "Evaluación: el emisor edita dentro del plazo",
+          editada.status === 200 &&
+            (await call(urlOpinion)).body?.data?.opinion === "Buena señalización y acceso.",
+          JSON.stringify(editada),
+        );
+        const otroEmisor = await send(urlOpinion, "PUT", {
+          ...evaluacion,
+          visitante: "V-12345678",
+          opinion: "Edición de otro visitante.",
+        });
+        assert(
+          "Evaluación: otro visitante no puede editarla",
+          otroEmisor.status === 400 && otroEmisor.body?.error?.field === "visitante",
+          JSON.stringify(otroEmisor),
+        );
+        assert(
+          "Evaluación: baja y liberación de la evidencia",
+          (await send(urlOpinion, "DELETE")).status === 204 &&
+            (await send("/api/actividad", "DELETE", recorrido)).status === 200,
+        );
       }
 
       const visita = { visitante: evaluacion.visitante, clase: "Visita", objetivo: hitoActividad.id };
