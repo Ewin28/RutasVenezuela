@@ -2192,3 +2192,194 @@ CREATE FUNCTION evaluacion_tiene_evidencia(e evaluacion) RETURNS boolean LANGUAG
           (e.nombre_hito,e.nombre_parroquia,e.nombre_municipio,e.nombre_estado)
   ) END
 $$;
+
+-- ============================================================================
+-- Consultas del enunciado y de la Primera Entrega que faltaban (C-01, C-03,
+-- C-04, C-07, P-09 y P-10). Son funciones de solo lectura.
+-- ============================================================================
+
+-- Distancia en metros entre dos coordenadas (fórmula de Haversine).
+CREATE FUNCTION distancia_metros(
+  p_lat1 float8, p_lon1 float8, p_lat2 float8, p_lon2 float8
+) RETURNS float8 LANGUAGE sql IMMUTABLE AS $$
+  SELECT 6371000 * 2 * asin(least(1, sqrt(
+    power(sin(radians(p_lat2 - p_lat1) / 2), 2) +
+    cos(radians(p_lat1)) * cos(radians(p_lat2)) *
+    power(sin(radians(p_lon2 - p_lon1) / 2), 2)
+  )));
+$$;
+
+-- C-01 y P-10: qué recursos 3D deben cargarse en la vista AR. Devuelve los puntos
+-- de anclaje cuyo radio de activación alcanza la posición indicada.
+CREATE FUNCTION anclajes_cercanos(
+  p_latitud float8,
+  p_longitud float8,
+  p_elevacion float8 DEFAULT NULL,
+  p_radio_max float8 DEFAULT NULL
+) RETURNS TABLE (
+  codigo text,
+  nombre_hito text,
+  nombre_parroquia text,
+  nombre_municipio text,
+  nombre_estado text,
+  id_recurso_3d text,
+  radio_activacion float8,
+  distancia_metros float8,
+  diferencia_altitud float8
+) LANGUAGE sql STABLE AS $$
+  SELECT p.codigo,
+         p.nombre_hito,
+         p.nombre_parroquia,
+         p.nombre_municipio,
+         p.nombre_estado,
+         p.id_recurso_3d,
+         p.radio_activacion::float8,
+         round(distancia_metros(p_latitud, p_longitud, p.latitud::float8, p.longitud::float8)::numeric, 2)::float8,
+         CASE WHEN p_elevacion IS NULL THEN NULL ELSE (p.altitud - p_elevacion)::float8 END
+    FROM punto_anclaje p
+   WHERE distancia_metros(p_latitud, p_longitud, p.latitud::float8, p.longitud::float8)
+         <= p.radio_activacion
+     AND (p_radio_max IS NULL OR
+          distancia_metros(p_latitud, p_longitud, p.latitud::float8, p.longitud::float8)
+          <= p_radio_max)
+   ORDER BY 8;
+$$;
+
+-- C-03: tiempo estimado de llegada desde el inicio a cada punto del itinerario.
+-- La duración estimada de la ruta se reparte en proporción a la distancia recorrida.
+CREATE FUNCTION tiempos_itinerario(
+  p_nombre_ruta text, p_municipio text, p_estado text
+) RETURNS TABLE (
+  orden integer,
+  clase text,
+  nombre text,
+  distancia_km float8,
+  minutos integer
+) LANGUAGE sql STABLE AS $$
+  WITH puntos AS (
+    SELECT rp.orden,
+           CASE WHEN rp.nombre_hito IS NOT NULL THEN 'Hito' ELSE 'Parada' END AS clase,
+           coalesce(rp.nombre_hito, s.nombre) AS nombre,
+           coalesce(h.latitud, s.latitud)::float8 AS latitud,
+           coalesce(h.longitud, s.longitud)::float8 AS longitud
+      FROM ruta_punto rp
+      LEFT JOIN hito h
+        ON (h.nombre_hito, h.nombre_parroquia, h.nombre_municipio, h.nombre_estado) =
+           (rp.nombre_hito, rp.nombre_parroquia, rp.nombre_municipio, rp.nombre_estado)
+      LEFT JOIN parada s ON s.codigo_oficial = rp.codigo_oficial
+     WHERE (rp.nombre_ruta, rp.municipio_ruta, rp.estado_ruta) =
+           (p_nombre_ruta, p_municipio, p_estado)
+  ),
+  tramos AS (
+    SELECT orden, clase, nombre,
+           CASE WHEN lag(latitud) OVER (ORDER BY orden) IS NULL THEN 0
+                ELSE distancia_metros(
+                  lag(latitud) OVER (ORDER BY orden),
+                  lag(longitud) OVER (ORDER BY orden),
+                  latitud, longitud) / 1000
+           END AS tramo_km
+      FROM puntos
+  ),
+  acumulado AS (
+    SELECT orden, clase, nombre, sum(tramo_km) OVER (ORDER BY orden) AS km
+      FROM tramos
+  )
+  SELECT a.orden,
+         a.clase,
+         a.nombre,
+         round(a.km::numeric, 3)::float8 AS distancia_km,
+         CASE WHEN coalesce((SELECT max(km) FROM acumulado), 0) = 0 THEN 0
+              ELSE round(
+                (SELECT duracion_estimada FROM ruta
+                  WHERE (nombre_ruta, municipio_ruta, estado_ruta) =
+                        (p_nombre_ruta, p_municipio, p_estado))::numeric
+                * a.km / (SELECT max(km) FROM acumulado)
+              )::int
+         END AS minutos
+    FROM acumulado a
+   ORDER BY a.orden;
+$$;
+
+-- C-04: incidencias críticas activas en la vía de una parada de transporte.
+CREATE FUNCTION incidencias_criticas_de_parada(p_codigo_oficial text)
+RETURNS TABLE (
+  nro_reporte integer,
+  via text,
+  narrativa text,
+  severidad text,
+  estado text,
+  fecha_deteccion timestamp,
+  fecha_estimada_resolucion timestamp
+) LANGUAGE sql STABLE AS $$
+  SELECT i.nro_reporte, v.nombre, i.narrativa, i.severidad, i.estado,
+         i.fecha_hora_deteccion, i.fecha_estimada_resolucion
+    FROM incidencia i
+    JOIN parada p ON p.codigo_via = i.codigo_via
+    JOIN via v ON v.codigo = i.codigo_via
+   WHERE p.codigo_oficial = p_codigo_oficial
+     AND i.estado = 'Activa'
+     AND i.severidad = 'Crítico'
+   ORDER BY i.fecha_hora_deteccion DESC;
+$$;
+
+-- C-07: secuencia ordenada de paradas e hitos entre un origen y un destino, en
+-- cada ruta cuyo itinerario contiene ambos.
+CREATE FUNCTION secuencia_origen_destino(
+  p_origen text, p_origen_parroquia text, p_origen_municipio text, p_origen_estado text,
+  p_destino text, p_destino_parroquia text, p_destino_municipio text, p_destino_estado text
+) RETURNS TABLE (
+  nombre_ruta text,
+  municipio_ruta text,
+  estado_ruta text,
+  orden integer,
+  clase text,
+  nombre text
+) LANGUAGE sql STABLE AS $$
+  WITH rutas_comunes AS (
+    SELECT rp.nombre_ruta, rp.municipio_ruta, rp.estado_ruta
+      FROM ruta_punto rp
+     WHERE (rp.nombre_hito, rp.nombre_parroquia, rp.nombre_municipio, rp.nombre_estado) =
+           (p_origen, p_origen_parroquia, p_origen_municipio, p_origen_estado)
+    INTERSECT
+    SELECT rp.nombre_ruta, rp.municipio_ruta, rp.estado_ruta
+      FROM ruta_punto rp
+     WHERE (rp.nombre_hito, rp.nombre_parroquia, rp.nombre_municipio, rp.nombre_estado) =
+           (p_destino, p_destino_parroquia, p_destino_municipio, p_destino_estado)
+  ),
+  limites AS (
+    SELECT rc.nombre_ruta, rc.municipio_ruta, rc.estado_ruta,
+           min(rp.orden) FILTER (WHERE
+             (rp.nombre_hito, rp.nombre_parroquia, rp.nombre_municipio, rp.nombre_estado) =
+             (p_origen, p_origen_parroquia, p_origen_municipio, p_origen_estado)) AS desde,
+           max(rp.orden) FILTER (WHERE
+             (rp.nombre_hito, rp.nombre_parroquia, rp.nombre_municipio, rp.nombre_estado) =
+             (p_destino, p_destino_parroquia, p_destino_municipio, p_destino_estado)) AS hasta
+      FROM rutas_comunes rc
+      JOIN ruta_punto rp USING (nombre_ruta, municipio_ruta, estado_ruta)
+     GROUP BY rc.nombre_ruta, rc.municipio_ruta, rc.estado_ruta
+  )
+  SELECT l.nombre_ruta, l.municipio_ruta, l.estado_ruta, rp.orden,
+         CASE WHEN rp.nombre_hito IS NOT NULL THEN 'Hito' ELSE 'Parada' END,
+         coalesce(rp.nombre_hito, s.nombre)
+    FROM limites l
+    JOIN ruta_punto rp USING (nombre_ruta, municipio_ruta, estado_ruta)
+    LEFT JOIN parada s ON s.codigo_oficial = rp.codigo_oficial
+   WHERE rp.orden BETWEEN least(l.desde, l.hasta) AND greatest(l.desde, l.hasta)
+   ORDER BY l.nombre_ruta, rp.orden;
+$$;
+
+-- P-09: hitos que comparten exactamente la misma coordenada espacial.
+CREATE FUNCTION hitos_coordenada_repetida()
+RETURNS TABLE (
+  latitud numeric,
+  longitud numeric,
+  cantidad integer,
+  hitos text
+) LANGUAGE sql STABLE AS $$
+  SELECT h.latitud, h.longitud, count(*)::int,
+         string_agg(h.nombre_hito || ' (' || h.nombre_parroquia || ')', ', ' ORDER BY h.nombre_hito)
+    FROM hito h
+   GROUP BY h.latitud, h.longitud
+  HAVING count(*) > 1
+   ORDER BY count(*) DESC, h.latitud, h.longitud;
+$$;

@@ -1090,6 +1090,60 @@ await expectError(
   "fk_hito_categoria_categoria",
 );
 
+// Consultas del enunciado y de la Primera Entrega: C-01, C-03, C-04, C-07, P-09 y P-10.
+await expectCount(
+  "C-01 y P-10: anclajes_cercanos devuelve el anclaje que alcanza la posición",
+  `SELECT count(*)::int FROM anclajes_cercanos(10.5061, -66.9147, 886, NULL)`,
+  1,
+);
+await expectCount(
+  "C-01: fuera del radio de activación no hay anclajes",
+  `SELECT count(*)::int FROM anclajes_cercanos(10.4000, -66.8000, NULL, NULL)`,
+  0,
+);
+await expectCount(
+  "C-03: tiempos_itinerario cubre todos los puntos del itinerario",
+  `SELECT (
+     (SELECT count(*) FROM tiempos_itinerario('Centro Histórico de Caracas','Libertador','Distrito Capital'))
+     = (SELECT count(*) FROM ruta_punto
+         WHERE (nombre_ruta, municipio_ruta, estado_ruta) =
+               ('Centro Histórico de Caracas','Libertador','Distrito Capital'))
+   )::int`,
+  1,
+);
+await expectCount(
+  "C-03: el último punto llega a la duración estimada de la ruta",
+  `SELECT (
+     (SELECT minutos FROM tiempos_itinerario('Centro Histórico de Caracas','Libertador','Distrito Capital')
+       ORDER BY orden DESC LIMIT 1)
+     = (SELECT duracion_estimada FROM ruta
+         WHERE (nombre_ruta, municipio_ruta, estado_ruta) =
+               ('Centro Histórico de Caracas','Libertador','Distrito Capital'))
+   )::int`,
+  1,
+);
+await expectCount(
+  "C-04: incidencias_criticas_de_parada coincide con las activas críticas de su vía",
+  `SELECT (
+     (SELECT count(*) FROM incidencias_criticas_de_parada('P-001'))
+     = (SELECT count(*) FROM incidencia i JOIN parada p ON p.codigo_via = i.codigo_via
+         WHERE p.codigo_oficial = 'P-001' AND i.estado = 'Activa' AND i.severidad = 'Crítico')
+   )::int`,
+  1,
+);
+await expectCount(
+  "C-07: secuencia_origen_destino devuelve el tramo ordenado entre origen y destino",
+  `SELECT count(*)::int FROM secuencia_origen_destino(
+     'Plaza Bolívar','Catedral','Libertador','Distrito Capital',
+     'Panteón Nacional','Altagracia','Libertador','Distrito Capital')`,
+  3,
+);
+await expectCount(
+  "P-09: hitos_coordenada_repetida no encuentra coordenadas repetidas en la semilla",
+  `SELECT count(*)::int FROM hitos_coordenada_repetida()`,
+  0,
+);
+
 // Corrección del ERE: el punto de anclaje deja de ser débil y pasa a ser una entidad
 // fuerte identificada por su propio código.
 await expectCount(

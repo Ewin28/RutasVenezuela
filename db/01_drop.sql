@@ -9,6 +9,13 @@ SET client_encoding = 'UTF8';
 
 BEGIN;
 
+DROP FUNCTION IF EXISTS hitos_coordenada_repetida();
+DROP FUNCTION IF EXISTS secuencia_origen_destino(text, text, text, text, text, text, text, text);
+DROP FUNCTION IF EXISTS incidencias_criticas_de_parada(text);
+DROP FUNCTION IF EXISTS tiempos_itinerario(text, text, text);
+DROP FUNCTION IF EXISTS anclajes_cercanos(float8, float8, float8, float8);
+DROP FUNCTION IF EXISTS distancia_metros(float8, float8, float8, float8);
+
 DROP FUNCTION IF EXISTS registrar_verificacion_credencial(text, text, uuid, text);
 DROP TABLE IF EXISTS intento_verificacion_credencial;
 DROP FUNCTION IF EXISTS reporte_experiencias_vigentes(date, date, text);

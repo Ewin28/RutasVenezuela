@@ -1970,6 +1970,96 @@ try {
       );
     }
 
+    // Consultas del enunciado: C-01, C-03, C-04, C-07, P-09 y P-10.
+    {
+      const anclajes = await call(
+        "/api/consultas/anclajes-cercanos?latitud=10.5061&longitud=-66.9147&elevacion=886",
+      );
+      assert(
+        "C-01 y P-10: GET anclajes cercanos devuelve el anclaje del hito",
+        anclajes.status === 200 &&
+          anclajes.body?.data?.length === 1 &&
+          anclajes.body.data[0].codigo === "PA-01" &&
+          anclajes.body.data[0].distanciaMetros === 0,
+        JSON.stringify(anclajes.body),
+      );
+
+      const sinAnclajes = await call(
+        "/api/consultas/anclajes-cercanos?latitud=10.4&longitud=-66.8",
+      );
+      assert(
+        "C-01: fuera del radio de activación no devuelve anclajes",
+        sinAnclajes.status === 200 && sinAnclajes.body?.data?.length === 0,
+        JSON.stringify(sinAnclajes.body),
+      );
+
+      const latitudInvalida = await call(
+        "/api/consultas/anclajes-cercanos?latitud=200&longitud=-66.9",
+      );
+      assert(
+        "C-01: una latitud fuera de rango responde 400",
+        latitudInvalida.status === 400 && latitudInvalida.body?.error?.field === "latitud",
+        JSON.stringify(latitudInvalida.body),
+      );
+
+      const rutasLista = await call("/api/rutas");
+      const rutaCentro = (rutasLista.body?.data ?? []).find(
+        (ruta) => ruta.nombre === "Centro Histórico de Caracas",
+      );
+      const tiempos = await call(
+        "/api/consultas/tiempos-itinerario?nombre=Centro%20Hist%C3%B3rico%20de%20Caracas&municipio=Libertador&estado=Distrito%20Capital",
+      );
+      assert(
+        "C-03: GET tiempos de itinerario reparte la duración de la ruta",
+        tiempos.status === 200 &&
+          tiempos.body?.data?.length === 3 &&
+          tiempos.body.data[2].minutos === rutaCentro?.duracionMin &&
+          tiempos.body.data[0].minutos === 0,
+        JSON.stringify({ tiempos: tiempos.body, duracion: rutaCentro?.duracionMin }),
+      );
+
+      const incidencias = await call("/api/consultas/incidencias-parada?codigo=P-001");
+      assert(
+        "C-04: GET incidencias críticas de una parada",
+        incidencias.status === 200 && Array.isArray(incidencias.body?.data),
+        JSON.stringify(incidencias.body),
+      );
+
+      const secuencia = await call(
+        "/api/consultas/secuencia?origen=Plaza%20Bol%C3%ADvar~Catedral~Libertador~Distrito%20Capital&destino=Pante%C3%B3n%20Nacional~Altagracia~Libertador~Distrito%20Capital",
+      );
+      assert(
+        "C-07: GET secuencia origen → destino devuelve el tramo ordenado",
+        secuencia.status === 200 &&
+          secuencia.body?.data?.length === 3 &&
+          secuencia.body.data[0].orden === 1,
+        JSON.stringify(secuencia.body),
+      );
+
+      const secuenciaInvalida = await call(
+        "/api/consultas/secuencia?origen=invalida&destino=invalida",
+      );
+      assert(
+        "C-07: una clave de hito inválida responde 400",
+        secuenciaInvalida.status === 400,
+        JSON.stringify(secuenciaInvalida.body),
+      );
+
+      const coordenadas = await call("/api/consultas/coordenadas-repetidas");
+      assert(
+        "P-09: GET coordenadas repetidas",
+        coordenadas.status === 200 && Array.isArray(coordenadas.body?.data),
+        JSON.stringify(coordenadas.body),
+      );
+
+      const desconocida = await call("/api/consultas/no-existe");
+      assert(
+        "Consultas: una consulta desconocida responde 404",
+        desconocida.status === 404,
+        JSON.stringify(desconocida.body),
+      );
+    }
+
   }
 } catch (error) {
   record("ejecución sin excepciones", false, String(error?.stack ?? error));

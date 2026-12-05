@@ -58,7 +58,10 @@ export const NAV: NavSection[] = [
   },
   {
     title: "Búsqueda",
-    items: [{ href: "/buscar", label: "Búsqueda avanzada (VA-01)" }],
+    items: [
+      { href: "/buscar", label: "Búsqueda avanzada (VA-01)" },
+      { href: "/consultas", label: "Consultas del enunciado" },
+    ],
   },
   {
     title: "Reportes",

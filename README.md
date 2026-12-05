@@ -158,6 +158,7 @@ npm start
 | Ruta | Mockup | Estado |
 | --- | --- | --- |
 | `/ingresar` | Inicio de sesión | Dos accesos: empleado (backoffice) y visitante (catálogo). |
+| `/consultas` | Consultas del enunciado | C-01 y P-10 (anclajes AR cercanos), C-03 (tiempos de llegada), C-04 (incidencias críticas por parada), C-07 (secuencia origen → destino) y P-09 (coordenadas repetidas). |
 | `/` | Panel inicial | Índice de módulos conectados a la API. |
 | `/territorio` | CRUD patrón A | **Persiste en PostgreSQL**: estados, municipios y parroquias con alta, edición, bajas protegidas y cascada de claves. |
 | `/movilidad` | CRUD patrón A | **Persiste en PostgreSQL**: vías con modos permitidos y paradas con accesibilidad, horario y hitos cercanos. |
@@ -261,6 +262,11 @@ Todas las rutas devuelven JSON. Base: `http://localhost:3000`.
 | DELETE | `/api/categorias/:nombre` | Baja; responde 400 si tiene hitos o rutas asociadas. |
 | GET | `/api/rutas/mias` | Rutas dinámicas del visitante de la sesión; 401 sin sesión y 403 si no es visitante. |
 | POST | `/api/rutas/mias` | Crea una ruta dinámica: el tipo y el creador salen de la sesión, y el territorio, las categorías y las vías se derivan de los puntos elegidos. |
+| GET | `/api/consultas/anclajes-cercanos` | C-01 y P-10: anclajes cuyo radio de activación alcanza la posición (`?latitud=`, `?longitud=`, `?elevacion=`, `?radio=`). |
+| GET | `/api/consultas/tiempos-itinerario` | C-03: minutos estimados de llegada a cada punto de una ruta (`?nombre=`, `?municipio=`, `?estado=`). |
+| GET | `/api/consultas/incidencias-parada` | C-04: incidencias críticas activas en la vía de una parada (`?codigo=`). |
+| GET | `/api/consultas/secuencia` | C-07: tramo ordenado entre dos hitos (`?origen=`, `?destino=`). |
+| GET | `/api/consultas/coordenadas-repetidas` | P-09: coordenadas con más de un hito. |
 | POST | `/api/hitos` | Alta con categorías y horarios en una transacción. |
 | GET | `/api/hitos/:clave` | Ficha por clave compuesta. |
 | PUT | `/api/hitos/:clave` | Actualización completa; puede cambiar la clave y arrastra los hijos. |
