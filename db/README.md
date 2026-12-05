@@ -27,7 +27,7 @@ psql -U postgres -d rutasvenezuela -v ON_ERROR_STOP=1 -f db/04_seguridad.sql
 
 Tablas: `estado`, `municipio`, `parroquia`, `categoria`, `hito`, `hito_categoria`,
 `hito_horario`, `evento`, `punto_anclaje`, `via`, `via_modo_permitido`, `parada`,
-`parada_cercana_hito`, `visitante`, `visitante_accesibilidad`, `guia`,
+`parada_cercana_hito`, `parada_equipamiento`, `visitante`, `visitante_accesibilidad`, `guia`,
 `guia_especialidad`, `guia_idioma`, `comercio`, `institucion`, `validador` y `usuario`.
 Los nombres de tablas, columnas y claves siguen el modelo relacional (T01–T03, T09–T11,
 T19, M01–M21 y M46).
@@ -40,6 +40,13 @@ código no se presenta como oficial. Es la clave que referencian `parada`, `inci
 `ruta_via` y `via_modo_permitido`; reemplazarla por una clave natural obligaría a migrar esas
 cuatro relaciones. La corrección del ERE sobre este punto está anotada para consultar con la
 profesora.
+
+### Equipamiento de `parada`
+
+El equipamiento de una parada es un atributo multivaluado con dominio cerrado, no un conjunto de
+columnas booleanas: `parada_equipamiento (codigo_oficial, equipamiento)` con los seis valores del
+enunciado (`techo`, `iluminacion`, `taquilla`, `vigilancia`, `estacionamiento`, `bicicletas`).
+La corrección del ERE pedía exactamente eso.
 
 Restricciones implementadas:
 
@@ -203,7 +210,7 @@ Los roles de grupo agrupan permisos por módulo y las cuentas de acceso los here
 | `rv_lectura` | Lectura de tablas operativas con permisos por columna en `usuario` y `comercio`. |
 | `rv_territorio` | `INSERT`, `UPDATE`, `DELETE` en `estado`, `municipio` y `parroquia`. |
 | `rv_patrimonio` | DML en `categoria`, `hito`, `hito_categoria`, `hito_horario`, `evento` y `punto_anclaje`. |
-| `rv_movilidad` | DML en `via`, `via_modo_permitido`, `parada` y `parada_cercana_hito`. |
+| `rv_movilidad` | DML en `via`, `via_modo_permitido`, `parada`, `parada_cercana_hito` y `parada_equipamiento`. |
 | `rv_actores` | DML en las nueve relaciones de actores, de `visitante` a `usuario`, y lectura de la cuenta bancaria de `comercio`. |
 | `rv_rutas` | DML en `ruta`, `ruta_categoria`, `ruta_guia`, `ruta_via`, `dinamica_preferencia_transporte` y `ruta_punto`. |
 | `rv_comercial` | DML en `experiencia`, `experiencia_incluye_hito` y `credencial`. Ejecuta `registrar_verificacion_credencial`. |

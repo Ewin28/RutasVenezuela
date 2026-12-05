@@ -36,7 +36,7 @@ Axel.
 | ID | Tarea | Specs | Responsable | Fecha | Estado |
 | --- | --- | --- | --- | --- | --- |
 | T1 | Documentar y justificar el código de Vía | S4 | Edwin | 05/12 | hecho — comentario en `02_schema.sql` y sección "Clave de `via`" en `db/README.md`; queda anotado para consultar con la profesora |
-| T2 | Equipamiento de parada como atributo multivaluado | S3 | Edwin | 05/12 | pendiente |
+| T2 | Equipamiento de parada como atributo multivaluado | S3 | Edwin | 05/12 | hecho — tabla `parada_equipamiento` con dominio cerrado, se quitaron los seis booleanos de `parada`; API y formulario usan `equipamiento: string[]`; `db:check` 153/153 y `api:check` 202/202 |
 | T3 | Punto de anclaje como entidad fuerte | S2 | Edwin | 05/12 | pendiente |
 | T4 | `tipo_documento` en visitante y clave compuesta | S1 | Edwin | 05/12 | pendiente |
 

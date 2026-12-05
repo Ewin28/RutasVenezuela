@@ -258,12 +258,6 @@ CREATE TABLE parada (
   latitud             numeric(9, 6) NOT NULL,
   longitud            numeric(9, 6) NOT NULL,
   elevacion           numeric(8, 2),
-  techo               boolean       NOT NULL DEFAULT false,
-  iluminacion         boolean       NOT NULL DEFAULT false,
-  taquilla            boolean       NOT NULL DEFAULT false,
-  vigilancia          boolean       NOT NULL DEFAULT false,
-  estacionamiento     boolean       NOT NULL DEFAULT false,
-  bicicletas          boolean       NOT NULL DEFAULT false,
   codigo_via          varchar(20)   NOT NULL,
   CONSTRAINT pk_parada PRIMARY KEY (codigo_oficial),
   CONSTRAINT fk_parada_via
@@ -292,6 +286,27 @@ CREATE TABLE parada (
   -- R01 / M01: coordenadas válidas.
   CONSTRAINT ck_parada_latitud      CHECK (latitud BETWEEN -90 AND 90),
   CONSTRAINT ck_parada_longitud     CHECK (longitud BETWEEN -180 AND 180)
+);
+
+-- Corrección del ERE: el equipamiento de la parada es un atributo multivaluado con
+-- dominio cerrado, no un conjunto de columnas booleanas. El enunciado enumera techo o
+-- marquesina, iluminación nocturna, punto de venta o taquilla, vigilancia, estacionamientos
+-- de transferencia y módulos para bicicletas.
+CREATE TABLE parada_equipamiento (
+  codigo_oficial varchar(30) NOT NULL
+    REFERENCES parada (codigo_oficial) ON UPDATE CASCADE ON DELETE CASCADE,
+  equipamiento   varchar(20) NOT NULL,
+  CONSTRAINT pk_parada_equipamiento PRIMARY KEY (codigo_oficial, equipamiento),
+  CONSTRAINT ck_parada_equipamiento CHECK (
+    equipamiento IN (
+      'techo',
+      'iluminacion',
+      'taquilla',
+      'vigilancia',
+      'estacionamiento',
+      'bicicletas'
+    )
+  )
 );
 
 CREATE INDEX ix_parada_via ON parada (codigo_via);

@@ -11,6 +11,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { useForm } from "@/lib/useRows";
 import { useMovilidad } from "@/lib/useMovilidad";
 import {
+  EQUIPAMIENTOS_PARADA,
   ESTADOS_PARADA,
   ESTADOS_VIA,
   MODALIDADES_PARADA,
@@ -44,12 +45,7 @@ type FormParada = {
   latitud: string;
   longitud: string;
   elevacion: string;
-  techo: boolean;
-  iluminacion: boolean;
-  taquilla: boolean;
-  vigilancia: boolean;
-  estacionamiento: boolean;
-  bicicletas: boolean;
+  equipamiento: string[];
   hitos: string[];
 };
 
@@ -78,12 +74,7 @@ const paradaInicial: FormParada = {
   latitud: "",
   longitud: "",
   elevacion: "",
-  techo: false,
-  iluminacion: false,
-  taquilla: false,
-  vigilancia: false,
-  estacionamiento: false,
-  bicicletas: false,
+  equipamiento: [],
   hitos: [],
 };
 
@@ -91,15 +82,19 @@ function numeroDe(valor: string): number {
   return valor.trim() === "" ? Number.NaN : Number(valor);
 }
 
+const ETIQUETA_EQUIPAMIENTO: Record<string, string> = {
+  techo: "Techo",
+  iluminacion: "Iluminación",
+  taquilla: "Taquilla",
+  vigilancia: "Vigilancia",
+  estacionamiento: "Estacionamiento",
+  bicicletas: "Bicicletas",
+};
+
 function banderas(parada: ParadaDto): string {
-  const activas: string[] = [];
-  if (parada.techo) activas.push("techo");
-  if (parada.iluminacion) activas.push("luz");
-  if (parada.taquilla) activas.push("taquilla");
-  if (parada.vigilancia) activas.push("vigilancia");
-  if (parada.estacionamiento) activas.push("estacionamiento");
-  if (parada.bicicletas) activas.push("bicicletas");
-  return activas.length > 0 ? activas.join(", ") : "—";
+  return parada.equipamiento.length > 0
+    ? parada.equipamiento.map((item) => ETIQUETA_EQUIPAMIENTO[item] ?? item).join(", ")
+    : "—";
 }
 
 export default function MovilidadPage() {
@@ -187,12 +182,7 @@ export default function MovilidadPage() {
       latitud: parada.latitud,
       longitud: parada.longitud,
       elevacion: parada.elevacion ?? "",
-      techo: parada.techo,
-      iluminacion: parada.iluminacion,
-      taquilla: parada.taquilla,
-      vigilancia: parada.vigilancia,
-      estacionamiento: parada.estacionamiento,
-      bicicletas: parada.bicicletas,
+      equipamiento: parada.equipamiento,
       hitos: parada.hitos.map((hito) => hito.id),
     });
     setEditingParada(parada.id);
@@ -222,12 +212,7 @@ export default function MovilidadPage() {
         formParada.values.elevacion.trim() === ""
           ? undefined
           : numeroDe(formParada.values.elevacion),
-      techo: formParada.values.techo,
-      iluminacion: formParada.values.iluminacion,
-      taquilla: formParada.values.taquilla,
-      vigilancia: formParada.values.vigilancia,
-      estacionamiento: formParada.values.estacionamiento,
-      bicicletas: formParada.values.bicicletas,
+      equipamiento: formParada.values.equipamiento,
       hitos: formParada.values.hitos,
     };
 
@@ -652,50 +637,25 @@ export default function MovilidadPage() {
                   </Field>
                 </div>
 
-                <Field label="Servicios">
+                <Field label="Equipamiento">
                   <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
-                    <Checkbox
-                      label="Techo"
-                      checked={formParada.values.techo}
-                      onChange={(event) =>
-                        formParada.set("techo", event.target.checked)
-                      }
-                    />
-                    <Checkbox
-                      label="Iluminación"
-                      checked={formParada.values.iluminacion}
-                      onChange={(event) =>
-                        formParada.set("iluminacion", event.target.checked)
-                      }
-                    />
-                    <Checkbox
-                      label="Taquilla"
-                      checked={formParada.values.taquilla}
-                      onChange={(event) =>
-                        formParada.set("taquilla", event.target.checked)
-                      }
-                    />
-                    <Checkbox
-                      label="Vigilancia"
-                      checked={formParada.values.vigilancia}
-                      onChange={(event) =>
-                        formParada.set("vigilancia", event.target.checked)
-                      }
-                    />
-                    <Checkbox
-                      label="Estacionamiento"
-                      checked={formParada.values.estacionamiento}
-                      onChange={(event) =>
-                        formParada.set("estacionamiento", event.target.checked)
-                      }
-                    />
-                    <Checkbox
-                      label="Bicicletas"
-                      checked={formParada.values.bicicletas}
-                      onChange={(event) =>
-                        formParada.set("bicicletas", event.target.checked)
-                      }
-                    />
+                    {EQUIPAMIENTOS_PARADA.map((item) => (
+                      <Checkbox
+                        key={item}
+                        label={ETIQUETA_EQUIPAMIENTO[item] ?? item}
+                        checked={formParada.values.equipamiento.includes(item)}
+                        onChange={(event) =>
+                          formParada.set(
+                            "equipamiento",
+                            event.target.checked
+                              ? [...formParada.values.equipamiento, item]
+                              : formParada.values.equipamiento.filter(
+                                  (valor) => valor !== item,
+                                ),
+                          )
+                        }
+                      />
+                    ))}
                   </div>
                 </Field>
 

@@ -1,5 +1,6 @@
 import { db, withTransaction } from "@/lib/db";
 import {
+  EQUIPAMIENTOS_PARADA,
   ESTADOS_PARADA,
   ESTADOS_VIA,
   MODALIDADES_PARADA,
@@ -14,7 +15,6 @@ import {
 import type { Queryable } from "@/server/queryable";
 import {
   ValidationError,
-  optionalBoolean,
   optionalNumber,
   optionalStringArray,
   requiredEnum,
@@ -61,12 +61,7 @@ export type ParadaDto = {
   latitud: string;
   longitud: string;
   elevacion: string | null;
-  techo: boolean;
-  iluminacion: boolean;
-  taquilla: boolean;
-  vigilancia: boolean;
-  estacionamiento: boolean;
-  bicicletas: boolean;
+  equipamiento: string[];
   codigoVia: string;
   via: string;
   hitos: ParadaHitoDto[];
@@ -103,12 +98,7 @@ type FilaParada = {
   latitud: string;
   longitud: string;
   elevacion: string | null;
-  techo: boolean;
-  iluminacion: boolean;
-  taquilla: boolean;
-  vigilancia: boolean;
-  estacionamiento: boolean;
-  bicicletas: boolean;
+  equipamiento: string[];
   codigo_via: string;
   via: string;
   hitos: ParadaHitoDto[];
@@ -152,12 +142,11 @@ const CONSULTA_PARADAS = `
          p.latitud,
          p.longitud,
          p.elevacion,
-         p.techo,
-         p.iluminacion,
-         p.taquilla,
-         p.vigilancia,
-         p.estacionamiento,
-         p.bicicletas,
+         COALESCE((
+           SELECT json_agg(pe.equipamiento ORDER BY pe.equipamiento)
+             FROM parada_equipamiento pe
+            WHERE pe.codigo_oficial = p.codigo_oficial
+         ), '[]'::json) AS equipamiento,
          p.codigo_via,
          v.nombre AS via,
          COALESCE((
@@ -211,12 +200,7 @@ function mapParada(fila: FilaParada): ParadaDto {
     latitud: fila.latitud,
     longitud: fila.longitud,
     elevacion: fila.elevacion,
-    techo: fila.techo,
-    iluminacion: fila.iluminacion,
-    taquilla: fila.taquilla,
-    vigilancia: fila.vigilancia,
-    estacionamiento: fila.estacionamiento,
-    bicicletas: fila.bicicletas,
+    equipamiento: fila.equipamiento,
     codigoVia: fila.codigo_via,
     via: fila.via,
     hitos: fila.hitos.map((hito) => ({ ...hito, id: encodeHitoClave(hito) })),
@@ -319,12 +303,7 @@ export type DatosParada = {
   latitud: number;
   longitud: number;
   elevacion: number | undefined;
-  techo: boolean;
-  iluminacion: boolean;
-  taquilla: boolean;
-  vigilancia: boolean;
-  estacionamiento: boolean;
-  bicicletas: boolean;
+  equipamiento: string[];
   codigoVia: string;
   hitos: HitoClave[] | undefined;
 };
@@ -407,12 +386,9 @@ function parsearParada(input: unknown): DatosParada {
     latitud,
     longitud,
     elevacion: optionalNumber(body.elevacion, "elevacion"),
-    techo: optionalBoolean(body.techo, "techo") ?? false,
-    iluminacion: optionalBoolean(body.iluminacion, "iluminacion") ?? false,
-    taquilla: optionalBoolean(body.taquilla, "taquilla") ?? false,
-    vigilancia: optionalBoolean(body.vigilancia, "vigilancia") ?? false,
-    estacionamiento: optionalBoolean(body.estacionamiento, "estacionamiento") ?? false,
-    bicicletas: optionalBoolean(body.bicicletas, "bicicletas") ?? false,
+    equipamiento: (optionalStringArray(body.equipamiento, "equipamiento", 30) ?? []).map(
+      (item) => requiredEnum(item, "equipamiento", EQUIPAMIENTOS_PARADA),
+    ),
     codigoVia: parte(body.codigoVia, "codigoVia", MAXIMO_CODIGO_VIA),
     hitos,
   };
@@ -444,6 +420,20 @@ async function reemplazarHitos(
          (codigo_oficial, nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado)
        VALUES ($1, $2, $3, $4, $5)`,
       [codigo, hito.nombre, hito.parroquia, hito.municipio, hito.estado],
+    );
+  }
+}
+
+async function reemplazarEquipamiento(
+  tx: Queryable,
+  codigo: string,
+  equipamiento: string[],
+): Promise<void> {
+  await tx.query("DELETE FROM parada_equipamiento WHERE codigo_oficial = $1", [codigo]);
+  for (const item of equipamiento) {
+    await tx.query(
+      "INSERT INTO parada_equipamiento (codigo_oficial, equipamiento) VALUES ($1, $2)",
+      [codigo, item],
     );
   }
 }
@@ -513,10 +503,9 @@ async function crearParadaEnTx(tx: Queryable, input: unknown): Promise<ParadaDto
     `INSERT INTO parada
        (codigo_oficial, nombre, modalidad, tarifa, nivel_accesibilidad,
         estado_operativo, frecuencia_min, aforo_max, apertura, cierre,
-        latitud, longitud, elevacion, techo, iluminacion, taquilla,
-        vigilancia, estacionamiento, bicicletas, codigo_via)
+        latitud, longitud, elevacion, codigo_via)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
-             $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)`,
+             $11, $12, $13, $14)`,
     [
       datos.codigoOficial,
       datos.nombre,
@@ -531,15 +520,10 @@ async function crearParadaEnTx(tx: Queryable, input: unknown): Promise<ParadaDto
       datos.latitud,
       datos.longitud,
       datos.elevacion ?? null,
-      datos.techo,
-      datos.iluminacion,
-      datos.taquilla,
-      datos.vigilancia,
-      datos.estacionamiento,
-      datos.bicicletas,
       datos.codigoVia,
     ],
   );
+  await reemplazarEquipamiento(tx, datos.codigoOficial, datos.equipamiento);
   await reemplazarHitos(tx, datos.codigoOficial, datos.hitos ?? []);
   return leerParada(tx, datos.codigoOficial);
 }
@@ -615,14 +599,8 @@ async function actualizarParadaEnTx(
             latitud = $11,
             longitud = $12,
             elevacion = $13,
-            techo = $14,
-            iluminacion = $15,
-            taquilla = $16,
-            vigilancia = $17,
-            estacionamiento = $18,
-            bicicletas = $19,
-            codigo_via = $20
-      WHERE codigo_oficial = $21
+            codigo_via = $14
+      WHERE codigo_oficial = $15
       RETURNING codigo_oficial`,
     [
       datos.codigoOficial,
@@ -638,18 +616,13 @@ async function actualizarParadaEnTx(
       datos.latitud,
       datos.longitud,
       datos.elevacion ?? null,
-      datos.techo,
-      datos.iluminacion,
-      datos.taquilla,
-      datos.vigilancia,
-      datos.estacionamiento,
-      datos.bicicletas,
       datos.codigoVia,
       codigoAnterior,
     ],
   );
   if (resultado.rows.length === 0) return null;
 
+  await reemplazarEquipamiento(tx, datos.codigoOficial, datos.equipamiento);
   if (datos.hitos !== undefined) {
     await reemplazarHitos(tx, datos.codigoOficial, datos.hitos);
   }

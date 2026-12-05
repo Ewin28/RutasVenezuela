@@ -41,3 +41,13 @@ export const ESTADOS_PARADA = [
   "en mantenimiento",
   "fuera de servicio",
 ] as const;
+
+/** Equipamiento de una parada: atributo multivaluado con dominio cerrado. */
+export const EQUIPAMIENTOS_PARADA = [
+  "techo",
+  "iluminacion",
+  "taquilla",
+  "vigilancia",
+  "estacionamiento",
+  "bicicletas",
+] as const;

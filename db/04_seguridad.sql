@@ -106,7 +106,8 @@ GRANT SELECT (contrasena) ON usuario TO rv_app;
 GRANT INSERT, UPDATE, DELETE ON estado, municipio, parroquia TO rv_territorio;
 GRANT INSERT, UPDATE, DELETE ON categoria, hito, hito_categoria, hito_horario,
   evento, punto_anclaje TO rv_patrimonio;
-GRANT INSERT, UPDATE, DELETE ON via, via_modo_permitido, parada, parada_cercana_hito
+GRANT INSERT, UPDATE, DELETE ON via, via_modo_permitido, parada, parada_cercana_hito,
+  parada_equipamiento
   TO rv_movilidad;
 GRANT INSERT, UPDATE, DELETE ON visitante, visitante_accesibilidad, guia,
   guia_especialidad, guia_idioma, comercio, institucion, validador, usuario

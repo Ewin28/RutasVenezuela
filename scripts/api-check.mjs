@@ -585,15 +585,39 @@ try {
       latitud: 10.5,
       longitud: -66.9,
       elevacion: 12,
-      techo: true,
+      equipamiento: ["techo", "taquilla"],
       hitos: [hitosCercanos[0].id],
     });
     assert(
-      "POST parada: 201 con hito cercano",
+      "POST parada: 201 con hito cercano y equipamiento",
       paradaCreada.status === 201 &&
         paradaCreada.body?.data?.hitos?.length === 1 &&
-        paradaCreada.body?.data?.techo === true,
+        paradaCreada.body?.data?.equipamiento?.includes("techo") &&
+        paradaCreada.body?.data?.equipamiento?.includes("taquilla"),
       JSON.stringify(paradaCreada),
+    );
+
+    const paradaEquipamientoInvalido = await send("/api/movilidad/paradas", "POST", {
+      codigoOficial: "P-902",
+      nombre: "Parada con equipamiento inventado",
+      modalidad: "metro",
+      codigoVia: "V-900",
+      tarifa: 0,
+      nivelAccesibilidad: 3,
+      estadoOperativo: "activa",
+      frecuenciaMin: 10,
+      aforoMax: 50,
+      apertura: "06:00",
+      cierre: "20:00",
+      latitud: 10.5,
+      longitud: -66.9,
+      equipamiento: ["wifi"],
+    });
+    assert(
+      "POST parada: rechaza un equipamiento fuera del dominio",
+      paradaEquipamientoInvalido.status === 400 &&
+        paradaEquipamientoInvalido.body?.error?.field === "equipamiento",
+      JSON.stringify(paradaEquipamientoInvalido),
     );
 
     const paradaEnViaCerrada = await send("/api/movilidad/paradas", "POST", {
@@ -632,12 +656,19 @@ try {
       cierre: "18:30",
       latitud: 10.5,
       longitud: -66.9,
+      equipamiento: ["vigilancia"],
     });
     assert(
       "PUT parada: cambia clave y conserva los hitos cercanos",
       paradaEditada.status === 200 &&
         paradaEditada.body?.data?.codigoOficial === "P-901" &&
         paradaEditada.body?.data?.hitos?.length === 1,
+      JSON.stringify(paradaEditada),
+    );
+    assert(
+      "PUT parada: reemplaza el equipamiento",
+      paradaEditada.body?.data?.equipamiento?.length === 1 &&
+        paradaEditada.body?.data?.equipamiento?.[0] === "vigilancia",
       JSON.stringify(paradaEditada),
     );
     assert(

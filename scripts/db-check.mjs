@@ -1067,6 +1067,22 @@ const { rows: cuentasAntes } = await db.query(`
 for (const file of scripts) {
   await db.exec(await readFile(path.join(root, "db", file), "utf8"));
 }
+// Corrección del ERE: el equipamiento de la parada no es un conjunto de columnas
+// booleanas sino un atributo multivaluado con dominio cerrado.
+await expectCount(
+  "corrección ERE: la parada no guarda el equipamiento como columnas booleanas",
+  `SELECT count(*)::int FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'parada'
+      AND column_name IN ('techo','iluminacion','taquilla','vigilancia',
+                          'estacionamiento','bicicletas')`,
+  0,
+);
+await expectCount(
+  "corrección ERE: el equipamiento de la parada es un atributo multivaluado",
+  `SELECT (to_regclass('public.parada_equipamiento') IS NOT NULL)::int`,
+  1,
+);
+
 const { rows: cuentasDespues } = await db.query(`
   SELECT rolname, oid::int AS id FROM pg_roles
   WHERE rolname IN ('rv_app','rv_analista','rv_admin') ORDER BY rolname`);
