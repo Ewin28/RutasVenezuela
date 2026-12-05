@@ -1083,6 +1083,28 @@ await expectCount(
   1,
 );
 
+// Corrección del ERE: el punto de anclaje deja de ser débil y pasa a ser una entidad
+// fuerte identificada por su propio código.
+await expectCount(
+  "corrección ERE: el punto de anclaje es una entidad fuerte con clave propia",
+  `SELECT (count(*) = 1)::int FROM information_schema.key_column_usage
+    WHERE table_schema = 'public' AND table_name = 'punto_anclaje'
+      AND constraint_name = 'pk_punto_anclaje'`,
+  1,
+);
+await expectError(
+  "corrección ERE: el código del punto de anclaje no se repite entre hitos",
+  `BEGIN;
+   INSERT INTO punto_anclaje
+     (codigo, nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado,
+      id_recurso_3d, escala, radio_activacion, latitud, longitud, altitud,
+      azimut, inclinacion, rotacion)
+   VALUES ('PA-01', 'Panteón Nacional', 'Altagracia', 'Libertador', 'Distrito Capital',
+           'duplicado-v1', 1.000, 10.00, 10.5128, -66.9074, 893, 0, 0, 0);
+   COMMIT;`,
+  "pk_punto_anclaje",
+);
+
 const { rows: cuentasDespues } = await db.query(`
   SELECT rolname, oid::int AS id FROM pg_roles
   WHERE rolname IN ('rv_app','rv_analista','rv_admin') ORDER BY rolname`);

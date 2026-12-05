@@ -48,6 +48,12 @@ columnas booleanas: `parada_equipamiento (codigo_oficial, equipamiento)` con los
 enunciado (`techo`, `iluminacion`, `taquilla`, `vigilancia`, `estacionamiento`, `bicicletas`).
 La corrección del ERE pedía exactamente eso.
 
+### Clave de `punto_anclaje`
+
+El punto de anclaje es una entidad fuerte: su clave es `codigo` y el hito queda como referencia
+obligatoria por clave foránea. La corrección del ERE cuestionaba que fuera débil teniendo código
+propio, así que se dejó fuerte.
+
 Restricciones implementadas:
 
 | Regla | Implementación |

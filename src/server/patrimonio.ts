@@ -139,11 +139,7 @@ const CONSULTA_PUNTOS = `${SELECCION_PUNTOS}
 `;
 
 const CONSULTA_PUNTO = `${SELECCION_PUNTOS}
-   WHERE p.nombre_hito = $2
-     AND p.nombre_parroquia = $3
-     AND p.nombre_municipio = $4
-     AND p.nombre_estado = $5
-     AND p.codigo = $1
+   WHERE p.codigo = $1
 `;
 
 const CONSULTA_HITOS = `
@@ -190,7 +186,7 @@ function mapEvento(fila: FilaEvento): EventoDto {
 function mapPunto(fila: FilaPunto): PuntoDto {
   const hito = hitoDeFila(fila);
   return {
-    id: codificar(fila.codigo, hito.nombre, hito.parroquia, hito.municipio, hito.estado),
+    id: fila.codigo,
     codigo: fila.codigo,
     hitoId: encodeHitoClave(hito),
     hitoEtiqueta: etiquetaHito(hito.nombre, hito.parroquia, hito.municipio),
@@ -305,7 +301,7 @@ function decodificar(raw: string, partes: number, etiqueta: string): string[] {
 }
 
 type ClaveEvento = { nombreEvento: string; hito: HitoClave };
-type ClavePunto = { codigo: string; hito: HitoClave };
+type ClavePunto = { codigo: string };
 
 function parseClaveEvento(raw: string): ClaveEvento {
   const [nombreEvento, nombre, parroquia, municipio, estado] = decodificar(
@@ -317,12 +313,17 @@ function parseClaveEvento(raw: string): ClaveEvento {
 }
 
 function parseClavePunto(raw: string): ClavePunto {
-  const [codigo, nombre, parroquia, municipio, estado] = decodificar(
-    raw,
-    5,
-    "punto de anclaje",
-  );
-  return { codigo, hito: { nombre, parroquia, municipio, estado } };
+  const codigo = raw.trim();
+  if (codigo === "") {
+    throw new ValidationError("clave", "La clave del punto de anclaje no puede estar vacía.");
+  }
+  if (codigo.includes(SEPARADOR)) {
+    throw new ValidationError(
+      "clave",
+      'La clave del punto de anclaje no puede contener el carácter "~".',
+    );
+  }
+  return { codigo };
 }
 
 export type DatosEvento = {
@@ -416,10 +417,7 @@ async function buscarPunto(
   tx: Queryable,
   clave: ClavePunto,
 ): Promise<PuntoDto | null> {
-  const filas = await tx.query<FilaPunto>(CONSULTA_PUNTO, [
-    clave.codigo,
-    ...parametrosHito(clave.hito),
-  ]);
+  const filas = await tx.query<FilaPunto>(CONSULTA_PUNTO, [clave.codigo]);
   const fila = filas.rows[0];
   return fila ? mapPunto(fila) : null;
 }
@@ -487,7 +485,7 @@ async function crearPuntoEnTx(tx: Queryable, input: unknown): Promise<PuntoDto> 
       datos.rotacion,
     ],
   );
-  return leerPunto(tx, { codigo: datos.codigo, hito: datos.hito });
+  return leerPunto(tx, { codigo: datos.codigo });
 }
 
 export async function crearPatrimonio(
@@ -566,11 +564,7 @@ async function actualizarPuntoEnTx(
             azimut           = $12,
             inclinacion      = $13,
             rotacion         = $14
-      WHERE nombre_hito      = $15
-        AND nombre_parroquia = $16
-        AND nombre_municipio = $17
-        AND nombre_estado    = $18
-        AND codigo           = $19
+      WHERE codigo           = $15
       RETURNING codigo`,
     [
       ...parametrosHito(datos.hito),
@@ -584,12 +578,11 @@ async function actualizarPuntoEnTx(
       datos.azimut,
       datos.inclinacion,
       datos.rotacion,
-      ...parametrosHito(clave.hito),
       clave.codigo,
     ],
   );
   if (resultado.rows.length === 0) return null;
-  return leerPunto(tx, { codigo: datos.codigo, hito: datos.hito });
+  return leerPunto(tx, { codigo: datos.codigo });
 }
 
 export async function actualizarPatrimonio(
@@ -641,13 +634,9 @@ async function eliminarEnTx(
     const clave = parseClavePunto(claveRaw);
     const resultado = await tx.query(
       `DELETE FROM punto_anclaje
-        WHERE nombre_hito      = $1
-          AND nombre_parroquia = $2
-          AND nombre_municipio = $3
-          AND nombre_estado    = $4
-          AND codigo           = $5
+        WHERE codigo = $1
         RETURNING codigo`,
-      [...parametrosHito(clave.hito), clave.codigo],
+      [clave.codigo],
     );
     return resultado.rows.length > 0;
   } catch (error) {

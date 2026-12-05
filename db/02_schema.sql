@@ -161,12 +161,15 @@ CREATE INDEX ix_evento_hito
 -- Patrimonio — punto de anclaje
 -- ---------------------------------------------------------------------------
 
+-- Corrección del ERE: el punto de anclaje es una entidad fuerte. Tiene código propio,
+-- así que su clave es ese código y no la clave del hito más una clave parcial. El hito
+-- sigue siendo obligatorio y la relación se mantiene por clave foránea.
 CREATE TABLE punto_anclaje (
+  codigo           varchar(40)   NOT NULL,
   nombre_hito      varchar(80)   NOT NULL,
   nombre_parroquia varchar(60)   NOT NULL,
   nombre_municipio varchar(60)   NOT NULL,
   nombre_estado    varchar(60)   NOT NULL,
-  codigo           varchar(40)   NOT NULL,
   id_recurso_3d    varchar(120)  NOT NULL,
   escala           numeric(8, 3) NOT NULL,
   radio_activacion numeric(8, 2) NOT NULL,
@@ -177,7 +180,7 @@ CREATE TABLE punto_anclaje (
   inclinacion      numeric(6, 2) NOT NULL,
   rotacion         numeric(6, 2) NOT NULL,
   CONSTRAINT pk_punto_anclaje
-    PRIMARY KEY (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado, codigo),
+    PRIMARY KEY (codigo),
   CONSTRAINT fk_punto_anclaje_hito
     FOREIGN KEY (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado)
     REFERENCES hito (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado)

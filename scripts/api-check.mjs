@@ -1143,11 +1143,14 @@ try {
       }),
     );
     assert(
-      "Patrimonio: claves compuestas de cinco partes y etiqueta del hito",
+      "Patrimonio: evento con clave compuesta y punto de anclaje con clave propia",
       datosPatrimonio?.eventos[0]?.id.split("~").length === 5 &&
-        datosPatrimonio?.puntos[0]?.id.split("~").length === 5 &&
+        datosPatrimonio?.puntos[0]?.id === datosPatrimonio?.puntos[0]?.codigo &&
         typeof datosPatrimonio?.eventos[0]?.hitoEtiqueta === "string",
-      JSON.stringify(datosPatrimonio?.eventos?.[0]),
+      JSON.stringify({
+        evento: datosPatrimonio?.eventos?.[0],
+        punto: datosPatrimonio?.puntos?.[0],
+      }),
     );
 
     if (hitoAbierto && hitoCerrado) {
@@ -1263,6 +1266,15 @@ try {
         puntoAzimutFalso.status === 400 &&
           puntoAzimutFalso.body?.error?.constraint === "ck_punto_anclaje_azimut",
         JSON.stringify(puntoAzimutFalso),
+      );
+      const puntoCodigoRepetido = await send("/api/patrimonio/puntos", "POST", {
+        ...puntoBase,
+        codigo: "PA-01",
+      });
+      assert(
+        "POST punto de anclaje: rechaza un código ya usado en otro hito",
+        puntoCodigoRepetido.status === 409,
+        JSON.stringify(puntoCodigoRepetido),
       );
       if (puntoCreado.status === 201) {
         assert(
