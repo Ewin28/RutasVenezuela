@@ -205,8 +205,8 @@ try {
     const catalogos = await call("/api/catalogos");
     assert("catálogos: 3 estados", catalogos.body?.data?.estados?.length === 3, JSON.stringify(catalogos.body));
     assert(
-      "catálogos: 7 parroquias",
-      catalogos.body?.data?.parroquias?.length === 7,
+      "catálogos: 8 parroquias",
+      catalogos.body?.data?.parroquias?.length === 8,
       JSON.stringify(catalogos.body?.data?.parroquias),
     );
     assert(
@@ -385,8 +385,8 @@ try {
     const parroquias = territorio.body?.data?.parroquias ?? [];
     assert("GET /api/territorio: 3 estados", territorio.status === 200 && estados.length === 3, JSON.stringify(territorio.body));
     assert(
-      "GET /api/territorio: 2 municipios y 7 parroquias",
-      municipios.length === 2 && parroquias.length === 7,
+      "GET /api/territorio: 3 municipios y 8 parroquias",
+      municipios.length === 3 && parroquias.length === 8,
       JSON.stringify(territorio.body?.data),
     );
     assert(

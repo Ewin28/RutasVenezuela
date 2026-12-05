@@ -19,7 +19,8 @@ INSERT INTO estado (nombre_estado) VALUES
 
 INSERT INTO municipio (nombre_municipio, nombre_estado) VALUES
   ('Libertador', 'Distrito Capital'),
-  ('Miranda', 'Falcón');
+  ('Miranda', 'Falcón'),
+  ('Chacao', 'Miranda');
 
 INSERT INTO parroquia (nombre_parroquia, nombre_municipio, nombre_estado) VALUES
   ('Catedral',    'Libertador', 'Distrito Capital'),
@@ -28,7 +29,8 @@ INSERT INTO parroquia (nombre_parroquia, nombre_municipio, nombre_estado) VALUES
   ('La Candelaria', 'Libertador', 'Distrito Capital'),
   ('El Recreo',   'Libertador', 'Distrito Capital'),
   ('Antímano',    'Libertador', 'Distrito Capital'),
-  ('San Gabriel', 'Miranda',    'Falcón');
+  ('San Gabriel', 'Miranda',    'Falcón'),
+  ('Chacao',     'Chacao',     'Miranda');
 
 INSERT INTO categoria (nombre_categoria, descripcion) VALUES
   ('Histórico',    'Sitios y edificaciones con valor histórico.'),
