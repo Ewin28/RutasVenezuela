@@ -1040,11 +1040,15 @@ await expectCount("seguridad: el analista no lee hashes ni cuentas bancarias",
     AND NOT has_column_privilege('rv_analista','comercio','cuenta_bancaria','SELECT')
     AND has_column_privilege('rv_analista','usuario','tipo','SELECT')
     AND has_column_privilege('rv_analista','comercio','razon_social','SELECT'))::int`, 1);
-await expectCount("seguridad: la app conserva gestión de actores sin lectura de hashes",
+await expectCount("seguridad: la app lee el hash para autenticar y conserva la gestión de actores",
   `SELECT (
-    NOT has_column_privilege('rv_app','usuario','contrasena','SELECT')
+    has_column_privilege('rv_app','usuario','contrasena','SELECT')
     AND has_column_privilege('rv_app','usuario','contrasena','UPDATE')
     AND has_column_privilege('rv_app','comercio','cuenta_bancaria','SELECT'))::int`, 1);
+await expectAllowedAs("seguridad: la app consulta el hash de una cuenta",
+  "rv_app", "SELECT contrasena FROM usuario LIMIT 1");
+await expectDeniedAs("seguridad: el analista no consulta el hash de una cuenta",
+  "rv_analista", "SELECT contrasena FROM usuario LIMIT 1");
 
 
 await expectCount("VA-04: el analista lee hitos pero no marca visitas",

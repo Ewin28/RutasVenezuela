@@ -150,7 +150,7 @@ npm start
 | `npm run build` | Build de producción y prerender de las pantallas. | — |
 | `npm start` | Sirve el build de producción. | `npm run build` antes. |
 | `npm run typecheck` | TypeScript estricto sin emitir archivos. | — |
-| `npm run db:check` | Aplica los cuatro SQL en PGlite y prueba cada restricción (149 casos). | — |
+| `npm run db:check` | Aplica los cuatro SQL en PGlite y prueba cada restricción (151 casos). | — |
 | `npm run api:check` | Levanta PGlite + `next start` y ejerce la API (200 casos). | `npm run build` antes. |
 
 ## Pantallas
@@ -210,7 +210,9 @@ La app pide iniciar sesión en `/ingresar`. Hay dos tipos de sesión sobre la mi
 | Visitante | Cuentas `VISITANTE` | Catálogo público `/explorar` | `USR-001`, `USR-002` |
 
 Todas las cuentas de la semilla usan la contraseña **`demo1234`**. El login verifica el hash
-`scrypt` de `usuario.contrasena`; la API nunca devuelve ese campo.
+`scrypt` de `usuario.contrasena`; la API nunca devuelve ese campo. Para poder autenticar,
+`db/04_seguridad.sql` concede `SELECT (contrasena)` **solo a la cuenta `rv_app`**: los reportes,
+`rv_lectura` y `rv_analista` siguen sin acceso a la columna.
 
 La sesión se guarda en una cookie `HttpOnly`, `SameSite=Lax`, firmada con HMAC-SHA256 y con
 vencimiento de 8 horas. La firma usa `SESSION_SECRET`; si no está definida, la app usa un
@@ -378,7 +380,7 @@ crear objetos. El detalle y la matriz de permisos están en
 
 ```bash
 npm run typecheck     # TypeScript estricto
-npm run db:check      # 149/149 comprobaciones del esquema y la seguridad
+npm run db:check      # 151/151 comprobaciones del esquema y la seguridad
 npm run build         # build de producción
 npm run api:check     # 200/200 casos de la API (requiere el build anterior)
 ```
@@ -407,7 +409,7 @@ Hecho:
 - Pantallas de los módulos 3.1–3.5 y reportes 3.6–3.8.
 - Esquema PostgreSQL de territorio, patrimonio, movilidad, actores, rutas, comercial, monitoreo y comunidad, con sus restricciones.
 - Hitos, Rutas, Experiencias, Credenciales, Incidencias, Evaluaciones, Territorio, Movilidad, Actores y Patrimonio conectados a PostgreSQL.
-- Verificación automática del esquema y la seguridad (149 casos) y de la API (200 casos).
+- Verificación automática del esquema y la seguridad (151 casos) y de la API (200 casos).
 - Prueba del esquema completo (35 tablas) contra PostgreSQL 17.10 instalado el 29/11.
 - Funciones de los reportes R-01 a R-04 en el esquema (`reporte_*`), con 13 comprobaciones nuevas.
 - Seguridad de la base: roles por módulo, cuentas `rv_app`/`rv_analista`/`rv_admin` y privilegios del sistema y de objetos (T09).

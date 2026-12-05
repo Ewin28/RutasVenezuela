@@ -98,6 +98,11 @@ GRANT SELECT (rif, razon_social, categoria_comercial, aforo, permiso_sanitario, 
   ON comercio TO rv_lectura;
 GRANT SELECT (cuenta_bancaria) ON comercio TO rv_actores;
 
+-- La aplicación autentica a sus usuarios: necesita leer el hash de la cuenta que
+-- intenta entrar para verificarlo en el servidor. El privilegio es solo de la cuenta
+-- de la app; rv_lectura, los reportes y rv_analista siguen sin ver la columna.
+GRANT SELECT (contrasena) ON usuario TO rv_app;
+
 GRANT INSERT, UPDATE, DELETE ON estado, municipio, parroquia TO rv_territorio;
 GRANT INSERT, UPDATE, DELETE ON categoria, hito, hito_categoria, hito_horario,
   evento, punto_anclaje TO rv_patrimonio;

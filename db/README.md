@@ -192,6 +192,7 @@ Los roles de grupo agrupan permisos por módulo y las cuentas de acceso los here
 | Rol de grupo | Privilegios sobre objetos |
 | --- | --- |
 | `rv_lectura` | Lectura de tablas operativas con permisos por columna en `usuario` y `comercio`. |
+| `rv_app` (cuenta) | Además de `rv_operador`, `SELECT` sobre `usuario.contrasena` para autenticar el inicio de sesión. |
 | `rv_territorio` | `INSERT`, `UPDATE`, `DELETE` en `estado`, `municipio` y `parroquia`. |
 | `rv_patrimonio` | DML en `categoria`, `hito`, `hito_categoria`, `hito_horario`, `evento` y `punto_anclaje`. |
 | `rv_movilidad` | DML en `via`, `via_modo_permitido`, `parada` y `parada_cercana_hito`. |
@@ -234,7 +235,7 @@ Ajustá el puerto al de tu instalación. `04_seguridad.sql` se puede aplicar má
 que cada restricción acepte lo válido y rechace lo inválido, incluidos los privilegios:
 
 ```bash
-npm run db:check     # 149 comprobaciones sobre el esquema y la seguridad
+npm run db:check     # 151 comprobaciones sobre el esquema y la seguridad
 npm run api:check    # 200 comprobaciones de la API contra Next + PGlite
 ```
 
