@@ -125,9 +125,34 @@ function prepararRuta({ itinerario, ...fila }: RutaFila): Ruta {
   };
 }
 
-export async function listRutas(): Promise<Ruta[]> {
+export async function listRutas(
+  filtros: { tipo?: string; municipio?: string; categoria?: string } = {},
+): Promise<Ruta[]> {
+  const condiciones: string[] = [];
+  const valores: unknown[] = [];
+  if (filtros.tipo) {
+    valores.push(filtros.tipo);
+    condiciones.push(`r.tipo = $${valores.length}`);
+  }
+  if (filtros.municipio) {
+    valores.push(filtros.municipio);
+    condiciones.push(`r.municipio_ruta = $${valores.length}`);
+  }
+  if (filtros.categoria) {
+    valores.push(filtros.categoria);
+    condiciones.push(
+      `EXISTS (
+         SELECT 1 FROM ruta_categoria rc
+          WHERE (rc.nombre_ruta, rc.municipio_ruta, rc.estado_ruta) =
+                (r.nombre_ruta, r.municipio_ruta, r.estado_ruta)
+            AND rc.nombre_categoria = $${valores.length}
+       )`,
+    );
+  }
+  const donde = condiciones.length ? `WHERE ${condiciones.join(" AND ")} ` : "";
   const { rows } = await db.query<RutaFila>(
-    `${seleccionarRutas} ORDER BY r.nombre_ruta, r.municipio_ruta, r.estado_ruta`,
+    `${seleccionarRutas} ${donde}ORDER BY r.nombre_ruta, r.municipio_ruta, r.estado_ruta`,
+    valores,
   );
   return rows.map(prepararRuta);
 }

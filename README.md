@@ -237,7 +237,7 @@ Todas las rutas devuelven JSON. Base: `http://localhost:3000`.
 | POST | `/api/territorio/:nivel` | Alta en `estados`, `municipios` o `parroquias`. |
 | PUT | `/api/territorio/:nivel/:clave` | Edición; renombrar o mover arrastra los hijos por `ON UPDATE CASCADE`. |
 | DELETE | `/api/territorio/:nivel/:clave` | Baja; responde 400 si hay registros dependientes. |
-| GET | `/api/movilidad` | Vías con sus modos, paradas con su vía e hitos cercanos, y el catálogo de hitos. |
+| GET | `/api/movilidad` | Vías con sus modos, paradas con su vía e hitos cercanos, y el catálogo de hitos. Filtra en el servidor con `?estado=`, `?tipo=`, `?modalidad=`, `?via=` y `?estadoParada=`. |
 | GET | `/api/movilidad/:recurso/:codigo` | Vía o parada puntual. |
 | POST | `/api/movilidad/vias` | Alta de vía con sus modos permitidos. |
 | POST | `/api/movilidad/paradas` | Alta de parada con servicios, horario e hitos cercanos. |
@@ -260,6 +260,8 @@ Todas las rutas devuelven JSON. Base: `http://localhost:3000`.
 | GET | `/api/categorias/:nombre` | Categoría puntual. |
 | PUT | `/api/categorias/:nombre` | Edición; el nombre puede cambiar y arrastra hitos y rutas. |
 | DELETE | `/api/categorias/:nombre` | Baja; responde 400 si tiene hitos o rutas asociadas. |
+| GET | `/api/rutas` | Listado de rutas. Filtra en el servidor con `?tipo=`, `?municipio=` y `?categoria=`. |
+| POST | `/api/rutas` | Alta de ruta con itinerario, categorías, guías, vías y preferencias. |
 | GET | `/api/rutas/mias` | Rutas dinámicas del visitante de la sesión; 401 sin sesión y 403 si no es visitante. |
 | POST | `/api/rutas/mias` | Crea una ruta dinámica: el tipo y el creador salen de la sesión, y el territorio, las categorías y las vías se derivan de los puntos elegidos. |
 | GET | `/api/consultas/anclajes-cercanos` | C-01 y P-10: anclajes cuyo radio de activación alcanza la posición (`?latitud=`, `?longitud=`, `?elevacion=`, `?radio=`). |

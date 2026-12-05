@@ -50,7 +50,7 @@ cambia las firmas de los procedimientos de VA-04.
 | T2 | Ruta dinámica creada por el visitante | S2 | Edwin | 05/12 | hecho — la sesión guarda `documento`, `POST /api/rutas/mias` fija tipo y creador y deriva territorio, categorías y vías, y `/explorar/crear-ruta` arma el recorrido con "Mis rutas"; `api:check` 220/220 |
 | T3 | Consultas C-01, C-03, C-04, C-07, P-09 y P-10 | S3 | Edwin | 05/12 | hecho — seis funciones de solo lectura en `02_schema.sql`, `src/server/consultas.ts`, `/api/consultas/:consulta` y la pantalla `/consultas`; `db:check` 163/163 y `api:check` 229/229 |
 | T4 | Participaciones T01, T02 y T03 | S4 | Edwin | 05/12 | documentadas, no automatizadas — `db:check` verifica que los datos las cumplen y `db/README.md` explica por qué no hay trigger: el CRUD crea el padre antes que sus hijos |
-| T5 | Filtros en el servidor de los módulos de Edwin | S5 | Edwin | 05/12 | pendiente |
+| T5 | Filtros en el servidor de los módulos de Edwin | S5 | Edwin | 05/12 | hecho — `/api/movilidad` filtra vías por estado y tipo y paradas por modalidad, vía y estado; `/api/rutas` filtra por tipo, municipio y categoría; `api:check` 237/237 |
 | T6 | Volumen de datos de prueba | S6 | Edwin, Axel | 05/12 | pendiente |
 | T7 | Autoría en los scripts y etiquetas de trazabilidad | S7 | Edwin | 05/12 | pendiente |
 | T8 | `tipo_documento` en visitante | S8 | Edwin, Axel | 05/12 | pendiente — requiere coordinación con Axel |

@@ -3,9 +3,16 @@ import { guardarRuta, listRutas } from "@/server/rutas";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    return json({ data: await listRutas() });
+    const search = new URL(request.url).searchParams;
+    return json({
+      data: await listRutas({
+        tipo: search.get("tipo") ?? undefined,
+        municipio: search.get("municipio") ?? undefined,
+        categoria: search.get("categoria") ?? undefined,
+      }),
+    });
   } catch (error) {
     return handleError(error);
   }

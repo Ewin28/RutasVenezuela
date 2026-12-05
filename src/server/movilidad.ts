@@ -217,12 +217,59 @@ export function parseRecurso(raw: string): Recurso {
   return raw as Recurso;
 }
 
+export type FiltrosMovilidad = {
+  estadoVia?: string;
+  tipoVia?: string;
+  modalidadParada?: string;
+  viaParada?: string;
+  estadoParada?: string;
+};
+
 export async function listarMovilidad(
+  filtros: FiltrosMovilidad = {},
   executor: Queryable = db,
 ): Promise<MovilidadDto> {
+  const condicionesVias: string[] = [];
+  const valoresVias: unknown[] = [];
+  if (filtros.estadoVia) {
+    valoresVias.push(filtros.estadoVia);
+    condicionesVias.push(`v.estado = $${valoresVias.length}`);
+  }
+  if (filtros.tipoVia) {
+    valoresVias.push(filtros.tipoVia);
+    condicionesVias.push(`v.tipo = $${valoresVias.length}`);
+  }
+  const sqlVias = condicionesVias.length
+    ? CONSULTA_VIAS.replace(
+        "ORDER BY v.codigo",
+        `WHERE ${condicionesVias.join(" AND ")} ORDER BY v.codigo`,
+      )
+    : CONSULTA_VIAS;
+
+  const condicionesParadas: string[] = [];
+  const valoresParadas: unknown[] = [];
+  if (filtros.modalidadParada) {
+    valoresParadas.push(filtros.modalidadParada);
+    condicionesParadas.push(`p.modalidad = $${valoresParadas.length}`);
+  }
+  if (filtros.viaParada) {
+    valoresParadas.push(filtros.viaParada);
+    condicionesParadas.push(`p.codigo_via = $${valoresParadas.length}`);
+  }
+  if (filtros.estadoParada) {
+    valoresParadas.push(filtros.estadoParada);
+    condicionesParadas.push(`p.estado_operativo = $${valoresParadas.length}`);
+  }
+  const sqlParadas = condicionesParadas.length
+    ? CONSULTA_PARADAS.replace(
+        "ORDER BY p.codigo_oficial",
+        `WHERE ${condicionesParadas.join(" AND ")} ORDER BY p.codigo_oficial`,
+      )
+    : CONSULTA_PARADAS;
+
   const [vias, paradas, hitos] = await Promise.all([
-    executor.query<FilaVia>(CONSULTA_VIAS),
-    executor.query<FilaParada>(CONSULTA_PARADAS),
+    executor.query<FilaVia>(sqlVias, valoresVias),
+    executor.query<FilaParada>(sqlParadas, valoresParadas),
     executor.query<FilaHito>(CONSULTA_HITOS),
   ]);
 

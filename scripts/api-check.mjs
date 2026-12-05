@@ -2060,6 +2060,83 @@ try {
       );
     }
 
+    // Filtros en el servidor de los módulos de Edwin.
+    {
+      const porTipoVia = await call("/api/movilidad?tipo=calle");
+      assert(
+        "GET /api/movilidad: filtra vías por tipo en el servidor",
+        porTipoVia.status === 200 &&
+          porTipoVia.body?.data?.vias?.length >= 1 &&
+          porTipoVia.body.data.vias.every((via) => via.tipo === "calle"),
+        JSON.stringify(porTipoVia.body?.data?.vias),
+      );
+
+      const porEstadoVia = await call("/api/movilidad?estado=cierre%20parcial");
+      assert(
+        "GET /api/movilidad: filtra vías por estado en el servidor",
+        porEstadoVia.status === 200 &&
+          porEstadoVia.body?.data?.vias?.length >= 1 &&
+          porEstadoVia.body.data.vias.every((via) => via.estado === "cierre parcial"),
+        JSON.stringify(porEstadoVia.body?.data?.vias),
+      );
+
+      const porModalidad = await call("/api/movilidad?modalidad=metro");
+      assert(
+        "GET /api/movilidad: filtra paradas por modalidad en el servidor",
+        porModalidad.status === 200 &&
+          porModalidad.body?.data?.paradas?.length >= 1 &&
+          porModalidad.body.data.paradas.every((parada) => parada.modalidad === "metro"),
+        JSON.stringify(porModalidad.body?.data?.paradas),
+      );
+
+      const porVia = await call("/api/movilidad?via=V-001");
+      assert(
+        "GET /api/movilidad: filtra paradas por vía en el servidor",
+        porVia.status === 200 &&
+          porVia.body?.data?.paradas?.length >= 1 &&
+          porVia.body.data.paradas.every((parada) => parada.codigoVia === "V-001"),
+        JSON.stringify(porVia.body?.data?.paradas),
+      );
+
+      const porEstadoParada = await call("/api/movilidad?estadoParada=activa");
+      assert(
+        "GET /api/movilidad: filtra paradas por estado operativo en el servidor",
+        porEstadoParada.status === 200 &&
+          porEstadoParada.body?.data?.paradas?.length >= 1 &&
+          porEstadoParada.body.data.paradas.every(
+            (parada) => parada.estadoOperativo === "activa",
+          ),
+        JSON.stringify(porEstadoParada.body?.data?.paradas),
+      );
+
+      const rutasDinamicas = await call("/api/rutas?tipo=Din%C3%A1mica");
+      assert(
+        "GET /api/rutas: filtra por tipo en el servidor",
+        rutasDinamicas.status === 200 &&
+          rutasDinamicas.body?.data?.length >= 1 &&
+          rutasDinamicas.body.data.every((ruta) => ruta.tipo === "Dinámica"),
+        JSON.stringify(rutasDinamicas.body?.data?.slice(0, 2)),
+      );
+
+      const rutasMunicipio = await call("/api/rutas?municipio=Libertador");
+      assert(
+        "GET /api/rutas: filtra por municipio en el servidor",
+        rutasMunicipio.status === 200 &&
+          rutasMunicipio.body?.data?.length >= 1 &&
+          rutasMunicipio.body.data.every((ruta) => ruta.municipio === "Libertador"),
+        JSON.stringify(rutasMunicipio.body?.data?.slice(0, 2)),
+      );
+
+      const rutasCategoria = await call("/api/rutas?categoria=Museo");
+      assert(
+        "GET /api/rutas: filtra por categoría en el servidor",
+        rutasCategoria.status === 200 &&
+          rutasCategoria.body?.data?.length >= 1 &&
+          rutasCategoria.body.data.every((ruta) => ruta.categorias.includes("Museo")),
+        JSON.stringify(rutasCategoria.body?.data?.slice(0, 2)),
+      );
+    }
+
   }
 } catch (error) {
   record("ejecución sin excepciones", false, String(error?.stack ?? error));
