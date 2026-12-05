@@ -10,12 +10,28 @@
 --
 -- Incluye territorio (T01–T03), movilidad, actores y rutas (T04–T08).
 -- Incluye también Comercial, Monitoreo y Comunidad.
+--
+-- Autoría de la traducción (según el documento de la Primera Entrega):
+--   Edwin Li     — Territorio y patrimonio (T01–T03, M01–M09) y rutas y movilidad
+--                  (T04–T08, M10–M21): estado, municipio, parroquia, categoría,
+--                  hito y sus hijos, evento, punto_anclaje, ruta y sus hijos,
+--                  dinámica_preferencia_transporte, vía, via_modo_permitido,
+--                  parada y parada_cercana_hito.
+--   Axel Apiscope — Actores (T09–T11, T19, M34, M36–M37) y comercial, monitoreo y
+--                  comunidad (T12–T18, M22–M33, M35, M38–M46): usuario, comercio,
+--                  guía e institución, experiencia, credencial, incidencia,
+--                  evaluación, recorrido y visita.
+-- La corrección del ERE de la profesora se aplicó después: ver los comentarios de
+-- `parada_equipamiento`, `punto_anclaje` y `via`.
 -- ============================================================================
 
 SET client_encoding = 'UTF8';
 
 -- ---------------------------------------------------------------------------
 -- Territorio
+-- T01 (todo estado tiene al menos un municipio) y T02 (todo municipio tiene al
+-- menos una parroquia) son participaciones (1,n): se verifican sobre los datos en
+-- db:check, no con triggers, porque el CRUD crea el padre antes que sus hijos.
 -- ---------------------------------------------------------------------------
 
 CREATE TABLE estado (
@@ -748,8 +764,10 @@ CREATE TABLE ruta (
   municipio_ruta varchar(60) NOT NULL,
   estado_ruta varchar(60) NOT NULL,
   tipo text NOT NULL CHECK (tipo IN ('Fija', 'Dinámica')),
+  -- M12: la duración estimada de una ruta es positiva.
   duracion_estimada integer NOT NULL CHECK (duracion_estimada > 0),
   mejor_horario_inicio time NOT NULL CHECK (mejor_horario_inicio < TIME '24:00'),
+  -- M13: los niveles de dificultad son baja, media y alta.
   nivel_dificultad text NOT NULL CHECK (nivel_dificultad IN ('Baja', 'Media', 'Alta')),
   nro_documento varchar(30) REFERENCES visitante ON UPDATE CASCADE ON DELETE RESTRICT,
   PRIMARY KEY (nombre_ruta, municipio_ruta, estado_ruta),

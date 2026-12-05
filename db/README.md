@@ -23,6 +23,15 @@ psql -U postgres -d rutasvenezuela -v ON_ERROR_STOP=1 -f db/03_seed.sql
 psql -U postgres -d rutasvenezuela -v ON_ERROR_STOP=1 -f db/04_seguridad.sql
 ```
 
+## Autoría de los scripts
+
+Según el documento de la Primera Entrega: Edwin Li tradujo territorio y patrimonio (T01–T03,
+M01–M09) y rutas y movilidad (T04–T08, M10–M21); Axel Apiscope tradujo actores (T09–T11, T19,
+M34, M36–M37) y comercial, monitoreo y comunidad (T12–T18, M22–M33, M35, M38–M46). El encabezado
+de `02_schema.sql` reproduce el reparto y los comentarios junto a cada restricción indican qué
+identificador se implementa. Las correcciones del ERE posteriores a la Primera Entrega están
+anotadas en los comentarios de `parada_equipamiento`, `punto_anclaje` y `via`.
+
 ## Alcance de esta iteración
 
 Tablas: `estado`, `municipio`, `parroquia`, `categoria`, `hito`, `hito_categoria`,
