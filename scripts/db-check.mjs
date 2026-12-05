@@ -93,6 +93,19 @@ for (const file of scripts) {
 }
 pass(`scripts aplicados en orden (${scripts.join(", ")})`);
 
+const { rows: tablasSemilla } = await db.query(
+  "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
+);
+const tablasVacias = [];
+for (const { tablename } of tablasSemilla) {
+  const tabla = '"' + tablename.replaceAll('"', '""') + '"';
+  const { rows } = await db.query(`SELECT EXISTS (SELECT FROM public.${tabla}) AS tiene_datos`);
+  if (!rows[0].tiene_datos) tablasVacias.push(tablename);
+}
+const coberturaSemilla = "semilla: todas las tablas tienen datos de prueba";
+if (tablasVacias.length) fail(coberturaSemilla, `faltan filas en ${tablasVacias.join(", ")}`);
+else pass(coberturaSemilla);
+
 await expectCount("semilla: 8 hitos", "SELECT count(*) FROM hito", 8);
 await expectCount("semilla: 6 categorías", "SELECT count(*) FROM categoria", 6);
 await expectCount("semilla: 6 horarios", "SELECT count(*) FROM hito_horario", 6);
@@ -982,6 +995,84 @@ await expectCount(
 
 await db.exec(await readFile(path.join(root, "db", "04_seguridad.sql"), "utf8"));
 pass("seguridad: 04_seguridad.sql se puede aplicar dos veces");
+
+await expectCount("R-05: una promoción activa en el período aparece con cupo y descuento",
+  `SELECT count(*) FROM reporte_experiencias_vigentes(
+    (CURRENT_TIMESTAMP AT TIME ZONE 'America/Caracas')::date,
+    (CURRENT_TIMESTAMP AT TIME ZONE 'America/Caracas')::date, 'J-41001010-1')
+    WHERE cupo = 8 AND descuento = 10`, 1);
+await expectCount("R-05: excluye promociones fuera del período",
+  "SELECT count(*) FROM reporte_experiencias_vigentes('2000-01-01','2000-01-02',NULL)", 0);
+await expectCount("R-06: agrega calificación, seguridad y comentarios por hito",
+  `SELECT count(*) FROM reporte_evaluaciones_seguridad('2000-01-01','2100-01-01','Hito')
+    WHERE elemento = 'Museo de Bellas Artes' AND calificacion = 4 AND seguridad = 5
+      AND jsonb_array_length(comentarios) = total`, 1);
+await expectCount("R-07: relaciona la parada con ubicación y estado de su vía",
+  `SELECT count(*) FROM reporte_paradas_operativas('fuera de servicio',NULL)
+    WHERE via = 'Camino de la Colonia' AND "estadoVia" = 'cierre total por mantenimiento'
+      AND latitud IS NOT NULL AND longitud IS NOT NULL`, 1);
+await expectCount("R-08: conserva el comercio cuando no tiene promociones vigentes",
+  `SELECT count(*) FROM reporte_comercios_aliados('2000-01-01','gastronomía')
+    WHERE comercio = 'Café del Panteón' AND "totalExperiencias" = 0 AND experiencias = '[]'`, 1);
+await expectCount("Seguridad: el analista puede ejecutar R-05 a R-08",
+  `SELECT count(*) FROM pg_proc WHERE proname IN ('reporte_experiencias_vigentes',
+    'reporte_evaluaciones_seguridad','reporte_paradas_operativas','reporte_comercios_aliados')
+    AND has_function_privilege('rv_analista',oid,'EXECUTE')`, 4);
+
+
+const verificacion = await db.query(`SELECT registrar_verificacion_credencial(
+  repeat('a',64),'CR-DEMO-04', (SELECT id_emision FROM credencial WHERE codigo='CR-DEMO-04'),NULL) AS resultado`);
+if (verificacion.rows[0]?.resultado === "Cancelado") pass("VA-03: reconoce una emisión existente y su estado");
+else fail("VA-03: reconoce una emisión existente y su estado", JSON.stringify(verificacion.rows));
+await db.exec(`SELECT registrar_verificacion_credencial(repeat('b',64), 'CR-DEMO-04', gen_random_uuid(), NULL)`);
+await expectCount("VA-03: registra un identificador de emisión que no coincide",
+  "SELECT count(*) FROM intento_verificacion_credencial WHERE huella=repeat('b',64) AND resultado='No encontrada'", 1);
+await expectCount("VA-03: la app invoca la función pero no puede reescribir la bitácora",
+  `SELECT (has_function_privilege('rv_app','registrar_verificacion_credencial(text,text,uuid,text)','EXECUTE')
+    AND NOT has_table_privilege('rv_app','intento_verificacion_credencial','INSERT')
+    AND NOT has_table_privilege('rv_app','intento_verificacion_credencial','UPDATE')
+    AND NOT has_table_privilege('rv_app','intento_verificacion_credencial','DELETE'))::int`,1);
+
+
+await expectCount("seguridad: el analista no lee hashes ni cuentas bancarias",
+  `SELECT (
+    NOT has_column_privilege('rv_analista','usuario','contrasena','SELECT')
+    AND NOT has_column_privilege('rv_analista','comercio','cuenta_bancaria','SELECT')
+    AND has_column_privilege('rv_analista','usuario','tipo','SELECT')
+    AND has_column_privilege('rv_analista','comercio','razon_social','SELECT'))::int`, 1);
+await expectCount("seguridad: la app conserva gestión de actores sin lectura de hashes",
+  `SELECT (
+    NOT has_column_privilege('rv_app','usuario','contrasena','SELECT')
+    AND has_column_privilege('rv_app','usuario','contrasena','UPDATE')
+    AND has_column_privilege('rv_app','comercio','cuenta_bancaria','SELECT'))::int`, 1);
+
+
+await expectCount("VA-04: el analista lee hitos pero no marca visitas",
+  `SELECT (has_table_privilege('rv_analista','recorrido_hito','SELECT')
+    AND NOT has_function_privilege('rv_analista','marcar_hito_recorrido(text,timestamp,integer,text)','EXECUTE'))::int`, 1);
+await expectCount("VA-04: el operador sigue creando recorridos manuales y no puede falsificar el cierre",
+  `SELECT (has_column_privilege('rv_app','recorrido','nro_documento','INSERT')
+    AND NOT has_column_privilege('rv_app','recorrido','minutos_verificacion','INSERT')
+    AND NOT has_column_privilege('rv_app','recorrido','emision_cierre','UPDATE')
+    AND NOT has_table_privilege('rv_app','recorrido_hito','UPDATE')
+    AND has_function_privilege('rv_app','cerrar_recorrido_guiado(text,timestamp,text,uuid)','EXECUTE'))::int`, 1);
+
+const { rows: cuentasAntes } = await db.query(`
+  SELECT rolname, oid::int AS id FROM pg_roles
+  WHERE rolname IN ('rv_app','rv_analista','rv_admin') ORDER BY rolname`);
+for (const file of scripts) {
+  await db.exec(await readFile(path.join(root, "db", file), "utf8"));
+}
+const { rows: cuentasDespues } = await db.query(`
+  SELECT rolname, oid::int AS id FROM pg_roles
+  WHERE rolname IN ('rv_app','rv_analista','rv_admin') ORDER BY rolname`);
+const nombreReinicio = "reinicio: los cuatro scripts conservan las cuentas y recrean los datos";
+const { rows: [reinicio] } = await db.query("SELECT count(*)::int AS hitos FROM hito");
+if (JSON.stringify(cuentasAntes) === JSON.stringify(cuentasDespues) && reinicio.hitos === 8) {
+  pass(nombreReinicio);
+} else {
+  fail(nombreReinicio, "cambió la identidad de una cuenta o faltan hitos de prueba");
+}
 
 await db.close();
 

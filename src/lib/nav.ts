@@ -35,18 +35,25 @@ export const NAV: NavSection[] = [
   },
   {
     title: "Monitoreo",
-    items: [{ href: "/monitoreo/incidencias", label: "Incidencias" }],
+    items: [
+      { href: "/monitoreo/incidencias", label: "Incidencias" },
+      { href: "/monitoreo/recorridos", label: "Verificar recorrido (VA-04)" },
+    ],
   },
   {
     title: "Comercial",
     items: [
       { href: "/comercial/experiencias", label: "Experiencias" },
       { href: "/comercial/credenciales", label: "Credenciales" },
+      { href: "/comercial/verificar", label: "Verificar credencial (VA-03)" },
     ],
   },
   {
     title: "Comunidad",
-    items: [{ href: "/comunidad/evaluaciones", label: "Evaluaciones" }],
+    items: [
+      { href: "/comunidad/evaluaciones", label: "Evaluaciones" },
+      { href: "/comunidad/historial", label: "Historial del visitante" },
+    ],
   },
   {
     title: "Búsqueda",
@@ -60,14 +67,12 @@ export const NAV: NavSection[] = [
       { href: "/reportes/r-03", label: "R-03 Conservación de hitos" },
       { href: "/reportes/r-04", label: "R-04 Guías certificados" },
       { href: "/reportes/r-05", label: "R-05 Experiencias vigentes" },
+      { href: "/reportes/r-06", label: "R-06 Evaluaciones y seguridad" },
+      { href: "/reportes/r-07", label: "R-07 Estado de paradas" },
+      { href: "/reportes/r-08", label: "R-08 Comercios aliados" },
       { href: "/reportes/observatorio", label: "VA-06 Observatorio" },
     ],
   },
-];
-
-export const PENDING: string[] = [
-  "Valor agregado: VA-03 y VA-04",
-  "Reportes R-06, R-07 y R-08",
 ];
 
 export function findNavLocation(pathname: string) {

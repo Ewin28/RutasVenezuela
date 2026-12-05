@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { Card } from "@/components/ui/Card";
-import { NAV, PENDING } from "@/lib/nav";
+import { Card, Panel } from "@/components/ui/Card";
+import { NAV } from "@/lib/nav";
 
 const stats = [
   { value: "35", label: "tablas en PostgreSQL" },
   { value: "46", label: "restricciones del ERE" },
   { value: "12", label: "roles de seguridad" },
-  { value: "171", label: "pruebas de API" },
+  { value: "200", label: "pruebas de API" },
 ];
 
 export default function HomePage() {
@@ -130,25 +130,14 @@ export default function HomePage() {
         ))}
       </div>
 
-      <Card className="mt-5 border-amber-200 bg-amber-50/60 p-5">
-        <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-amber-800">
-          Pendiente de la Entrega 2
-        </p>
-        <ul className="mt-2 flex flex-wrap gap-2">
-          {PENDING.map((item) => (
-            <li
-              key={item}
-              className="rounded-full border border-amber-200 bg-white/70 px-2.5 py-1 text-[11px] text-amber-900"
-            >
-              {item}
-            </li>
-          ))}
-        </ul>
-        <p className="mt-3 border-t border-amber-200/70 pt-2 text-[11px] leading-relaxed text-amber-900/75">
-          Las 46 restricciones del ERE se implementan en la base con CHECK, UNIQUE,
-          FOREIGN KEY, triggers y procedimientos; la interfaz solo captura y muestra
-          datos.
-        </p>
+      <Card className="mt-5 p-5">
+        <Panel label="Reglas de la base de datos">
+          <p className="text-[11.5px] leading-relaxed text-muted">
+            Las 46 restricciones del ERE se implementan en la base con CHECK, UNIQUE,
+            FOREIGN KEY, triggers y procedimientos; la interfaz solo captura y muestra
+            datos.
+          </p>
+        </Panel>
       </Card>
     </div>
   );

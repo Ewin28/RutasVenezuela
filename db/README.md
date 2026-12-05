@@ -10,10 +10,10 @@ Se aplican en este orden:
 
 | Archivo | Contenido |
 | --- | --- |
-| `01_drop.sql` | Borra las tablas en orden inverso de dependencias. |
+| `01_drop.sql` | Borra los objetos del proyecto en la base seleccionada. Conserva las cuentas y los roles del clúster. |
 | `02_schema.sql` | Crea las tablas, claves, `CHECK`, índices y triggers. |
 | `03_seed.sql` | Datos de prueba en una sola transacción. |
-| `04_seguridad.sql` | Roles, cuentas y privilegios del gestor. |
+| `04_seguridad.sql` | Crea los roles y cuentas que falten y otorga privilegios a la base. Conserva las contraseñas de cuentas existentes. |
 
 ```bash
 createdb -U postgres rutasvenezuela
@@ -111,8 +111,10 @@ para conservar la copia anterior. `npm run dev:local` inicializa la base nueva.
   muestra como vencida si pasó el día de visita. Solo se borran las canceladas.
 - Las pantallas de Comercial consumen la API. La selección del validador registra
   el actor del canje. La autenticación y los permisos por rol corresponden a T09.
-  La firma del código y la bitácora de intentos de VA-03, y el reporte R-05,
-  corresponden a tareas posteriores del plan.
+- VA-03: el trigger protege el identificador de emisión. La app firma el código y su
+  identificador con HMAC-SHA-256. La función `registrar_verificacion_credencial` inserta la
+  huella, la fecha y el resultado en `intento_verificacion_credencial`. La semilla incluye un intento
+  de prueba. Para la demostración, emití un pase nuevo y pegalo en Comercial → Verificar credencial.
 
 La semilla deja `CR-DEMO-01` emitida para hoy, en la Plaza Bolívar de libre acceso.
 Sirve para probar el canje desde la ficha con cualquiera de los validadores registrados.
@@ -136,8 +138,21 @@ Sirve para probar el canje desde la ficha con cualquiera de los validadores regi
   (R06), a partir de las evaluaciones guardadas.
 - La interfaz usa catálogos para escoger al reportante, la institución y el
   visitante. Autenticar a esos actores y limitar quién puede registrar actividad,
-  editar o borrar es parte de la tarea de seguridad. VA-04, con verificación
-  por credencial, e informes con datos reales corresponden a sus propias tareas.
+  editar o borrar es parte de la tarea de seguridad.
+
+### VA-04 · Verificación guiada e historial
+
+- `iniciar_recorrido_guiado` copia a `recorrido_hito` los hitos, su orden y la duración
+  estimada de la ruta como mínimo. Las paradas de transporte no requieren marca.
+- `marcar_hito_recorrido` registra cada hito en orden con la fecha del servidor
+  y el usuario de guía o institución elegido por el operador.
+- `cerrar_recorrido_guiado` exige todos los hitos y el mínimo transcurrido. La API
+  verifica la firma y registra el intento en la bitácora de VA-03. PostgreSQL
+  comprueba titular, hito, fecha, vigencia y experiencia vinculada. Cada emisión
+  puede verificar un recorrido. El cierre habilita la evaluación con la evidencia
+  guardada, incluso si el itinerario se edita después.
+- El historial pide un pase firmado del titular y muestra sus hitos, visitas,
+  recorridos y evaluaciones. También acepta pases vencidos o canjeados.
 
 
 ## Procedimientos y funciones de negocio (T07)
@@ -176,18 +191,18 @@ Los roles de grupo agrupan permisos por módulo y las cuentas de acceso los here
 
 | Rol de grupo | Privilegios sobre objetos |
 | --- | --- |
-| `rv_lectura` | `SELECT` en las 35 tablas. |
+| `rv_lectura` | Lectura de tablas operativas con permisos por columna en `usuario` y `comercio`. |
 | `rv_territorio` | `INSERT`, `UPDATE`, `DELETE` en `estado`, `municipio` y `parroquia`. |
 | `rv_patrimonio` | DML en `categoria`, `hito`, `hito_categoria`, `hito_horario`, `evento` y `punto_anclaje`. |
 | `rv_movilidad` | DML en `via`, `via_modo_permitido`, `parada` y `parada_cercana_hito`. |
-| `rv_actores` | DML en las nueve relaciones de actores, de `visitante` a `usuario`. |
+| `rv_actores` | DML en las nueve relaciones de actores, de `visitante` a `usuario`, y lectura de la cuenta bancaria de `comercio`. |
 | `rv_rutas` | DML en `ruta`, `ruta_categoria`, `ruta_guia`, `ruta_via`, `dinamica_preferencia_transporte` y `ruta_punto`. |
-| `rv_comercial` | DML en `experiencia`, `experiencia_incluye_hito` y `credencial`. |
+| `rv_comercial` | DML en `experiencia`, `experiencia_incluye_hito` y `credencial`. Ejecuta `registrar_verificacion_credencial`. |
 | `rv_monitoreo` | DML en `incidencia`, `recorrido` y `visita`. |
 | `rv_comunidad` | DML en `evaluacion`. |
 | `rv_reporte` | Hereda `rv_lectura` y ejecuta las funciones `reporte_*`. |
 | `rv_operador` | Los ocho módulos y `rv_reporte`. |
-| `rv_administrador` | `rv_operador` y `TRUNCATE` en todas las tablas. |
+| `rv_administrador` | `rv_operador` y `TRUNCATE` en todas las tablas y lectura de `intento_verificacion_credencial`. |
 
 | Cuenta | Hereda | Uso |
 | --- | --- | --- |
@@ -198,7 +213,7 @@ Los roles de grupo agrupan permisos por módulo y las cuentas de acceso los here
 Privilegios del sistema: `CONNECT` solo para las tres cuentas —se revoca de `PUBLIC`— y
 `USAGE` sobre `public` sin `CREATE`. Ninguna cuenta es superusuario ni puede crear bases,
 roles u objetos. Sobre los objetos, cada módulo escribe solo sus tablas; `rv_reporte` ejecuta
-las cuatro funciones de reporte, cada procedimiento de negocio se otorga al módulo que lo
+las ocho funciones de reporte, cada procedimiento de negocio se otorga al módulo que lo
 invoca y `EXECUTE` se revoca de `PUBLIC`. Los procedimientos de negocio son `SECURITY DEFINER`
 con `search_path = public, pg_temp`, así el cuerpo se ejecuta con los privilegios del dueño y
 no depende de los permisos del llamador.
@@ -219,8 +234,8 @@ Ajustá el puerto al de tu instalación. `04_seguridad.sql` se puede aplicar má
 que cada restricción acepte lo válido y rechace lo inválido, incluidos los privilegios:
 
 ```bash
-npm run db:check     # 134 comprobaciones sobre el esquema y la seguridad
-npm run api:check    # 161 comprobaciones de la API contra Next + PGlite
+npm run db:check     # 149 comprobaciones sobre el esquema y la seguridad
+npm run api:check    # 200 comprobaciones de la API contra Next + PGlite
 ```
 
 `db:check` cubre el esquema completo, las reglas de rutas e itinerarios y la seguridad:
@@ -274,6 +289,17 @@ PostgreSQL se traducen a 400 (`23514`, `23502`, `22P02`), 409 (`23505`, `23503`)
 (`ECONNREFUSED`, base o `DATABASE_URL` ausentes). El nombre del constraint viaja en la
 respuesta, así que un rechazo de la base se puede rastrear hasta la regla del ERE.
 
-## Siguiente iteración
+## Reportes R-05 a R-08 (Axel)
 
-1. Funciones de los reportes R-05 a R-08 (R-01 a R-04 ya están en el esquema).
+| Reporte | Función de lectura | Criterio |
+| --- | --- | --- |
+| R-05 | `reporte_experiencias_vigentes` | Solapamiento inclusivo de los períodos y comercio opcional. El cupo corresponde a cada grupo. |
+| R-06 | `reporte_evaluaciones_seguridad` | Evaluaciones verificadas del período, agrupadas por clave de ruta o hito, con promedios y comentarios. |
+| R-07 | `reporte_paradas_operativas` | Estado y modalidad opcionales, con coordenadas y estado de su vía. |
+| R-08 | `reporte_comercios_aliados` | Comercios por categoría con sus experiencias vigentes en la fecha seleccionada, incluidos comercios sin promociones. |
+
+Cada función la consume `/api/reportes/r-05` a `/api/reportes/r-08` y tiene permiso
+de ejecución para el rol de reportes. El catálogo de filtros comerciales está en
+`/api/reportes/catalogos-comerciales`.
+
+## Siguiente iteración

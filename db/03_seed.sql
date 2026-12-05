@@ -348,4 +348,22 @@ INSERT INTO evaluacion (nro_documento, nombre_hito, nombre_parroquia, nombre_mun
 VALUES ('V-23456789', 'Museo de Bellas Artes', 'El Recreo', 'Libertador', 'Distrito Capital', 4, 5,
   'La visita al museo fue agradable.');
 
+-- Ejemplo de bitácora de demostración, sin credenciales en claro.
+INSERT INTO intento_verificacion_credencial (huella, resultado) VALUES (repeat('0',64), 'Formato inválido');
+
+-- Un recorrido guiado de demostración, con la primera visita registrada.
+INSERT INTO recorrido (nro_documento, fecha_hora, nombre_ruta, municipio_ruta, estado_ruta,
+  minutos_verificacion, operador_inicio)
+VALUES ('V-23456789', '2000-01-01 10:00:00', 'Centro Histórico de Caracas',
+  'Libertador', 'Distrito Capital', 90, 'USR-003');
+
+INSERT INTO recorrido_hito (nro_documento, inicio, orden, nombre_hito, nombre_parroquia,
+  nombre_municipio, nombre_estado, marcado_en, marcado_por)
+SELECT 'V-23456789', '2000-01-01 10:00:00', orden, nombre_hito, nombre_parroquia,
+  nombre_municipio, nombre_estado,
+  CASE WHEN orden = 1 THEN timestamp '2000-01-01 10:15:00' END,
+  CASE WHEN orden = 1 THEN 'USR-003' END
+FROM ruta_punto WHERE (nombre_ruta, municipio_ruta, estado_ruta) =
+  ('Centro Histórico de Caracas', 'Libertador', 'Distrito Capital') AND nombre_hito IS NOT NULL;
+
 COMMIT;

@@ -52,3 +52,7 @@ export type CatalogosComerciales = {
   validadores: OpcionRuta[];
   hoy: string;
 };
+
+export type ResultadoVerificacion = {
+  estado: (typeof ESTADOS_CREDENCIAL)[number] | "Formato inválido" | "Firma inválida" | "No encontrada";
+};

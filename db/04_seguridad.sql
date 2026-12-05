@@ -17,7 +17,7 @@
 --     rv_analista  rv_reporte        solo lectura y reportes
 --     rv_admin     rv_administrador  mantenimiento
 --
--- Las contraseñas son de demostración; cámbialas en un despliegue real.
+-- Solo las cuentas nuevas reciben contraseñas de demostración.
 -- ============================================================================
 
 SET client_encoding = 'UTF8';
@@ -47,17 +47,12 @@ BEGIN
   FOREACH nombre IN ARRAY ARRAY['rv_app', 'rv_analista', 'rv_admin'] LOOP
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = nombre) THEN
       EXECUTE format(
-        'CREATE ROLE %I LOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS',
-        nombre);
+        'CREATE ROLE %I LOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD %L',
+        nombre, nombre || '_demo');
     END IF;
   END LOOP;
 END;
 $$;
-
--- Repetir el script no cambia el propietario ni los privilegios de las cuentas.
-ALTER ROLE rv_app PASSWORD 'rv_app_demo';
-ALTER ROLE rv_analista PASSWORD 'rv_analista_demo';
-ALTER ROLE rv_admin PASSWORD 'rv_admin_demo';
 
 -- 3. Privilegios del sistema -------------------------------------------------
 -- Solo las cuentas del proyecto se conectan a la base y usan el esquema.
@@ -93,6 +88,16 @@ GRANT rv_administrador TO rv_admin;
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO rv_lectura;
 
+-- Los listados y la reportería pueden consultar datos operativos.
+-- El hash solo se escribe desde la gestión de actores y los datos bancarios
+-- se consultan desde ese módulo, fuera del rol del analista.
+REVOKE SELECT ON usuario, comercio FROM rv_lectura;
+GRANT SELECT (id_usuario, tipo, rif_comercio, id_guia, nro_documento, rif_institucion)
+  ON usuario TO rv_lectura;
+GRANT SELECT (rif, razon_social, categoria_comercial, aforo, permiso_sanitario, horario)
+  ON comercio TO rv_lectura;
+GRANT SELECT (cuenta_bancaria) ON comercio TO rv_actores;
+
 GRANT INSERT, UPDATE, DELETE ON estado, municipio, parroquia TO rv_territorio;
 GRANT INSERT, UPDATE, DELETE ON categoria, hito, hito_categoria, hito_horario,
   evento, punto_anclaje TO rv_patrimonio;
@@ -123,6 +128,11 @@ GRANT EXECUTE ON FUNCTION reporte_incidencias_zona(text, text) TO rv_reporte;
 GRANT EXECUTE ON FUNCTION reporte_conservacion_hitos(text, text) TO rv_reporte;
 GRANT EXECUTE ON FUNCTION reporte_guias_certificados(text, text, text) TO rv_reporte;
 
+GRANT EXECUTE ON FUNCTION reporte_experiencias_vigentes(date, date, text) TO rv_reporte;
+GRANT EXECUTE ON FUNCTION reporte_evaluaciones_seguridad(date, date, text) TO rv_reporte;
+GRANT EXECUTE ON FUNCTION reporte_paradas_operativas(text, text) TO rv_reporte;
+GRANT EXECUTE ON FUNCTION reporte_comercios_aliados(date, text) TO rv_reporte;
+
 GRANT EXECUTE ON PROCEDURE reemplazar_itinerario(text, text, text, jsonb)
   TO rv_rutas;
 GRANT EXECUTE ON PROCEDURE reemplazar_horarios_hito(text, text, text, text, jsonb)
@@ -131,3 +141,20 @@ GRANT EXECUTE ON PROCEDURE canjear_credencial(text, text) TO rv_comercial;
 GRANT EXECUTE ON PROCEDURE gestionar_incidencia(integer, text, text, text, timestamp, text)
   TO rv_monitoreo;
 GRANT EXECUTE ON PROCEDURE completar_recorrido(text, timestamp) TO rv_monitoreo;
+
+REVOKE SELECT ON intento_verificacion_credencial FROM rv_lectura;
+GRANT SELECT ON intento_verificacion_credencial TO rv_administrador;
+REVOKE TRUNCATE ON intento_verificacion_credencial FROM rv_administrador;
+REVOKE EXECUTE ON FUNCTION registrar_verificacion_credencial(text, text, uuid, text) FROM rv_operador;
+GRANT EXECUTE ON FUNCTION registrar_verificacion_credencial(text, text, uuid, text) TO rv_comercial;
+
+-- VA-04: la aplicación registra o cierra recorridos guiados mediante rutinas.
+REVOKE INSERT, UPDATE ON recorrido FROM rv_monitoreo;
+GRANT INSERT (nro_documento, fecha_hora, nombre_ruta, municipio_ruta, estado_ruta)
+  ON recorrido TO rv_monitoreo;
+REVOKE TRUNCATE ON recorrido_hito FROM rv_administrador;
+REVOKE EXECUTE ON FUNCTION iniciar_recorrido_guiado(text, text, text, text, text),
+  validar_operador_recorrido(text) FROM rv_operador;
+GRANT EXECUTE ON FUNCTION iniciar_recorrido_guiado(text, text, text, text, text) TO rv_monitoreo;
+GRANT EXECUTE ON PROCEDURE marcar_hito_recorrido(text, timestamp, integer, text),
+  cerrar_recorrido_guiado(text, timestamp, text, uuid) TO rv_monitoreo;

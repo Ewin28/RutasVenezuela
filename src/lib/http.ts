@@ -1,4 +1,5 @@
 import { DbNotConfiguredError } from "@/lib/db";
+import { FirmaNoConfigurada } from "@/server/firma-credencial";
 import { ValidationError } from "@/server/validation";
 
 type PgError = {
@@ -40,6 +41,9 @@ export async function readJson(request: Request): Promise<Record<string, unknown
  * constraint, que es el identificador que usa la base para rechazar el dato.
  */
 export function handleError(error: unknown): Response {
+  if (error instanceof FirmaNoConfigurada) {
+    return fail(503, "signing_not_configured", error.message);
+  }
   if (error instanceof ValidationError) {
     return fail(400, "validation_error", error.message, { field: error.field });
   }

@@ -27,32 +27,3 @@ export type Hito = {
   elevacion: string;
   horarios: Horario[];
 };
-
-export type AfluenciaRow = {
-  id: string;
-  ruta: string;
-  visitantes: number;
-  horarioPico: string;
-  variacion: number;
-};
-
-export type IncidenciaZonaRow = {
-  id: string;
-  zona: string;
-  activas: number;
-  critico: number;
-  medio: number;
-  bajo: number;
-  tiempoPromedio: string;
-};
-
-export type ExperienciaVigenteRow = {
-  id: string;
-  experiencia: string;
-  comercio: string;
-  inicio: string;
-  fin: string;
-  cupoUsado: number;
-  cupoTotal: number;
-  descuento: number;
-};

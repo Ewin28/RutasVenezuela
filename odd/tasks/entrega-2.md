@@ -65,14 +65,30 @@ seguridad de base (roles y privilegios) no cambia.
 | T05 | Comercial: experiencias y credenciales, R22–R32 | S3, S4 | Axel | 27/11 | hecho: esquema, API y pantallas |
 | T06 | Monitoreo y comunidad: incidencias, evaluaciones, recorridos y visitas, R33–R45 | S3, S4 | Axel | 27–28/11 | hecho: esquema, API y pantallas |
 | T07 | Procedimientos y funciones de negocio | S3, S4 | Edwin, Axel | 29/11 | hecho — Axel: `reemplazar_itinerario`, `canjear_credencial`, `gestionar_incidencia`, `completar_recorrido`; Edwin: R06 con atributo y trigger, `reemplazar_horarios_hito`; `db:check` 105/105 |
-| T08 | Funciones de los reportes R-01 a R-08 | S3 | Edwin, Axel | 30/11 | parcial — Edwin: R-01 a R-04 (`reporte_afluencia_ruta`, `reporte_incidencias_zona`, `reporte_conservacion_hitos`, `reporte_guias_certificados`); `db:check` 118/118. Pendiente de Axel: R-05 a R-08 |
+| T08 | Funciones de los reportes R-01 a R-08 | S3 | Edwin, Axel | 02/12 | hecho — Edwin: R-01 a R-04; Axel: R-05 a R-08; db:check 140/140 |
 | T09 | Seguridad: roles, cuentas y privilegios; seed completo | S3 | Edwin, Axel | 01/12 | hecho - `db/04_seguridad.sql`; `db:check` 134/134 |
 | T10 | API y pantallas por módulo, con paginado, búsqueda y orden | S1, S6 | Edwin, Axel | 01–05/12 | hecho — Territorio, Movilidad, Actores y Patrimonio con API y pantalla; `api:check` 135/135 |
-| T11 | Reportes en la app y funcionalidades VA-01, VA-03, VA-04 y VA-06 | S1 | Edwin, Axel | 06/12 | hecho — Edwin: R-01 a R-04, VA-01 y VA-06 con API y pantalla; `api:check` 161/161. Pendiente de Axel: R-05 a R-08, VA-03 y VA-04 |
-| T12 | README final, verificación y correo de entrega | S2, S9 | Edwin | 06/12 | hecho — README con pasos, ambiente único y SGBD; verificación completa; correo preparado para que lo envíe el grupo antes del 7/12 |
+| T11 | Reportes en la app y funcionalidades VA-01, VA-03, VA-04 y VA-06 | S1 | Edwin, Axel | 02–04/12 | hecho — R-01 a R-08 y VA-01, VA-03, VA-04 y VA-06 implementados; API 190/190 en PostgreSQL 17.12 |
+| T12 | README final, verificación y correo de entrega | S2, S9 | Edwin | 06/12 | README y reinstalación verificados. Quedan confirmar acceso de Marlene, completar grupo y NRC en el asunto y enviar antes del 7/12. |
 | T13 | Rediseño visual para la presentación del proyecto | S1, S6 | Edwin | 03/12 | hecho — commit `7c49d99`; tokens, shell, tarjetas, tablas y gráficos; `db:check` 134/134, `api:check` 161/161, `typecheck` y `build` limpios |
 | T14 | Portal de visitante: catálogo público y fichas de ruta e hito | S1, S6 | Edwin | 03/12 | hecho — commit `1a7a423`; modo visitante de solo lectura sobre la misma API, búsqueda y filtros, itinerario, horarios y enlaces a Maps; `db:check` 134/134, `api:check` 161/161, `typecheck` y `build` limpios |
 | T15 | Inicio de sesión: sesión de empleado y sesión de visitante | S1, S10 | Edwin | 03/12 | hecho — commit `8dfaac2`; `/ingresar` con dos accesos, cookie firmada HMAC de 8 h, guardas por rol en el proxy y seed con hashes scrypt; `db:check` 134/134, `api:check` 171/171, `typecheck` y `build` limpios |
+
+## Cierre de la segunda entrega (2–7 de diciembre)
+
+La planificación original de la Entrega 1, secciones 4.2 y 4.3, llegaba hasta enero.
+Para estos últimos días aplica el plazo del 7/12 comunicado por la profesora y el
+corte interno que acordó Axel para el sábado 5/12. El domingo queda para estudio y
+simulacro de defensa.
+
+| Día | Trabajo para cerrar | Evidencia |
+| --- | --- | --- |
+| Miércoles 2/12 | Axel: completar R-05 a R-08 y VA-03, incluidos SQL, API y pantallas. | Reportes con datos de la semilla y pruebas de firma, estados y auditoría. |
+| Jueves 3/12 | Axel: iniciar VA-04. Edwin y Axel: revisar el acceso de los operadores a los módulos. | Reglas del recorrido y revisión de permisos. |
+| Viernes 4/12 | Axel: VA-04, verificación de recorrido e historial. Edwin y Axel: cruzar las reglas y el modelo corregido con la app. | Recorrido con hitos y credencial de prueba; informe de discrepancias del modelo. |
+| Sábado 5/12 | Integrar en `main`, instalar desde cero en PostgreSQL 17 y comprobar la semilla, los permisos, los reportes y el README. Verificar acceso de la profesora al repositorio y preparar el correo con grupo y NRC reales. | Revisión completa en la computadora de la defensa y versión lista para entregar. |
+| Domingo 6/12 | Estudiar y hacer el simulacro con todo el equipo. | Un caso de cada módulo y explicación de sus reglas y decisiones. |
+| Lunes 7/12 | Enviar o confirmar el envío en el plazo de la profesora y estar disponibles para la defensa. | Correo con el enlace accesible y el asunto solicitado. |
 
 ## Log
 
@@ -277,7 +293,14 @@ pantalla en `src/app/reportes/`. El hueco real es la cobertura: R-01 a R-04 est�
 R-05 sigue con datos en memoria y R-06 a R-08 no existen todavía; los cuatro son de Axel según
 el reparto. Se actualizaron S3 y el README para dejar explícita la opción nativa.
 
-L18 — 03/12: rediseño visual para la presentación, pedido por el usuario: "puedes hacer que el
+L18 — 02/12: R-05 a R-08 y VA-03 implementados. Para la defensa, emitir, verificar,
+canjear y volver a verificar una credencial. Mostrar un intento con firma inválida y
+los resultados en la bitácora. En SQL, explicar el trigger que protege el identificador,
+la función que inserta la auditoría y el procedimiento `canjear_credencial` que cambia
+el estado. Pasaron 145 pruebas SQL y 173 de API en PGlite. Queda la instalación final
+sobre PostgreSQL 17 para el sábado.
+
+L19 — 03/12: rediseño visual para la presentación, pedido por el usuario: "puedes hacer que el
 front se vea mas agradable para un proyecto". Se cambió la paleta a verde azulado con acentos
 dorados (`#0e5f63`, `#f3f5f1`, `#12242c`), se rehízo el shell con encabezado en degradado,
 marca, migas de pan, menú móvil y barra lateral con iconos por sección, y se pulieron las
@@ -292,7 +315,7 @@ revisadas, `db:check` 134/134, `api:check` 161/161, `typecheck` y `build` limpio
 `7c49d99`, pendiente de push. Risk: none — cambios de presentación; los endpoints, consultas y
 contratos de la API no cambian y las 161 comprobaciones lo confirman.
 
-L19 — 03/12: segundo pedido del usuario sobre la presentación: "si quiero que tenga varios
+L20 — 03/12: segundo pedido del usuario sobre la presentación: "si quiero que tenga varios
 roles porque, ok estamos en empleado pero tambien debo tener la vista de usuario". Se agregó el
 portal de visitante como segundo modo de la misma aplicación: `/explorar` con catálogo público
 de rutas e hitos, búsqueda por nombre, zona o categoría y filtros por categoría, estado y
@@ -307,7 +330,7 @@ que sean legibles. Verificación: las tres pantallas responden 200, capturas hea
 `typecheck` y `build` limpios. Commit `1a7a423`, pendiente de push. Risk: none — pantallas
 nuevas de solo lectura; el backoffice y la API quedan igual.
 
-L20 — 03/12: pedido del usuario: "quiero que tengamos algo que sea como una parte de iniciar
+L21 — 03/12: pedido del usuario: "quiero que tengamos algo que sea como una parte de iniciar
 sesion que inicie como el empleador, y luego una session para el visitante". Se agregó
 `/ingresar` con dos pestañas: Empleado (cuentas COMERCIO, GUIA o INSTITUCION) y Visitante
 (cuentas VISITANTE). El login consulta `usuario`, verifica el hash scrypt de `contrasena` y
@@ -326,4 +349,12 @@ manipulada y logout; capturas de `/ingresar` y de los dos modos en 1440 y 500 px
 con pruebas automatizadas y en navegador, sin verificador independiente por el límite de
 subagentes.
 
+L22 — Revisión contra el mensaje de Marlene. El formulario de Hitos era la única tabla
+sin búsqueda, orden y paginado. Ya usa el componente de tablas del resto de la web.
+Se reinstaló el proyecto dos veces en una base de prueba de PostgreSQL 17.12 con la
+base de defensa en el mismo servidor. Las cuentas, contraseñas y la base de defensa
+se conservaron. Se comprobaron 37 tablas con datos de prueba, 149 casos de base de
+datos y 190 de API. Los reportes R-01 a R-08 están integrados a la aplicación. El
+equipo aún debe confirmar que Marlene puede abrir el repositorio y enviar el enlace
+con el asunto y los datos que ella pidió.
 

@@ -6,6 +6,8 @@ import {
   reporteIncidenciasZona,
 } from "@/server/reportes";
 
+import { reporteComercios, reporteEvaluaciones, reporteExperiencias, reporteParadas } from "@/server/reportes-operativos";
+
 export const dynamic = "force-dynamic";
 
 type Contexto = { params: Promise<{ reporte: string }> };
@@ -43,12 +45,20 @@ export async function GET(request: Request, { params }: Contexto) {
             especialidad: texto("especialidad"),
           }),
         });
+      case "r-05":
+        return json({ data: await reporteExperiencias(search) });
+      case "r-06":
+        return json({ data: await reporteEvaluaciones(search) });
+      case "r-07":
+        return json({ data: await reporteParadas(search) });
+      case "r-08":
+        return json({ data: await reporteComercios(search) });
       default:
         return json(
           {
             error: {
               code: "not_found",
-              message: `El reporte "${reporte}" no existe. Los reportes disponibles son r-01, r-02, r-03 y r-04.`,
+              message: `El reporte "${reporte}" no existe. Los reportes disponibles van de r-01 a r-08.`,
             },
           },
           404,

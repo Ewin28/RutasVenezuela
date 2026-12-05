@@ -1,11 +1,20 @@
 -- ============================================================================
 -- RutasVenezuela · 01_drop.sql
 -- Elimina las tablas del esquema inicial en orden inverso de dependencias.
--- Ejecutar antes de 02_schema.sql. No borra la base ni el esquema.
+-- Ejecutar solo en la base de prueba que se desea reiniciar.
+-- Las cuentas y los roles del clúster se conservan entre reinicios.
 -- ============================================================================
 
 SET client_encoding = 'UTF8';
 
+BEGIN;
+
+DROP FUNCTION IF EXISTS registrar_verificacion_credencial(text, text, uuid, text);
+DROP TABLE IF EXISTS intento_verificacion_credencial;
+DROP FUNCTION IF EXISTS reporte_experiencias_vigentes(date, date, text);
+DROP FUNCTION IF EXISTS reporte_evaluaciones_seguridad(date, date, text);
+DROP FUNCTION IF EXISTS reporte_paradas_operativas(text, text);
+DROP FUNCTION IF EXISTS reporte_comercios_aliados(date, text);
 DROP FUNCTION IF EXISTS reporte_guias_certificados(text, text, text);
 DROP FUNCTION IF EXISTS reporte_conservacion_hitos(text, text);
 DROP FUNCTION IF EXISTS reporte_incidencias_zona(text, text);
@@ -23,6 +32,11 @@ DROP FUNCTION IF EXISTS incidencia_en_plazo(timestamp, timestamp);
 DROP FUNCTION IF EXISTS evaluacion_tiene_evidencia(evaluacion);
 DROP TABLE IF EXISTS evaluacion CASCADE;
 DROP TABLE IF EXISTS visita CASCADE;
+DROP PROCEDURE IF EXISTS cerrar_recorrido_guiado(text, timestamp, text, uuid);
+DROP PROCEDURE IF EXISTS marcar_hito_recorrido(text, timestamp, integer, text);
+DROP FUNCTION IF EXISTS iniciar_recorrido_guiado(text, text, text, text, text);
+DROP FUNCTION IF EXISTS validar_operador_recorrido(text);
+DROP TABLE IF EXISTS recorrido_hito;
 DROP TABLE IF EXISTS recorrido CASCADE;
 DROP TABLE IF EXISTS incidencia CASCADE;
 
@@ -71,22 +85,4 @@ DROP TABLE IF EXISTS municipio CASCADE;
 DROP TABLE IF EXISTS estado CASCADE;
 DROP TABLE IF EXISTS categoria CASCADE;
 
--- Roles y cuentas creados por 04_seguridad.sql. DROP OWNED revoca los
--- privilegios otorgados antes de borrar cada rol.
-DO $$
-DECLARE
-  nombre text;
-BEGIN
-  FOREACH nombre IN ARRAY ARRAY[
-    'rv_app', 'rv_analista', 'rv_admin',
-    'rv_administrador', 'rv_operador', 'rv_reporte', 'rv_lectura',
-    'rv_territorio', 'rv_patrimonio', 'rv_movilidad', 'rv_actores',
-    'rv_rutas', 'rv_comercial', 'rv_monitoreo', 'rv_comunidad'
-  ] LOOP
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = nombre) THEN
-      EXECUTE format('DROP OWNED BY %I', nombre);
-      EXECUTE format('DROP ROLE %I', nombre);
-    END IF;
-  END LOOP;
-END;
-$$;
+COMMIT;

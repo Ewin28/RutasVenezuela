@@ -13,6 +13,7 @@ import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { cargarFirmaLocal } from "./firma-local.mjs";
 import { PGlite } from "@electric-sql/pglite";
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 
@@ -41,6 +42,8 @@ if (soloVerificar) {
   process.exit(0);
 }
 
+const firma = await cargarFirmaLocal(directorio);
+
 const server = new PGLiteSocketServer({
   db,
   port: puerto,
@@ -57,7 +60,7 @@ const next = spawn(
   [path.join(root, "node_modules", "next", "dist", "bin", "next"), "dev"],
   {
     cwd: root,
-    env: { ...process.env, DATABASE_URL: databaseUrl },
+    env: { ...process.env, DATABASE_URL: databaseUrl, CREDENCIAL_FIRMA_CLAVE: firma },
     stdio: "inherit",
   },
 );

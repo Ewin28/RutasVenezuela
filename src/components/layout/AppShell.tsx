@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cx } from "@/lib/cx";
-import { NAV, PENDING, findNavLocation } from "@/lib/nav";
+import { NAV, findNavLocation } from "@/lib/nav";
 import { ETIQUETA_TIPO, iniciales, type Sesion } from "@/lib/sesion-tipos";
 import { BotonSalir } from "@/components/layout/BotonSalir";
 import { VisitanteShell } from "@/components/layout/VisitanteShell";
@@ -350,17 +350,6 @@ export function AppShell({
                 </ul>
               </div>
             ))}
-
-            <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-amber-800">
-                Pendiente
-              </p>
-              <ul className="mt-1.5 space-y-1 text-[11px] leading-snug text-amber-900/80">
-                {PENDING.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-            </div>
           </nav>
         </aside>
 
