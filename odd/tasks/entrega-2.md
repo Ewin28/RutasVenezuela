@@ -73,6 +73,7 @@ seguridad de base (roles y privilegios) no cambia.
 | T13 | Rediseño visual para la presentación del proyecto | S1, S6 | Edwin | 03/12 | hecho — commit `7c49d99`; tokens, shell, tarjetas, tablas y gráficos; `db:check` 134/134, `api:check` 161/161, `typecheck` y `build` limpios |
 | T14 | Portal de visitante: catálogo público y fichas de ruta e hito | S1, S6 | Edwin | 03/12 | hecho — commit `1a7a423`; modo visitante de solo lectura sobre la misma API, búsqueda y filtros, itinerario, horarios y enlaces a Maps; `db:check` 134/134, `api:check` 161/161, `typecheck` y `build` limpios |
 | T15 | Inicio de sesión: sesión de empleado y sesión de visitante | S1, S10 | Edwin | 03/12 | hecho — commit `8dfaac2`; `/ingresar` con dos accesos, cookie firmada HMAC de 8 h, guardas por rol en el proxy y seed con hashes scrypt; `db:check` 134/134, `api:check` 171/171, `typecheck` y `build` limpios |
+| T16 | Integrar el trabajo de Axel y habilitar la lectura del hash para el login | S3, S10 | Edwin | 04/12 | hecho — merge `f5c90af` y commit `b4b14a8`; `GRANT SELECT (contrasena) ON usuario TO rv_app`; `db:check` 151/151, `api:check` 200/200, `typecheck` y `build` limpios |
 
 ## Cierre de la segunda entrega (2–7 de diciembre)
 
@@ -357,4 +358,26 @@ se conservaron. Se comprobaron 37 tablas con datos de prueba, 149 casos de base 
 datos y 190 de API. Los reportes R-01 a R-08 están integrados a la aplicación. El
 equipo aún debe confirmar que Marlene puede abrir el repositorio y enviar el enlace
 con el asunto y los datos que ella pidió.
+
+L23 — 04/12: revisión pedida por el usuario: "revisa lo que commiteo mi compáñero y verifica
+si no hicimos lo mismo". Axel pusheó 21 commits a `main` (R-05 a R-08 con dashboards y CSV,
+VA-03 con firma local y auditoría, VA-04 con checkpoints e historial, endurecimiento de
+seguridad, ejercicios y guion de defensa). No hay duplicación funcional: en su `main` no
+existe ningún archivo de sesión, login ni `proxy.ts`, y sus reportes y funcionalidades son
+disjuntos de los nuestros. El solapamiento fue textual en seis archivos y se resolvió en el
+merge `f5c90af`; el log se renumeró porque ambos usamos L17 y L18.
+
+Hallazgo real: `acdc7ab` revocó `SELECT` sobre `usuario` a `rv_lectura` y dejó la columna
+`contrasena` fuera de los permisos por columna. `rv_app` hereda de `rv_lectura`, así que el
+login de T15 fallaba con `permission denied for table usuario` contra PostgreSQL instalado
+con `rv_app`; en PGlite no se notaba porque `dev:local` conecta como `postgres`. El usuario
+eligió la opción A: `GRANT SELECT (contrasena) ON usuario TO rv_app`, sin tocar el bloqueo
+de `rv_lectura`, los reportes ni `rv_analista`. La aserción de `db-check` que exigía lo
+contrario se actualizó y se agregaron dos pruebas funcionales con `SET ROLE`: la app lee el
+hash y el analista no. Verificación: `db:check` 151/151, `api:check` 200/200 (190 de Axel más
+10 de sesión), `typecheck` y `build` limpios. La base local `.pglite` se recreó desde cero
+porque el esquema pasó de 35 a 37 tablas; el respaldo quedó en `.pglite.old-20261204`.
+Commit `b4b14a8`, pendiente de push. Risk: item 2 (seguridad) — privilegios de la cuenta de
+la aplicación; verificado con pruebas de privilegios y de ejecución, sin verificador
+independiente por el límite de subagentes.
 
