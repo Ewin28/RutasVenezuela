@@ -50,6 +50,8 @@ export function verificarToken(token: string, ahora = Date.now()): Sesion | null
   if (typeof sesion.usuario !== "string" || typeof sesion.nombre !== "string") {
     return null;
   }
+  // Las cookies anteriores a `documento` siguen siendo válidas: se normaliza a null.
+  sesion.documento = typeof sesion.documento === "string" ? sesion.documento : null;
 
   return sesion;
 }

@@ -189,6 +189,7 @@ npm start
 | `/explorar` | Portal de visitante | **Requiere sesión**: catálogo público de solo lectura que busca y filtra rutas e hitos por categoría, zona y dificultad. |
 | `/explorar/rutas/:clave` | Ficha pública de ruta | Itinerario, categorías, guías, vías y enlace "Cómo llegar" a Google Maps. |
 | `/explorar/hitos/:clave` | Ficha pública de hito | Estado operativo, horarios, coordenadas, calificación y rutas que pasan por el lugar. |
+| `/explorar/crear-ruta` | Crear mi ruta | **Requiere sesión de visitante**: el visitante arma su ruta dinámica eligiendo hitos y paradas, ordenándolos y marcando preferencias de transporte. |
 
 Los módulos de datos comparten el patrón pedido por los mockups: formulario a la izquierda,
 listado a la derecha, buscador, filtros, orden por clic en el encabezado, paginado y nota al
@@ -258,6 +259,8 @@ Todas las rutas devuelven JSON. Base: `http://localhost:3000`.
 | GET | `/api/categorias/:nombre` | Categoría puntual. |
 | PUT | `/api/categorias/:nombre` | Edición; el nombre puede cambiar y arrastra hitos y rutas. |
 | DELETE | `/api/categorias/:nombre` | Baja; responde 400 si tiene hitos o rutas asociadas. |
+| GET | `/api/rutas/mias` | Rutas dinámicas del visitante de la sesión; 401 sin sesión y 403 si no es visitante. |
+| POST | `/api/rutas/mias` | Crea una ruta dinámica: el tipo y el creador salen de la sesión, y el territorio, las categorías y las vías se derivan de los puntos elegidos. |
 | POST | `/api/hitos` | Alta con categorías y horarios en una transacción. |
 | GET | `/api/hitos/:clave` | Ficha por clave compuesta. |
 | PUT | `/api/hitos/:clave` | Actualización completa; puede cambiar la clave y arrastra los hijos. |

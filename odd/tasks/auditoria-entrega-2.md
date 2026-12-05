@@ -47,7 +47,7 @@ cambia las firmas de los procedimientos de VA-04.
 | ID | Tarea | Specs | Responsable | Fecha | Estado |
 | --- | --- | --- | --- | --- | --- |
 | T1 | CRUD de Categoría: endpoint, pantalla y menú | S1 | Edwin | 05/12 | hecho — `src/server/categorias.ts`, `/api/categorias`, hook `useCategorias` y pantalla `/patrimonio/categorias`; `db:check` 156/156 y `api:check` 211/211 |
-| T2 | Ruta dinámica creada por el visitante | S2 | Edwin | 05/12 | pendiente |
+| T2 | Ruta dinámica creada por el visitante | S2 | Edwin | 05/12 | hecho — la sesión guarda `documento`, `POST /api/rutas/mias` fija tipo y creador y deriva territorio, categorías y vías, y `/explorar/crear-ruta` arma el recorrido con "Mis rutas"; `api:check` 220/220 |
 | T3 | Consultas C-01, C-03, C-04, C-07, P-09 y P-10 | S3 | Edwin | 05/12 | pendiente |
 | T4 | Participaciones T01, T02 y T03 | S4 | Edwin | 05/12 | pendiente |
 | T5 | Filtros en el servidor de los módulos de Edwin | S5 | Edwin | 05/12 | pendiente |

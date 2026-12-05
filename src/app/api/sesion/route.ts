@@ -14,10 +14,11 @@ type FilaLogin = {
   tipo: string;
   contrasena: string;
   nombre: string | null;
+  documento: string | null;
 };
 
 const SQL_LOGIN = `
-  SELECT u.id_usuario, u.tipo, u.contrasena,
+  SELECT u.id_usuario, u.tipo, u.contrasena, u.nro_documento AS documento,
          CASE u.tipo
            WHEN 'VISITANTE'   THEN v.nombres || ' ' || v.apellidos
            WHEN 'COMERCIO'    THEN c.razon_social
@@ -82,6 +83,7 @@ export async function POST(request: Request) {
       usuario: fila.id_usuario,
       nombre: fila.nombre ?? fila.id_usuario,
       tipo: fila.tipo,
+      documento: fila.documento ?? null,
     });
     return json({ data: sesion });
   } catch (error) {

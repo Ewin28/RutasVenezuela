@@ -12,6 +12,8 @@ const LINKS = [
   { href: "/explorar#hitos", label: "Hitos" },
 ];
 
+const LINK_CREAR = { href: "/explorar/crear-ruta", label: "Crear mi ruta" };
+
 function BrandMark() {
   return (
     <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent/10 text-accent ring-1 ring-accent/20">
@@ -63,7 +65,7 @@ export function VisitanteShell({
           </Link>
 
           <nav aria-label="Portal de visitante" className="ml-auto hidden items-center gap-1 sm:flex">
-            {LINKS.map((link) => (
+            {(sesion?.rol === "visitante" ? [...LINKS, LINK_CREAR] : LINKS).map((link) => (
               <Link
                 key={link.href}
                 href={link.href}

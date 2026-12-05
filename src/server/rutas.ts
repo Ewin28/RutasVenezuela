@@ -35,6 +35,23 @@ export function claveHitoRuta(valor: unknown): ClaveHito {
   return [hito, parroquia, municipio, estado];
 }
 
+function parsearItinerario(valor: unknown): Destino[] {
+  if (!Array.isArray(valor) || valor.length < 2) {
+    throw new ValidationError("itinerario", "Agrega al menos dos puntos al itinerario.");
+  }
+  return valor.map((punto: unknown, i): Destino => {
+    const campo = `itinerario[${i}]`;
+    if (!punto || typeof punto !== "object" || !("clase" in punto) || !("id" in punto)) {
+      throw new ValidationError(campo, "Selecciona un hito o una parada.");
+    }
+    const clase = requiredEnum(punto.clase, campo, ["Hito", "Parada"] as const);
+    if (clase === "Parada") return { parada: requiredString(punto.id, campo, 30) };
+    const [hito, parroquia, municipioHito, estadoHito] =
+      partesDeClave(punto.id, campo, [80, 60, 60, 60]);
+    return { hito: [hito, parroquia, municipioHito, estadoHito] };
+  });
+}
+
 function validarRuta(body: Record<string, unknown>) {
   const nombre = requiredString(body.nombre, "nombre", 80);
   const municipio = requiredString(body.municipio, "municipio", 60);
@@ -58,20 +75,7 @@ function validarRuta(body: Record<string, unknown>) {
   const preferencias = (optionalStringArray(body.preferencias, "preferencias", 30) ?? [])
     .map((modo) => requiredEnum(modo, "preferencias", MODOS_RUTA));
 
-  if (!Array.isArray(body.itinerario) || body.itinerario.length < 2) {
-    throw new ValidationError("itinerario", "Agrega al menos dos puntos al itinerario.");
-  }
-  const itinerario = body.itinerario.map((punto: unknown, i): Destino => {
-    const campo = `itinerario[${i}]`;
-    if (!punto || typeof punto !== "object" || !("clase" in punto) || !("id" in punto)) {
-      throw new ValidationError(campo, "Selecciona un hito o una parada.");
-    }
-    const clase = requiredEnum(punto.clase, campo, ["Hito", "Parada"] as const);
-    if (clase === "Parada") return { parada: requiredString(punto.id, campo, 30) };
-    const [hito, parroquia, municipioHito, estadoHito] =
-      partesDeClave(punto.id, campo, [80, 60, 60, 60]);
-    return { hito: [hito, parroquia, municipioHito, estadoHito] };
-  });
+  const itinerario = parsearItinerario(body.itinerario);
 
   const clave: ClaveRuta = [nombre, municipio, estado];
   return { clave, tipo, duracionMin, mejorHorario, dificultad, creador, categorias, guias, vias, preferencias, itinerario };
@@ -214,4 +218,130 @@ export async function catalogosRuta(): Promise<CatalogosRuta> {
     guias: guias.rows,
     visitantes: visitantes.rows,
   };
+}
+
+/**
+ * Rutas dinámicas que arma un visitante. El servidor fija el tipo y el creador con el
+ * documento de la sesión, y deriva el territorio de origen, las categorías y las vías
+ * de los puntos elegidos: el cliente no puede atribuirle la ruta a otro visitante.
+ */
+export async function crearRutaDinamica(
+  documento: string,
+  body: Record<string, unknown>,
+): Promise<Ruta> {
+  const nombre = requiredString(body.nombre, "nombre", 80);
+  const preferencias = (optionalStringArray(body.preferencias, "preferencias", 30) ?? [])
+    .map((modo) => requiredEnum(modo, "preferencias", MODOS_RUTA));
+  if (!preferencias.length) {
+    throw new ValidationError(
+      "preferencias",
+      "Elegí al menos una preferencia de transporte: cada vía de la ruta debe admitir alguna.",
+    );
+  }
+  const itinerario = parsearItinerario(body.itinerario);
+
+  const clavesHito = itinerario.flatMap((punto) => ("hito" in punto ? [punto.hito] : []));
+  const codigosParada = itinerario.flatMap((punto) =>
+    "parada" in punto ? [punto.parada] : [],
+  );
+
+  if (!clavesHito.length) {
+    throw new ValidationError(
+      "itinerario",
+      "El itinerario debe incluir al menos un hito: de él sale el territorio de origen.",
+    );
+  }
+  const [, , municipio, estado] = clavesHito[0];
+  const partes = (indice: 0 | 1 | 2 | 3) => clavesHito.map((clave) => clave[indice]);
+
+  const { rows: categorias } = await db.query<{ nombre_categoria: string }>(
+    `SELECT DISTINCT hc.nombre_categoria
+       FROM hito_categoria hc
+       JOIN unnest($1::text[], $2::text[], $3::text[], $4::text[])
+            AS sel(nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado)
+         ON hc.nombre_hito = sel.nombre_hito
+        AND hc.nombre_parroquia = sel.nombre_parroquia
+        AND hc.nombre_municipio = sel.nombre_municipio
+        AND hc.nombre_estado = sel.nombre_estado`,
+    [partes(0), partes(1), partes(2), partes(3)],
+  );
+  if (!categorias.length) {
+    throw new ValidationError(
+      "itinerario",
+      "Los hitos elegidos no tienen ninguna categoría asignada.",
+    );
+  }
+
+  const { rows: vias } = await db.query<{ codigo_via: string }>(
+    `SELECT DISTINCT p.codigo_via
+       FROM parada p
+      WHERE p.codigo_oficial = ANY($1::text[])
+      UNION
+     SELECT DISTINCT p.codigo_via
+       FROM parada_cercana_hito pch
+       JOIN parada p USING (codigo_oficial)
+       JOIN unnest($2::text[], $3::text[], $4::text[], $5::text[])
+            AS sel(nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado)
+         ON pch.nombre_hito = sel.nombre_hito
+        AND pch.nombre_parroquia = sel.nombre_parroquia
+        AND pch.nombre_municipio = sel.nombre_municipio
+        AND pch.nombre_estado = sel.nombre_estado`,
+    [codigosParada, partes(0), partes(1), partes(2), partes(3)],
+  );
+  if (!vias.length) {
+    throw new ValidationError(
+      "itinerario",
+      "Ninguna parada del itinerario ni de los hitos elegidos aporta una vía a la ruta.",
+    );
+  }
+  const codigosVia = vias.map((fila) => fila.codigo_via);
+
+  if (preferencias.length) {
+    const { rows: sinModo } = await db.query<{ codigo: string }>(
+      `SELECT v.codigo
+         FROM via v
+        WHERE v.codigo = ANY($1::text[])
+          AND NOT EXISTS (
+            SELECT 1 FROM via_modo_permitido m
+             WHERE m.codigo_via = v.codigo
+               AND m.modo = ANY($2::text[])
+          )`,
+      [codigosVia, preferencias],
+    );
+    if (sinModo.length) {
+      throw new ValidationError(
+        "preferencias",
+        `La vía ${sinModo[0].codigo} no admite ninguno de los modos elegidos.`,
+      );
+    }
+  }
+
+  const creada = await guardarRuta({
+    nombre,
+    municipio,
+    estado,
+    tipo: "Dinámica",
+    duracionMin:
+      typeof body.duracionMin === "number" ? body.duracionMin : 45 * itinerario.length,
+    mejorHorario: typeof body.mejorHorario === "string" ? body.mejorHorario : "08:00",
+    dificultad: body.dificultad ?? "Media",
+    creador: documento,
+    categorias: categorias.map((fila) => fila.nombre_categoria),
+    guias: [],
+    vias: codigosVia,
+    preferencias,
+    itinerario: body.itinerario,
+  });
+  if (!creada) throw new Error("La ruta se guardó pero no se pudo leer de vuelta.");
+  return creada;
+}
+
+/** Rutas dinámicas que creó un visitante, para su sección "Mis rutas". */
+export async function listarRutasDeVisitante(documento: string): Promise<Ruta[]> {
+  const { rows } = await db.query<RutaFila>(
+    `${seleccionarRutas} WHERE r.nro_documento = $1
+      ORDER BY r.nombre_ruta, r.municipio_ruta, r.estado_ruta`,
+    [documento],
+  );
+  return rows.map(prepararRuta);
 }

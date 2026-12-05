@@ -1841,6 +1841,135 @@ try {
       assert("DELETE categoría sin uso: 204", borrada.status === 204, String(borrada.status));
     }
 
+    // Ruta dinámica creada por el visitante: el creador sale de la sesión, no del cuerpo.
+    {
+      const sinSesion = await call("/api/rutas/mias");
+      assert(
+        "GET /api/rutas/mias sin sesión: 401",
+        sinSesion.status === 401,
+        JSON.stringify(sinSesion),
+      );
+
+      const loginVisitante = await send("/api/sesion", "POST", {
+        modo: "visitante",
+        usuario: "USR-001",
+        contrasena: "demo1234",
+      });
+      const cookieVisitante = (loginVisitante.headers.get("set-cookie") ?? "").split(";")[0];
+      assert(
+        "Sesión de visitante: guarda el documento del visitante",
+        loginVisitante.status === 200 && loginVisitante.body?.data?.documento === "V-12345678",
+        JSON.stringify(loginVisitante.body),
+      );
+
+      const mias = await call("/api/rutas/mias", {
+        headers: { Cookie: cookieVisitante },
+      });
+      assert(
+        "GET /api/rutas/mias: solo las rutas del visitante de la sesión",
+        mias.status === 200 &&
+          Array.isArray(mias.body?.data) &&
+          mias.body.data.length >= 1 &&
+          mias.body.data.every((ruta) => ruta.creador === "V-12345678"),
+        JSON.stringify(mias.body),
+      );
+
+      const catalogosRuta = await call("/api/rutas/catalogos");
+      const hitos = catalogosRuta.body?.data?.hitos ?? [];
+      const paradas = catalogosRuta.body?.data?.paradas ?? [];
+      const vias = catalogosRuta.body?.data?.vias ?? [];
+      const parada = paradas[0];
+      const viaDeParada = vias.find((via) => via.id === parada?.via);
+      const modoValido = viaDeParada?.modos?.[0];
+
+      const cuerpoRuta = {
+        nombre: "Recorrido del visitante de prueba",
+        preferencias: modoValido ? [modoValido] : [],
+        itinerario: [
+          { clase: "Hito", id: hitos[0]?.id },
+          { clase: "Parada", id: parada?.id },
+        ],
+      };
+
+      const creada = await call("/api/rutas/mias", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: cookieVisitante },
+        body: JSON.stringify({ ...cuerpoRuta, creador: "V-23456789" }),
+      });
+      assert(
+        "POST /api/rutas/mias: 201 dinámica y con el creador de la sesión",
+        creada.status === 201 &&
+          creada.body?.data?.tipo === "Dinámica" &&
+          creada.body?.data?.creador === "V-12345678" &&
+          creada.body?.data?.itinerario?.length === 2 &&
+          creada.body?.data?.vias?.length >= 1 &&
+          creada.body?.data?.categorias?.length >= 1,
+        JSON.stringify(creada),
+      );
+
+      const unPunto = await call("/api/rutas/mias", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: cookieVisitante },
+        body: JSON.stringify({ ...cuerpoRuta, nombre: "Ruta de un punto", itinerario: [cuerpoRuta.itinerario[0]] }),
+      });
+      assert(
+        "POST /api/rutas/mias: exige al menos dos puntos",
+        unPunto.status === 400 && unPunto.body?.error?.field === "itinerario",
+        JSON.stringify(unPunto),
+      );
+
+      const sinPreferencias = await call("/api/rutas/mias", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: cookieVisitante },
+        body: JSON.stringify({ ...cuerpoRuta, nombre: "Ruta sin preferencias", preferencias: [] }),
+      });
+      assert(
+        "POST /api/rutas/mias: exige al menos una preferencia de transporte",
+        sinPreferencias.status === 400 && sinPreferencias.body?.error?.field === "preferencias",
+        JSON.stringify(sinPreferencias),
+      );
+
+      const modoInvalido = await call("/api/rutas/mias", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: cookieVisitante },
+        body: JSON.stringify({
+          ...cuerpoRuta,
+          nombre: "Ruta con modo imposible",
+          preferencias: ["bicicleta"],
+        }),
+      });
+      assert(
+        "POST /api/rutas/mias: rechaza un modo que la vía derivada no admite",
+        modoInvalido.status === 400 && modoInvalido.body?.error?.field === "preferencias",
+        JSON.stringify(modoInvalido),
+      );
+
+      const trasCrear = await call("/api/rutas/mias", {
+        headers: { Cookie: cookieVisitante },
+      });
+      assert(
+        "GET /api/rutas/mias: lista la ruta creada",
+        trasCrear.status === 200 &&
+          trasCrear.body?.data?.some((ruta) => ruta.nombre === cuerpoRuta.nombre),
+        JSON.stringify(trasCrear.body),
+      );
+
+      const loginEmpleado = await send("/api/sesion", "POST", {
+        modo: "empleado",
+        usuario: "USR-003",
+        contrasena: "demo1234",
+      });
+      const cookieEmpleado = (loginEmpleado.headers.get("set-cookie") ?? "").split(";")[0];
+      const empleadoEnMias = await call("/api/rutas/mias", {
+        headers: { Cookie: cookieEmpleado },
+      });
+      assert(
+        "GET /api/rutas/mias con sesión de empleado: 403",
+        empleadoEnMias.status === 403,
+        JSON.stringify(empleadoEnMias),
+      );
+    }
+
   }
 } catch (error) {
   record("ejecución sin excepciones", false, String(error?.stack ?? error));

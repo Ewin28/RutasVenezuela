@@ -12,6 +12,8 @@ export type Sesion = {
   usuario: string;
   nombre: string;
   tipo: string;
+  /** Documento del visitante cuando la cuenta es de tipo VISITANTE; null en el resto. */
+  documento: string | null;
   exp: number;
 };
 
