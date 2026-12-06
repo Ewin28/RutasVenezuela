@@ -1931,6 +1931,12 @@ try {
         (await send(guiados, "POST", cerrar)).status === 200);
       assert("VA-04: la evaluación queda habilitada tras verificar",
         (await send("/api/evaluaciones", "POST", opinionGuiada, titularSesion)).status === 201);
+      const consultaVisitantesTitular = await call("/api/consultas/visitantes-verificados");
+      const filaTitular = consultaVisitantesTitular.body?.data?.find((fila) => fila.documento === titular);
+      assert("C-05: aparece el visitante con recorrido cerrado, hitos marcados y evaluación",
+        consultaVisitantesTitular.status === 200 &&
+          filaTitular?.hitosVerificados > 0 && filaTitular?.evaluaciones > 0,
+        JSON.stringify(filaTitular));
       const timeline = await send(historial, "POST", { token: tokenGuiado, visitante: "P-9988776" });
       const eventos = timeline.body?.data?.eventos ?? [];
       assert("VA-04: el historial del titular muestra visitas, hitos, cierre y evaluación",
@@ -2254,6 +2260,35 @@ try {
         "P-09: GET coordenadas repetidas",
         coordenadas.status === 200 && Array.isArray(coordenadas.body?.data),
         JSON.stringify(coordenadas.body),
+      );
+
+      const consultaVisitantes = await call("/api/consultas/visitantes-verificados");
+      assert(
+        "C-05: GET visitantes con recorrido, paso verificado y evaluación",
+        consultaVisitantes.status === 200 && Array.isArray(consultaVisitantes.body?.data),
+        JSON.stringify(consultaVisitantes.body).slice(0, 300),
+      );
+
+      const rutaConsulta = "nombre=Centro%20Hist%C3%B3rico%20de%20Caracas&municipio=Libertador&estado=Distrito%20Capital";
+      const comerciosRuta = await call(`/api/consultas/comercios-en-ruta?${rutaConsulta}`);
+      assert(
+        "C-06: GET comercios con experiencias vigentes en la ruta",
+        comerciosRuta.status === 200 &&
+          comerciosRuta.body?.data?.some((fila) => fila.razonSocial === "Café del Panteón" && fila.experienciasVigentes >= 1),
+        JSON.stringify(comerciosRuta.body).slice(0, 300),
+      );
+      const experienciasRuta = await call(`/api/consultas/experiencias-en-ruta?${rutaConsulta}`);
+      assert(
+        "C-09: GET experiencias vigentes de la ruta en la fecha",
+        experienciasRuta.status === 200 &&
+          experienciasRuta.body?.data?.some((fila) => fila.titulo === "Paseo patrimonial por Caracas"),
+        JSON.stringify(experienciasRuta.body).slice(0, 300),
+      );
+      const fechaInvalida = await call(`/api/consultas/experiencias-en-ruta?${rutaConsulta}&fecha=ayer`);
+      assert(
+        "C-09: una fecha con formato inválido responde 400",
+        fechaInvalida.status === 400 && fechaInvalida.body?.error?.field === "fecha",
+        JSON.stringify(fechaInvalida.body),
       );
 
       const desconocida = await call("/api/consultas/no-existe");

@@ -11,10 +11,13 @@ import type { CatalogosRuta, Ruta } from "@/lib/rutas";
 import type { HitoDto } from "@/server/hitos";
 import type {
   AnclajeCercanoDto,
+  ComercioEnRutaDto,
   CoordenadaRepetidaDto,
+  ExperienciaEnRutaDto,
   IncidenciaParadaDto,
   SecuenciaDto,
   TiempoItinerarioDto,
+  VisitanteVerificadoDto,
 } from "@/server/consultas";
 
 type Fila = Record<string, unknown>;
@@ -52,6 +55,13 @@ export default function ConsultasPage() {
   const [secuencia, setSecuencia] = useState<SecuenciaDto[]>([]);
 
   const [coordenadas, setCoordenadas] = useState<CoordenadaRepetidaDto[]>([]);
+
+  const [visitantesVerificados, setVisitantesVerificados] = useState<VisitanteVerificadoDto[]>([]);
+  const [rutaComercios, setRutaComercios] = useState("");
+  const [comerciosRuta, setComerciosRuta] = useState<ComercioEnRutaDto[]>([]);
+  const [rutaExperiencias, setRutaExperiencias] = useState("");
+  const [fechaExperiencias, setFechaExperiencias] = useState("");
+  const [experienciasRuta, setExperienciasRuta] = useState<ExperienciaEnRutaDto[]>([]);
 
   useEffect(() => {
     async function cargar() {
@@ -160,6 +170,39 @@ export default function ConsultasPage() {
     { key: "cantidad", header: "Hitos", align: "right", value: (fila) => Number(fila.cantidad ?? 0) },
     { key: "hitos", header: "Detalle", value: (fila) => String(fila.hitos ?? "") },
   ];
+
+  const columnasVisitantes: Column<Fila>[] = [
+    { key: "documento", header: "Documento", value: (fila) => String(fila.documento ?? "") },
+    { key: "nombre", header: "Visitante", value: (fila) => String(fila.nombre ?? "") },
+    { key: "recorridos", header: "Recorridos completados", align: "right", value: (fila) => Number(fila.recorridosCompletados ?? 0) },
+    { key: "hitos", header: "Hitos verificados", align: "right", value: (fila) => Number(fila.hitosVerificados ?? 0) },
+    { key: "evaluaciones", header: "Evaluaciones", align: "right", value: (fila) => Number(fila.evaluaciones ?? 0) },
+  ];
+
+  const columnasComercios: Column<Fila>[] = [
+    { key: "rif", header: "RIF", value: (fila) => String(fila.rif ?? "") },
+    { key: "razon", header: "Comercio", value: (fila) => String(fila.razonSocial ?? "") },
+    { key: "categoria", header: "Categoría", value: (fila) => String(fila.categoriaComercial ?? "") },
+    { key: "aforo", header: "Aforo", align: "right", value: (fila) => Number(fila.aforo ?? 0) },
+    { key: "experiencias", header: "Experiencias vigentes", align: "right", value: (fila) => Number(fila.experienciasVigentes ?? 0) },
+  ];
+
+  const columnasExperiencias: Column<Fila>[] = [
+    { key: "titulo", header: "Experiencia", value: (fila) => String(fila.titulo ?? "") },
+    { key: "activacion", header: "Desde", value: (fila) => String(fila.activacion ?? "") },
+    { key: "vencimiento", header: "Hasta", value: (fila) => String(fila.vencimiento ?? "") },
+    { key: "precio", header: "Precio", align: "right", value: (fila) => Number(fila.precio ?? 0) },
+    { key: "cupo", header: "Cupo", align: "right", value: (fila) => Number(fila.cupo ?? 0) },
+    { key: "descuento", header: "Descuento %", align: "right", value: (fila) => Number(fila.descuento ?? 0) },
+    { key: "codigo", header: "Código", value: (fila) => String(fila.codigo ?? "—") },
+    { key: "comercio", header: "Comercio", value: (fila) => String(fila.comercio ?? "—") },
+  ];
+
+  function rutaComoFiltro(id: string): string {
+    const ruta = rutas.find((item) => item.id === id);
+    if (!ruta) return "";
+    return `nombre=${encodeURIComponent(ruta.nombre)}&municipio=${encodeURIComponent(ruta.municipio)}&estado=${encodeURIComponent(ruta.estado)}`;
+  }
 
   return (
     <div className="space-y-6">
@@ -449,6 +492,145 @@ export default function ConsultasPage() {
             pageSize={5}
           />
         </div>
+      </Card>
+
+      <Card className="p-5">
+        <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted">
+          C-05 · Visitantes con recorrido completado, paso verificado y evaluación
+        </p>
+        <div className="mt-3">
+          <Button
+            type="button"
+            onClick={() =>
+              void consultar(
+                "/api/consultas/visitantes-verificados",
+                setVisitantesVerificados as (datos: never[]) => void,
+              )
+            }
+          >
+            Buscar visitantes
+          </Button>
+        </div>
+        <div className="mt-4">
+          <DataTable
+            rows={visitantesVerificados as unknown as Fila[]}
+            rowKey={(fila) => String(fila.documento)}
+            columns={columnasVisitantes}
+            searchText={(fila) => [fila.documento, fila.nombre].join(" ")}
+            searchPlaceholder="Buscar visitante…"
+            pageSize={5}
+          />
+        </div>
+        <Hint>
+          Cruza recorridos completados, hitos marcados en un recorrido guiado o visitas
+          registradas, y evaluaciones emitidas por el mismo visitante.
+        </Hint>
+      </Card>
+
+      <Card className="p-5">
+        <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted">
+          C-06 · Comercios aliados con experiencias vigentes en una ruta
+        </p>
+        <div className="mt-3 flex flex-wrap items-end gap-3">
+          <Field label="Ruta" htmlFor="consulta-comercios-ruta">
+            <SelectInput
+              id="consulta-comercios-ruta"
+              value={rutaComercios}
+              onChange={(event) => setRutaComercios(event.target.value)}
+            >
+              <option value="">Seleccione…</option>
+              {rutas.map((ruta) => (
+                <option key={ruta.id} value={ruta.id}>
+                  {ruta.nombre} · {ruta.municipio}, {ruta.estado}
+                </option>
+              ))}
+            </SelectInput>
+          </Field>
+          <Button
+            type="button"
+            onClick={() => {
+              const filtro = rutaComoFiltro(rutaComercios);
+              if (!filtro) return;
+              void consultar(
+                `/api/consultas/comercios-en-ruta?${filtro}`,
+                setComerciosRuta as (datos: never[]) => void,
+              );
+            }}
+          >
+            Ver comercios
+          </Button>
+        </div>
+        <div className="mt-4">
+          <DataTable
+            rows={comerciosRuta as unknown as Fila[]}
+            rowKey={(fila) => String(fila.rif)}
+            columns={columnasComercios}
+            searchText={(fila) => [fila.rif, fila.razonSocial, fila.categoriaComercial].join(" ")}
+            searchPlaceholder="Buscar comercio…"
+            pageSize={5}
+          />
+        </div>
+        <Hint>
+          Lista los comercios con experiencias activas hoy en la ruta elegida, con su
+          categoría, aforo y cantidad de experiencias vigentes.
+        </Hint>
+      </Card>
+
+      <Card className="p-5">
+        <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted">
+          C-09 · Experiencias promocionales vigentes para una ruta en una fecha
+        </p>
+        <div className="mt-3 flex flex-wrap items-end gap-3">
+          <Field label="Ruta" htmlFor="consulta-experiencias-ruta">
+            <SelectInput
+              id="consulta-experiencias-ruta"
+              value={rutaExperiencias}
+              onChange={(event) => setRutaExperiencias(event.target.value)}
+            >
+              <option value="">Seleccione…</option>
+              {rutas.map((ruta) => (
+                <option key={ruta.id} value={ruta.id}>
+                  {ruta.nombre} · {ruta.municipio}, {ruta.estado}
+                </option>
+              ))}
+            </SelectInput>
+          </Field>
+          <Field label="Fecha" htmlFor="consulta-experiencias-fecha">
+            <TextInput
+              id="consulta-experiencias-fecha"
+              type="date"
+              value={fechaExperiencias}
+              onChange={(event) => setFechaExperiencias(event.target.value)}
+            />
+          </Field>
+          <Button
+            type="button"
+            onClick={() => {
+              const filtro = rutaComoFiltro(rutaExperiencias);
+              if (!filtro) return;
+              void consultar(
+                `/api/consultas/experiencias-en-ruta?${filtro}${fechaExperiencias ? `&fecha=${encodeURIComponent(fechaExperiencias)}` : ""}`,
+                setExperienciasRuta as (datos: never[]) => void,
+              );
+            }}
+          >
+            Ver experiencias
+          </Button>
+        </div>
+        <div className="mt-4">
+          <DataTable
+            rows={experienciasRuta as unknown as Fila[]}
+            rowKey={(fila) => String(fila.id)}
+            columns={columnasExperiencias}
+            searchText={(fila) => [fila.titulo, fila.codigo, fila.comercio].join(" ")}
+            searchPlaceholder="Buscar experiencia…"
+            pageSize={5}
+          />
+        </div>
+        <Hint>
+          Muestra las experiencias cuya vigencia incluye la fecha (por defecto, hoy) para
+          la ruta elegida, con precio, cupo, descuento y comercio responsable.
+        </Hint>
       </Card>
     </div>
   );

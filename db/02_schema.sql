@@ -2417,6 +2417,81 @@ RETURNS TABLE (
    ORDER BY count(*) DESC, h.latitud, h.longitud;
 $$;
 
+-- C-05: visitantes que completaron un recorrido, verificaron su paso por un hito
+-- (marca del recorrido guiado o visita registrada) y dejaron al menos una evaluación.
+CREATE FUNCTION visitantes_actividad_verificada() RETURNS TABLE (
+  documento text,
+  nombre text,
+  recorridos_completados integer,
+  hitos_verificados integer,
+  evaluaciones integer
+) LANGUAGE sql STABLE AS $$
+  SELECT v.documento_ref::text,
+         concat_ws(' ', v.nombres, v.apellidos),
+         (SELECT count(*)::int FROM recorrido r
+           WHERE r.nro_documento = v.documento_ref AND r.fecha_completado IS NOT NULL),
+         ((SELECT count(*)::int FROM recorrido_hito h
+             JOIN recorrido r ON (h.nro_documento, h.inicio) = (r.nro_documento, r.fecha_hora)
+            WHERE r.nro_documento = v.documento_ref AND h.marcado_en IS NOT NULL)
+          + (SELECT count(*)::int FROM visita p WHERE p.nro_documento = v.documento_ref)),
+         (SELECT count(*)::int FROM evaluacion e WHERE e.nro_documento = v.documento_ref)
+    FROM visitante v
+   WHERE EXISTS (SELECT 1 FROM recorrido r
+                  WHERE r.nro_documento = v.documento_ref AND r.fecha_completado IS NOT NULL)
+     AND EXISTS (SELECT 1 FROM recorrido_hito h
+                  WHERE h.nro_documento = v.documento_ref AND h.marcado_en IS NOT NULL
+                 UNION ALL
+                 SELECT 1 FROM visita p WHERE p.nro_documento = v.documento_ref)
+     AND EXISTS (SELECT 1 FROM evaluacion e WHERE e.nro_documento = v.documento_ref)
+   ORDER BY 2, 1;
+$$;
+
+-- C-06: comercios aliados con experiencias promocionales vigentes en una ruta,
+-- en la fecha indicada (por defecto, hoy en Caracas).
+CREATE FUNCTION comercios_aliados_en_ruta(
+  p_nombre_ruta text, p_municipio text, p_estado text, p_fecha date DEFAULT NULL
+) RETURNS TABLE (
+  rif text,
+  razon_social text,
+  categoria_comercial text,
+  aforo integer,
+  experiencias_vigentes integer
+) LANGUAGE sql STABLE AS $$
+  SELECT c.rif, c.razon_social, c.categoria_comercial, c.aforo, count(*)::int
+    FROM experiencia e
+    JOIN comercio c ON c.rif = e.rif_comercio
+   WHERE (e.nombre_ruta, e.municipio_ruta, e.estado_ruta) = (p_nombre_ruta, p_municipio, p_estado)
+     AND coalesce(p_fecha, (CURRENT_TIMESTAMP AT TIME ZONE 'America/Caracas')::date)
+         BETWEEN e.fecha_activacion AND e.fecha_vencimiento
+   GROUP BY c.rif, c.razon_social, c.categoria_comercial, c.aforo
+   ORDER BY c.razon_social;
+$$;
+
+-- C-09: experiencias promocionales vigentes para una ruta en una fecha.
+CREATE FUNCTION experiencias_vigentes_en_ruta(
+  p_nombre_ruta text, p_municipio text, p_estado text, p_fecha date DEFAULT NULL
+) RETURNS TABLE (
+  id_experiencia integer,
+  titulo text,
+  fecha_activacion date,
+  fecha_vencimiento date,
+  precio_total numeric,
+  cupo_max integer,
+  porcentaje_descuento numeric,
+  codigo_promocional text,
+  comercio text
+) LANGUAGE sql STABLE AS $$
+  SELECT e.id_experiencia, e.titulo::text, e.fecha_activacion, e.fecha_vencimiento,
+         e.precio_total, e.cupo_max, e.porcentaje_descuento, e.codigo_promocional,
+         c.razon_social
+    FROM experiencia e
+    LEFT JOIN comercio c ON c.rif = e.rif_comercio
+   WHERE (e.nombre_ruta, e.municipio_ruta, e.estado_ruta) = (p_nombre_ruta, p_municipio, p_estado)
+     AND coalesce(p_fecha, (CURRENT_TIMESTAMP AT TIME ZONE 'America/Caracas')::date)
+         BETWEEN e.fecha_activacion AND e.fecha_vencimiento
+   ORDER BY e.fecha_activacion, e.titulo;
+$$;
+
 -- ============================================================================
 -- Participaciones (1,n) del modelo relacional: T01, T02 y T03.
 -- Se comprueban al confirmar la transacción, porque el alta de un estado o de un

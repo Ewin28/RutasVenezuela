@@ -1045,6 +1045,21 @@ await expectCount("R-07: relaciona la parada con ubicación y estado de su vía"
 await expectCount("R-08: conserva el comercio cuando no tiene promociones vigentes",
   `SELECT count(*) FROM reporte_comercios_aliados('2000-01-01','gastronomía')
     WHERE comercio = 'Café del Panteón' AND "totalExperiencias" = 0 AND experiencias = '[]'`, 1);
+
+// C-05, C-06 y C-09: consultas complejas de la Primera Entrega.
+await expectCount("C-05: la semilla no tiene visitantes con recorrido, paso verificado y evaluación",
+  "SELECT count(*) FROM visitantes_actividad_verificada()", 0);
+await expectCount("C-06: comercio aliado con una experiencia vigente en la ruta",
+  `SELECT count(*) FROM comercios_aliados_en_ruta(
+     'Centro Histórico de Caracas','Libertador','Distrito Capital', NULL)
+    WHERE razon_social = 'Café del Panteón' AND experiencias_vigentes = 1`, 1);
+await expectCount("C-09: experiencia vigente de la ruta en la fecha de hoy",
+  `SELECT count(*) FROM experiencias_vigentes_en_ruta(
+     'Centro Histórico de Caracas','Libertador','Distrito Capital', NULL)
+    WHERE titulo = 'Paseo patrimonial por Caracas'`, 1);
+await expectCount("C-09: una fecha fuera de vigencia no devuelve experiencias",
+  `SELECT count(*) FROM experiencias_vigentes_en_ruta(
+     'Centro Histórico de Caracas','Libertador','Distrito Capital', '2000-01-01')`, 0);
 await expectCount("Seguridad: el analista puede ejecutar R-05 a R-08",
   `SELECT count(*) FROM pg_proc WHERE proname IN ('reporte_experiencias_vigentes',
     'reporte_evaluaciones_seguridad','reporte_paradas_operativas','reporte_comercios_aliados')

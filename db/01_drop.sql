@@ -17,6 +17,9 @@ DROP FUNCTION IF EXISTS incidencias_criticas_de_parada(text);
 DROP FUNCTION IF EXISTS tiempos_itinerario(text, text, text);
 DROP FUNCTION IF EXISTS anclajes_cercanos(float8, float8, float8, float8);
 DROP FUNCTION IF EXISTS distancia_metros(float8, float8, float8, float8);
+DROP FUNCTION IF EXISTS visitantes_actividad_verificada();
+DROP FUNCTION IF EXISTS comercios_aliados_en_ruta(text, text, text, date);
+DROP FUNCTION IF EXISTS experiencias_vigentes_en_ruta(text, text, text, date);
 
 DROP FUNCTION IF EXISTS fn_evento_valida_hito_operativo() CASCADE;
 DROP FUNCTION IF EXISTS fn_hito_cierre_valida_eventos() CASCADE;

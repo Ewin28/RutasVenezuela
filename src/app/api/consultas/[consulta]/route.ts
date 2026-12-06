@@ -1,10 +1,13 @@
 import { handleError, json } from "@/lib/http";
 import {
   anclajesCercanos,
+  comerciosAliadosEnRuta,
+  experienciasVigentesEnRuta,
   hitosCoordenadaRepetida,
   incidenciasCriticasDeParada,
   secuenciaOrigenDestino,
   tiemposItinerario,
+  visitantesActividadVerificada,
 } from "@/server/consultas";
 
 export const dynamic = "force-dynamic";
@@ -46,6 +49,26 @@ export async function GET(request: Request, { params }: Contexto) {
         });
       case "coordenadas-repetidas":
         return json({ data: await hitosCoordenadaRepetida() });
+      case "visitantes-verificados":
+        return json({ data: await visitantesActividadVerificada() });
+      case "comercios-en-ruta":
+        return json({
+          data: await comerciosAliadosEnRuta({
+            nombre: texto("nombre"),
+            municipio: texto("municipio"),
+            estado: texto("estado"),
+            fecha: texto("fecha"),
+          }),
+        });
+      case "experiencias-en-ruta":
+        return json({
+          data: await experienciasVigentesEnRuta({
+            nombre: texto("nombre"),
+            municipio: texto("municipio"),
+            estado: texto("estado"),
+            fecha: texto("fecha"),
+          }),
+        });
       default:
         return json(
           {

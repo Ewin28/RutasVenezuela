@@ -56,6 +56,34 @@ export type CoordenadaRepetidaDto = {
   hitos: string;
 };
 
+export type VisitanteVerificadoDto = {
+  documento: string;
+  nombre: string;
+  recorridosCompletados: number;
+  hitosVerificados: number;
+  evaluaciones: number;
+};
+
+export type ComercioEnRutaDto = {
+  rif: string;
+  razonSocial: string;
+  categoriaComercial: string;
+  aforo: number;
+  experienciasVigentes: number;
+};
+
+export type ExperienciaEnRutaDto = {
+  id: number;
+  titulo: string;
+  activacion: string;
+  vencimiento: string;
+  precio: number;
+  cupo: number;
+  descuento: number;
+  codigo: string | null;
+  comercio: string | null;
+};
+
 function enRango(valor: number, minimo: number, maximo: number, campo: string): number {
   if (valor < minimo || valor > maximo) {
     throw new ValidationError(
@@ -167,6 +195,65 @@ export async function hitosCoordenadaRepetida(
   const { rows } = await executor.query<CoordenadaRepetidaDto>(
     `SELECT latitud::text AS latitud, longitud::text AS longitud, cantidad, hitos
        FROM hitos_coordenada_repetida()`,
+  );
+  return rows;
+}
+
+function fechaOpcional(valor: unknown): string | null {
+  if (valor === undefined || valor === null || valor === "") return null;
+  const fecha = requiredString(valor, "fecha", 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
+    throw new ValidationError("fecha", "La fecha debe tener el formato AAAA-MM-DD.");
+  }
+  return fecha;
+}
+
+export async function visitantesActividadVerificada(
+  executor: Queryable = db,
+): Promise<VisitanteVerificadoDto[]> {
+  const { rows } = await executor.query<VisitanteVerificadoDto>(
+    `SELECT documento, nombre,
+            recorridos_completados AS "recorridosCompletados",
+            hitos_verificados AS "hitosVerificados", evaluaciones
+       FROM visitantes_actividad_verificada()`,
+  );
+  return rows;
+}
+
+export async function comerciosAliadosEnRuta(
+  entrada: { nombre: unknown; municipio: unknown; estado: unknown; fecha?: unknown },
+  executor: Queryable = db,
+): Promise<ComercioEnRutaDto[]> {
+  const nombre = requiredString(entrada.nombre, "nombre", 80);
+  const municipio = requiredString(entrada.municipio, "municipio", 60);
+  const estado = requiredString(entrada.estado, "estado", 60);
+  const fecha = fechaOpcional(entrada.fecha);
+  const { rows } = await executor.query<ComercioEnRutaDto>(
+    `SELECT rif, razon_social AS "razonSocial", categoria_comercial AS "categoriaComercial",
+            aforo, experiencias_vigentes AS "experienciasVigentes"
+       FROM comercios_aliados_en_ruta($1, $2, $3, $4::date)
+      ORDER BY "razonSocial"`,
+    [nombre, municipio, estado, fecha],
+  );
+  return rows;
+}
+
+export async function experienciasVigentesEnRuta(
+  entrada: { nombre: unknown; municipio: unknown; estado: unknown; fecha?: unknown },
+  executor: Queryable = db,
+): Promise<ExperienciaEnRutaDto[]> {
+  const nombre = requiredString(entrada.nombre, "nombre", 80);
+  const municipio = requiredString(entrada.municipio, "municipio", 60);
+  const estado = requiredString(entrada.estado, "estado", 60);
+  const fecha = fechaOpcional(entrada.fecha);
+  const { rows } = await executor.query<ExperienciaEnRutaDto>(
+    `SELECT id_experiencia AS id, titulo,
+            fecha_activacion::text AS activacion, fecha_vencimiento::text AS vencimiento,
+            precio_total AS precio, cupo_max AS cupo, porcentaje_descuento AS descuento,
+            codigo_promocional AS codigo, comercio
+       FROM experiencias_vigentes_en_ruta($1, $2, $3, $4::date)
+      ORDER BY activacion, titulo`,
+    [nombre, municipio, estado, fecha],
   );
   return rows;
 }

@@ -61,6 +61,7 @@ S10 — T08 del ERE: "Un mismo hito o parada no aparece en dos tuplas de PUNTO_I
 | T9 | Regla de edición de evaluaciones: emisor y plazo | S9 | Edwin, Axel | 06/12 | hecho — en Mis evaluaciones, el servidor obtiene el documento de la sesión del visitante, lo compara con el emisor registrado y aplica el plazo de siete días desde la emisión. |
 | T10 | Itinerario sin puntos repetidos (T08) | S10 | Edwin | 06/12 | hecho — claves alternas `t08_ruta_punto_hito` y `t08_ruta_punto_parada`, rechazo en el constructor del visitante y dos casos en `db:check` |
 | T11 | Cobertura de `rv_lectura` | S7 | Edwin | 06/12 | hecho — seis aserciones en `db:check`: lee el padrón y las rutas, no escribe, no lee el hash ni la bitácora y no ejecuta las funciones de reporte |
+| T12 | Consultas complejas restantes: C-05, C-06 y C-09 | S3 | Edwin | 06/12 | hecho — `visitantes_actividad_verificada()`, `comercios_aliados_en_ruta(...)` y `experiencias_vigentes_en_ruta(...)` en `02_schema.sql`, con `/api/consultas/:consulta`, tres tarjetas en `/consultas` y pruebas en `db:check` y `api:check` |
 
 ## Log
 
