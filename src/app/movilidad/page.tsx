@@ -8,6 +8,7 @@ import { ActionButton } from "@/components/ui/Detail";
 import { EstadoCarga } from "@/components/ui/EstadoCarga";
 import { Checkbox, Field, SelectInput, TextInput } from "@/components/ui/Field";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { cx } from "@/lib/cx";
 import { useForm } from "@/lib/useRows";
 import { useMovilidad } from "@/lib/useMovilidad";
 import {
@@ -659,28 +660,64 @@ export default function MovilidadPage() {
                   </div>
                 </Field>
 
-                <Field label="Hitos cercanos" htmlFor="parada-hitos">
-                  <select
-                    id="parada-hitos"
-                    multiple
-                    size={5}
-                    className="w-full rounded-sm border border-line-strong bg-surface px-2 py-1 text-[12px] text-ink outline-none focus:border-ink-soft"
-                    value={formParada.values.hitos}
-                    onChange={(event) =>
-                      formParada.set(
-                        "hitos",
-                        Array.from(event.target.selectedOptions).map(
-                          (opcion) => opcion.value,
-                        ),
-                      )
-                    }
+                <Field label="Hitos cercanos">
+                  <div
+                    role="group"
+                    aria-label="Hitos cercanos"
+                    className="max-h-44 overflow-y-auto rounded-lg border border-line-strong bg-surface p-1.5 shadow-sm"
                   >
-                    {movilidad.hitos.map((hito) => (
-                      <option key={hito.id} value={hito.id}>
-                        {hito.etiqueta}
-                      </option>
-                    ))}
-                  </select>
+                    {movilidad.hitos.length === 0 ? (
+                      <p className="px-2 py-3 text-[12px] text-muted">
+                        No hay hitos para asociar.
+                      </p>
+                    ) : (
+                      <ul className="space-y-0.5">
+                        {movilidad.hitos.map((hito) => {
+                          const marcado = formParada.values.hitos.includes(hito.id);
+                          return (
+                            <li key={hito.id}>
+                              <Checkbox
+                                label={hito.etiqueta}
+                                className={cx(
+                                  "w-full items-start rounded-md px-2 py-1.5 transition-colors hover:bg-canvas",
+                                  marcado && "bg-accent/10 text-ink",
+                                )}
+                                checked={marcado}
+                                onChange={(event) =>
+                                  formParada.set(
+                                    "hitos",
+                                    event.target.checked
+                                      ? [...formParada.values.hitos, hito.id]
+                                      : formParada.values.hitos.filter(
+                                          (valor) => valor !== hito.id,
+                                        ),
+                                  )
+                                }
+                              />
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between pt-1">
+                    <p className="text-[10.5px] text-muted">
+                      {formParada.values.hitos.length === 0
+                        ? "Sin hitos asociados."
+                        : `${formParada.values.hitos.length} ${
+                            formParada.values.hitos.length === 1 ? "hito asociado" : "hitos asociados"
+                          }.`}
+                    </p>
+                    {formParada.values.hitos.length > 0 ? (
+                      <button
+                        type="button"
+                        className="text-[10.5px] font-medium text-accent hover:underline"
+                        onClick={() => formParada.set("hitos", [])}
+                      >
+                        Quitar todos
+                      </button>
+                    ) : null}
+                  </div>
                 </Field>
 
                 <div className="flex gap-2">
