@@ -34,24 +34,17 @@ export default function EvaluacionesPage() {
     useSeguimiento<Evaluacion>(`${endpoint}?${new URLSearchParams({ clase: tipo })}`, true);
   const form = useForm(vacia);
   const registro = useForm(actividadVacia);
-  const [edicion, setEdicion] = useState<number | null>(null);
   const [ficha, setFicha] = useState<Evaluacion | null>(null);
-
-  function limpiar() {
-    form.reset();
-    setEdicion(null);
-  }
 
   function guardar(event: FormEvent) {
     event.preventDefault();
     if (bloqueado) return;
     void ejecutar(async () => {
-      const { data } = await apiSend<{ data: Evaluacion }>(edicion ? `${endpoint}/${edicion}` : endpoint,
-        edicion ? "PUT" : "POST", form.values);
+      const { data } = await apiSend<{ data: Evaluacion }>(endpoint, "POST", form.values);
       actualizar(data);
       setFicha(data);
-      limpiar();
-    }, edicion ? "Evaluación actualizada." : "Evaluación publicada.");
+      form.reset();
+    }, "Evaluación publicada.");
   }
 
   function borrar(evaluacion: Evaluacion) {
@@ -60,7 +53,6 @@ export default function EvaluacionesPage() {
       await apiSend(`${endpoint}/${evaluacion.id}`, "DELETE");
       quitar(evaluacion.id);
       if (ficha?.id === evaluacion.id) setFicha(null);
-      if (edicion === evaluacion.id) limpiar();
     }, "Evaluación borrada.");
   }
 
@@ -92,7 +84,6 @@ export default function EvaluacionesPage() {
     { key: "acciones", header: "Acciones", sortable: false, value: () => "", cell: (e) => (
       <div className="flex gap-2">
         <ActionButton onClick={() => setFicha(e)}>Ver</ActionButton>
-        <ActionButton disabled={bloqueado} onClick={() => { setEdicion(e.id); form.load(e); setFicha(null); }}>Editar</ActionButton>
         <ActionButton disabled={bloqueado} tone="danger" onClick={() => borrar(e)}>Borrar</ActionButton>
       </div>
     ) },
@@ -119,45 +110,32 @@ export default function EvaluacionesPage() {
       <EstadoCarga cargando={cargando} error={error} aviso={aviso} reintentar={!catalogo ? () => void cargar() : undefined} />
       <Card className="p-4">
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,330px)_minmax(0,1fr)]">
-          <Panel label={edicion ? `Editar evaluación #${edicion}` : "Publicar una evaluación"}>
+          <Panel label="Publicar una evaluación">
             <form onSubmit={guardar}>
               <fieldset disabled={bloqueado} className="min-w-0 space-y-2.5 disabled:opacity-60">
                 <Field label="Visitante que evalúa" htmlFor="ev-visitante">
-                  {edicion ? (
-                    <TextInput
-                      id="ev-visitante"
-                      value={form.values.visitante}
-                      readOnly
-                      aria-describedby="ev-visitante-ayuda"
-                    />
-                  ) : (
-                    <SelectorCatalogo
-                      id="ev-visitante"
-                      required
-                      opciones={catalogo?.visitantes ?? []}
-                      value={form.values.visitante}
-                      onChange={(e) => form.set("visitante", e.target.value)}
-                    />
-                  )}
+                  <SelectorCatalogo
+                    id="ev-visitante"
+                    required
+                    opciones={catalogo?.visitantes ?? []}
+                    value={form.values.visitante}
+                    onChange={(e) => form.set("visitante", e.target.value)}
+                  />
                   <p id="ev-visitante-ayuda" className="mt-1 text-[10.5px] text-muted">
-                    {edicion
-                      ? "Solo puede editar quien emitió la evaluación y dentro de los 7 días."
-                      : "Quien emite la evaluación debe tener una visita o un recorrido verificado."}
+                    Quien emite la evaluación debe tener una visita o un recorrido verificado.
                   </p>
                 </Field>
-                {!edicion && <>
-                  <Field label="Tipo de evaluación" htmlFor="ev-clase">
-                    <SelectInput id="ev-clase" value={form.values.clase} onChange={(e) =>
-                      form.setValues({ ...form.values, clase: e.target.value as EvaluacionDatos["clase"], objetivo: "" })}>
-                      <option>Hito</option><option>Ruta</option>
-                    </SelectInput>
-                  </Field>
-                  <Field label="Lugar o ruta que evalúa" htmlFor="ev-objetivo">
-                    <SelectorCatalogo id="ev-objetivo" required value={form.values.objetivo}
-                      opciones={(form.values.clase === "Ruta" ? catalogo?.rutas : catalogo?.hitos) ?? []}
-                      onChange={(e) => form.set("objetivo", e.target.value)} />
-                  </Field>
-                </>}
+                <Field label="Tipo de evaluación" htmlFor="ev-clase">
+                  <SelectInput id="ev-clase" value={form.values.clase} onChange={(e) =>
+                    form.setValues({ ...form.values, clase: e.target.value as EvaluacionDatos["clase"], objetivo: "" })}>
+                    <option>Hito</option><option>Ruta</option>
+                  </SelectInput>
+                </Field>
+                <Field label="Lugar o ruta que evalúa" htmlFor="ev-objetivo">
+                  <SelectorCatalogo id="ev-objetivo" required value={form.values.objetivo}
+                    opciones={(form.values.clase === "Ruta" ? catalogo?.rutas : catalogo?.hitos) ?? []}
+                    onChange={(e) => form.set("objetivo", e.target.value)} />
+                </Field>
                 <Field label="Calificación · M42">
                   <StarRating label="Calificación · M42" value={form.values.calificacion} onChange={(n) => form.set("calificacion", n)} />
                 </Field>
@@ -170,8 +148,8 @@ export default function EvaluacionesPage() {
                 </Field>
                 <div className="flex gap-2">
                   <Button type="submit" disabled={!form.values.calificacion || !form.values.seguridad}>
-                    {edicion ? "Guardar cambios" : "Publicar evaluación"}</Button>
-                  <Button type="button" variant="secondary" onClick={limpiar}>Limpiar</Button>
+                    Publicar evaluación</Button>
+                  <Button type="button" variant="secondary" onClick={form.reset}>Limpiar</Button>
                 </div>
               </fieldset>
             </form>

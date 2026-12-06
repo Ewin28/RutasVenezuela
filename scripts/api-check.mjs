@@ -54,10 +54,10 @@ async function call(ruta, init) {
   return { status: response.status, body, headers: response.headers };
 }
 
-function send(ruta, method, body) {
+function send(ruta, method, body, headers = {}) {
   return call(ruta, {
     method,
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    headers: { "Content-Type": "application/json", Accept: "application/json", ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 }
@@ -1603,23 +1603,54 @@ try {
         const urlOpinion = `/api/evaluaciones/${opinion.body.data.id}`;
         const protectedActivity = await send("/api/actividad", "DELETE", recorrido);
         assert("La actividad que respalda una evaluación no puede borrarse", protectedActivity.status === 400);
-        const editada = await send(urlOpinion, "PUT", { ...evaluacion, opinion: "Buena señalización y acceso." });
+        const iniciarSesion = async (usuario, modo) => {
+          const login = await send("/api/sesion", "POST", { usuario, modo, contrasena: "demo1234" });
+          return { Cookie: (login.headers.get("set-cookie") ?? "").split(";")[0] };
+        };
+        const emisor = await iniciarSesion("USR-002", "visitante");
+        const otroVisitante = await iniciarSesion("USR-001", "visitante");
+        const empleado = await iniciarSesion("USR-003", "empleado");
+        const cambios = { calificacion: 5, seguridad: 4, opinion: "Buena señalización y acceso." };
+        const editada = await send(urlOpinion, "PUT", cambios, emisor);
         assert(
-          "Evaluación: el emisor edita dentro del plazo",
+          "Evaluación: el emisor autenticado edita dentro del plazo con su sesión",
           editada.status === 200 &&
+            editada.body?.data?.visitante === evaluacion.visitante &&
             (await call(urlOpinion)).body?.data?.opinion === "Buena señalización y acceso.",
           JSON.stringify(editada),
         );
-        const otroEmisor = await send(urlOpinion, "PUT", {
-          ...evaluacion,
-          visitante: "V-12345678",
-          opinion: "Edición de otro visitante.",
-        });
+        const sinSesion = await send(urlOpinion, "PUT", cambios);
+        assert("Evaluación: requiere iniciar sesión", sinSesion.status === 401, JSON.stringify(sinSesion));
+        const desdeGestion = await send(urlOpinion, "PUT", cambios, empleado);
+        assert("Evaluación: el perfil de empleado no puede editarla",
+          desdeGestion.status === 403 && desdeGestion.body?.error?.code === "rol_incorrecto", JSON.stringify(desdeGestion));
+        const otroEmisor = await send(urlOpinion, "PUT", cambios, otroVisitante);
         assert(
           "Evaluación: otro visitante no puede editarla",
-          otroEmisor.status === 400 && otroEmisor.body?.error?.field === "visitante",
+          otroEmisor.status === 403 && otroEmisor.body?.error?.code === "emisor_incorrecto",
           JSON.stringify(otroEmisor),
         );
+        const portal = await call("/explorar/evaluaciones", { headers: emisor });
+        assert("Mis evaluaciones: el visitante puede abrir el portal y ver su opinión",
+          portal.status === 200 && portal.body.includes(cambios.opinion));
+        const portalAjeno = await call("/explorar/evaluaciones", { headers: otroVisitante });
+        assert("Mis evaluaciones: cada visitante solo ve las opiniones propias",
+          portalAjeno.status === 200 && !portalAjeno.body.includes(cambios.opinion));
+
+        const idOpinion = Number(opinion.body.data.id);
+        await db.exec(`
+          UPDATE recorrido SET fecha_hora = fecha_hora - interval '9 days',
+            fecha_completado = fecha_completado - interval '9 days' WHERE nro_documento = 'P-9988776';
+          UPDATE evaluacion SET fecha_emision = fecha_emision - interval '8 days' WHERE codigo = ${idOpinion};
+        `);
+        const vencida = await send(urlOpinion, "PUT", cambios, emisor);
+        assert("Evaluación: el emisor no puede editar después de siete días",
+          vencida.status === 400 && vencida.body?.error?.field === "plazo", JSON.stringify(vencida));
+        await db.exec(`
+          UPDATE evaluacion SET fecha_emision = fecha_emision + interval '8 days' WHERE codigo = ${idOpinion};
+          UPDATE recorrido SET fecha_hora = fecha_hora + interval '9 days',
+            fecha_completado = fecha_completado + interval '9 days' WHERE nro_documento = 'P-9988776';
+        `);
         assert(
           "Evaluación: baja y liberación de la evidencia",
           (await send(urlOpinion, "DELETE")).status === 204 &&
