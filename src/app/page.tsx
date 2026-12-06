@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Card, Panel } from "@/components/ui/Card";
+import { Card } from "@/components/ui/Card";
 import { NAV } from "@/lib/nav";
 
 export default function HomePage() {
@@ -111,16 +111,6 @@ export default function HomePage() {
           </div>
         ))}
       </div>
-
-      <Card className="mt-5 p-5">
-        <Panel label="Reglas de la base de datos">
-          <p className="text-[11.5px] leading-relaxed text-muted">
-            Las 46 restricciones del ERE se implementan en la base con CHECK, UNIQUE,
-            FOREIGN KEY, triggers y procedimientos; la interfaz solo captura y muestra
-            datos.
-          </p>
-        </Panel>
-      </Card>
     </div>
   );
 }
