@@ -18,7 +18,6 @@ import { Card, Panel } from "@/components/ui/Card";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { Field, SelectInput, TextInput } from "@/components/ui/Field";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { downloadCsv } from "@/lib/csv";
 import { fechaHaceDias, fechaHoy } from "@/lib/fechas";
 import { formatDate, formatNumber } from "@/lib/format";
 import { useApiData } from "@/lib/useApiData";
@@ -170,35 +169,6 @@ export default function ObservatorioPage() {
               <Button type="submit">Consultar</Button>
               <Button type="button" variant="secondary" onClick={reload}>
                 Reintentar
-              </Button>
-            </div>
-            <div className="flex items-end">
-              <Button
-                type="button"
-                disabled={data.serieDiaria.length === 0}
-                onClick={() =>
-                  downloadCsv(
-                    "va-06-observatorio.csv",
-                    [
-                      "Fecha",
-                      "Recorridos",
-                      "Visitantes",
-                      "Visitas a hitos",
-                      "Evaluaciones",
-                      "Incidencias",
-                    ],
-                    data.serieDiaria.map((row) => [
-                      row.fecha,
-                      row.recorridos,
-                      row.visitantes,
-                      row.visitas,
-                      row.evaluaciones,
-                      row.incidencias,
-                    ]),
-                  )
-                }
-              >
-                Exportar CSV
               </Button>
             </div>
           </form>
