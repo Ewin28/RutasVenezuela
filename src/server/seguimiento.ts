@@ -1,5 +1,5 @@
 import { db, withTransaction } from "@/lib/db";
-import { ESTADOS_INCIDENCIA, SEVERIDADES, type Actividad, type CatalogosSeguimiento, type Evaluacion, type Incidencia } from "@/lib/seguimiento";
+import { ESTADOS_INCIDENCIA, SEVERIDADES, type Actividad, type CatalogosSeguimiento, type DestinoEvaluable, type Evaluacion, type Incidencia } from "@/lib/seguimiento";
 import { claveHitoRuta, claveRuta } from "@/server/rutas";
 import type { Queryable } from "@/server/queryable";
 import { requiredEnum, requiredString, ValidationError } from "@/server/validation";
@@ -150,6 +150,25 @@ export async function listarEvaluacionesDeVisitante(documento: string) {
     `${seleccionarEvaluaciones} WHERE e.nro_documento = $1 ORDER BY e.codigo DESC`, [documento],
   );
   return rows.map(evaluacionDto);
+}
+
+export async function destinosEvaluables(documento: string) {
+  const { rows } = await db.query<DestinoEvaluable>(`
+    SELECT 'Ruta' AS clase, json_build_array(r.nombre_ruta, r.municipio_ruta, r.estado_ruta)::text AS id,
+      r.nombre_ruta AS nombre
+    FROM ruta r
+    WHERE evaluacion_tiene_evidencia(
+      ROW(0, $1, NULL, NULL, NULL, NULL, r.nombre_ruta, r.municipio_ruta, r.estado_ruta,
+          5, 5, CURRENT_TIMESTAMP, 'x', true)::evaluacion)
+    UNION ALL
+    SELECT 'Hito', json_build_array(h.nombre_hito, h.nombre_parroquia, h.nombre_municipio, h.nombre_estado)::text,
+      h.nombre_hito
+    FROM hito h
+    WHERE evaluacion_tiene_evidencia(
+      ROW(0, $1, h.nombre_hito, h.nombre_parroquia, h.nombre_municipio, h.nombre_estado,
+          NULL, NULL, NULL, 5, 5, CURRENT_TIMESTAMP, 'x', true)::evaluacion)
+    ORDER BY clase, nombre`, [documento]);
+  return rows;
 }
 
 export async function getEvaluacion(id: number, tx: Queryable = db) {

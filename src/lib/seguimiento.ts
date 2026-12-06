@@ -37,6 +37,12 @@ export type EvaluacionDatos = {
   opinion: string;
 };
 
+export type DestinoEvaluable = {
+  clase: "Ruta" | "Hito";
+  id: string;
+  nombre: string;
+};
+
 export type Evaluacion = EvaluacionDatos & {
   id: number;
   nombreVisitante: string;

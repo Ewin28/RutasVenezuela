@@ -62,6 +62,11 @@ function send(ruta, method, body, headers = {}) {
   });
 }
 
+function sesion(usuario, modo) {
+  return send("/api/sesion", "POST", { usuario, modo, contrasena: "demo1234" })
+    .then((res) => ({ Cookie: (res.headers.get("set-cookie") ?? "").split(";")[0] }));
+}
+
 async function waitForApp(timeoutMs = 60_000) {
   const limite = Date.now() + timeoutMs;
   while (Date.now() < limite) {
@@ -782,14 +787,14 @@ try {
     const actores = await call("/api/actores");
     const datosActores = actores.body?.data;
     assert(
-      "GET /api/actores: 4 visitantes, 3 guías, 3 comercios, 3 instituciones, 4 validadores y 8 usuarios",
+      "GET /api/actores: 4 visitantes, 3 guías, 3 comercios, 3 instituciones, 4 validadores y 9 usuarios",
       actores.status === 200 &&
         datosActores?.visitantes.length === 4 &&
         datosActores?.guias.length === 3 &&
         datosActores?.comercios.length === 3 &&
         datosActores?.instituciones.length === 3 &&
         datosActores?.validadores.length === 4 &&
-        datosActores?.usuarios.length === 8,
+        datosActores?.usuarios.length === 9,
       JSON.stringify(actores.body),
     );
     assert(
@@ -1583,9 +1588,16 @@ try {
           (await send(url, "DELETE")).status === 204 && (await call(url)).status === 404, JSON.stringify(cerrada));
       }
 
+      const visitanteEvaluador = await sesion("USR-002", "visitante");
+      const empleadoSeguimiento = await sesion("USR-003", "empleado");
       const evaluacion = { visitante: "P-9988776", clase: "Ruta", objetivo: rutaActividad.id,
         calificacion: 5, seguridad: 4, opinion: "Buena señalización." };
-      const sinEvidencia = await send("/api/evaluaciones", "POST", evaluacion);
+      const sinSesion = await send("/api/evaluaciones", "POST", evaluacion);
+      assert("POST evaluación: exige sesión de visitante", sinSesion.status === 401, JSON.stringify(sinSesion));
+      const desdeEmpleado = await send("/api/evaluaciones", "POST", evaluacion, empleadoSeguimiento);
+      assert("POST evaluación: el empleado no publica en nombre del visitante",
+        desdeEmpleado.status === 403, JSON.stringify(desdeEmpleado));
+      const sinEvidencia = await send("/api/evaluaciones", "POST", evaluacion, visitanteEvaluador);
       assert("POST evaluación: rechaza una calificación sin evidencia del visitante",
         sinEvidencia.status === 400 && sinEvidencia.body?.error?.constraint === "m43_m44_evaluacion_verificada",
         JSON.stringify(sinEvidencia));
@@ -1596,9 +1608,18 @@ try {
         inicio.status === 201 && fin.status === 200 && fin.body?.data?.some(
           (registro) => registro.visitante === recorrido.visitante && registro.momento === recorrido.momento && registro.completado),
         JSON.stringify(fin));
-      const opinion = await send("/api/evaluaciones", "POST", evaluacion);
-      assert("POST evaluación: la evidencia previa habilita la publicación",
+      const opinion = await send("/api/evaluaciones", "POST", evaluacion, visitanteEvaluador);
+      assert("POST evaluación: la evidencia previa habilita la publicación del visitante",
         opinion.status === 201 && opinion.body?.data?.verificado === true, JSON.stringify(opinion));
+      const destinos = await send("/api/evaluaciones/destinos", "GET", undefined, visitanteEvaluador);
+      assert("GET destinos: ofrece solo lugares con evidencia del visitante",
+        destinos.status === 200 &&
+          (destinos.body?.data ?? []).some((d) => d.clase === "Ruta" &&
+            JSON.stringify(JSON.parse(d.id)) === JSON.stringify(JSON.parse(rutaActividad.id))),
+        JSON.stringify(destinos));
+      const destinosEmpleado = await send("/api/evaluaciones/destinos", "GET", undefined, empleadoSeguimiento);
+      assert("GET destinos: rechaza la sesión de empleado", destinosEmpleado.status === 403,
+        JSON.stringify(destinosEmpleado));
       if (opinion.status === 201) {
         const urlOpinion = `/api/evaluaciones/${opinion.body.data.id}`;
         const protectedActivity = await send("/api/actividad", "DELETE", recorrido);
@@ -1660,7 +1681,7 @@ try {
 
       const visita = { visitante: evaluacion.visitante, clase: "Visita", objetivo: hitoActividad.id };
       const registrada = await send("/api/actividad", "POST", visita);
-      const hitoEvaluado = await send("/api/evaluaciones", "POST", { ...evaluacion, clase: "Hito", objetivo: hitoActividad.id });
+      const hitoEvaluado = await send("/api/evaluaciones", "POST", { ...evaluacion, clase: "Hito", objetivo: hitoActividad.id }, visitanteEvaluador);
       assert("La visita registrada permite evaluar ese hito", registrada.status === 201 && hitoEvaluado.status === 201,
         JSON.stringify(hitoEvaluado));
       const hitosCalificados = await call("/api/hitos");
@@ -1859,6 +1880,7 @@ try {
     const guiados = "/api/recorridos/guiados";
     const historial = "/api/recorridos/historial";
     const titular = "V-23456789";
+    const titularSesion = await sesion("USR-009", "visitante");
     const rutaGuiada = JSON.stringify(["Centro Histórico de Caracas", "Libertador", "Distrito Capital"]);
     const bolsa = await call("/api/comercial/catalogos");
     const hoyGuiado = bolsa.body?.data?.hoy;
@@ -1883,7 +1905,7 @@ try {
       const opinionGuiada = { visitante: titular, clase: "Ruta", objetivo: rutaGuiada,
         calificacion: 5, seguridad: 5, opinion: "Puntos de control verificados." };
       assert("VA-04: una evaluación requiere que el recorrido esté cerrado",
-        (await send("/api/evaluaciones", "POST", opinionGuiada)).status === 400);
+        (await send("/api/evaluaciones", "POST", opinionGuiada, titularSesion)).status === 400);
       assert("VA-04: el cierre directo no reemplaza la verificación guiada",
         (await send("/api/actividad", "PATCH", { visitante: titular, momento: base.inicio })).status === 400);
       assert("VA-04: exige completar la lista de hitos",
@@ -1908,7 +1930,7 @@ try {
         verificado.status === 200 && Boolean(verificado.body?.data?.find((r) => r.inicio === base.inicio)?.cierre) &&
         (await send(guiados, "POST", cerrar)).status === 200);
       assert("VA-04: la evaluación queda habilitada tras verificar",
-        (await send("/api/evaluaciones", "POST", opinionGuiada)).status === 201);
+        (await send("/api/evaluaciones", "POST", opinionGuiada, titularSesion)).status === 201);
       const timeline = await send(historial, "POST", { token: tokenGuiado, visitante: "P-9988776" });
       const eventos = timeline.body?.data?.eventos ?? [];
       assert("VA-04: el historial del titular muestra visitas, hitos, cierre y evaluación",

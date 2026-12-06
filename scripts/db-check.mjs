@@ -432,7 +432,7 @@ await expectCount("semilla: 5 idiomas de guía", "SELECT count(*) FROM guia_idio
 await expectCount("semilla: 3 comercios", "SELECT count(*) FROM comercio", 3);
 await expectCount("semilla: 3 instituciones", "SELECT count(*) FROM institucion", 3);
 await expectCount("semilla: 4 validadores", "SELECT count(*) FROM validador", 4);
-await expectCount("semilla: 8 usuarios", "SELECT count(*) FROM usuario", 8);
+await expectCount("semilla: 9 usuarios", "SELECT count(*) FROM usuario", 9);
 
 await expectError(
   "M46: grupo sanguíneo fuera del dominio",

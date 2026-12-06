@@ -7,20 +7,17 @@ import { Chip } from "@/components/ui/Chip";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { ActionButton, DetailGrid } from "@/components/ui/Detail";
 import { EstadoCarga } from "@/components/ui/EstadoCarga";
-import { Field, SelectInput, TextArea, TextInput } from "@/components/ui/Field";
+import { Field, SelectInput, TextInput } from "@/components/ui/Field";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { SelectorCatalogo } from "@/components/ui/SelectorCatalogo";
-import { StarRating, Stars } from "@/components/ui/Stars";
+import { Stars } from "@/components/ui/Stars";
 import { apiSend } from "@/lib/apiClient";
-import type { Actividad, Evaluacion, EvaluacionDatos } from "@/lib/seguimiento";
+import type { Actividad, Evaluacion } from "@/lib/seguimiento";
 import { useForm } from "@/lib/useRows";
 import { useSeguimiento } from "@/lib/useSeguimiento";
 
 const endpoint = "/api/evaluaciones";
 const endpointActividad = "/api/actividad";
-const vacia: EvaluacionDatos = {
-  visitante: "", clase: "Hito", objetivo: "", calificacion: 0, seguridad: 0, opinion: "",
-};
 const actividadVacia = { visitante: "", clase: "Visita" as Actividad["clase"], objetivo: "", momento: "" };
 
 function fechaVisible(valor: string) {
@@ -30,22 +27,10 @@ function fechaVisible(valor: string) {
 export default function EvaluacionesPage() {
   const [tipo, setTipo] = useState("");
 
-  const { filas, actividad, setActividad, catalogo, cargando, bloqueado, error, aviso, cargar, ejecutar, actualizar, quitar } =
+  const { filas, actividad, setActividad, catalogo, cargando, bloqueado, error, aviso, cargar, ejecutar, quitar } =
     useSeguimiento<Evaluacion>(`${endpoint}?${new URLSearchParams({ clase: tipo })}`, true);
-  const form = useForm(vacia);
   const registro = useForm(actividadVacia);
   const [ficha, setFicha] = useState<Evaluacion | null>(null);
-
-  function guardar(event: FormEvent) {
-    event.preventDefault();
-    if (bloqueado) return;
-    void ejecutar(async () => {
-      const { data } = await apiSend<{ data: Evaluacion }>(endpoint, "POST", form.values);
-      actualizar(data);
-      setFicha(data);
-      form.reset();
-    }, "Evaluación publicada.");
-  }
 
   function borrar(evaluacion: Evaluacion) {
     if (!window.confirm(`¿Borrar la evaluación #${evaluacion.id}?`)) return;
@@ -106,55 +91,10 @@ export default function EvaluacionesPage() {
 
   return (
     <>
-      <PageHeader title="Evaluaciones verificadas" description="Califica un hito visitado o una ruta completada." />
+      <PageHeader title="Evaluaciones verificadas" description="Consulta y modera las opiniones que publican los visitantes." />
       <EstadoCarga cargando={cargando} error={error} aviso={aviso} reintentar={!catalogo ? () => void cargar() : undefined} />
       <Card className="p-4">
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,330px)_minmax(0,1fr)]">
-          <Panel label="Publicar una evaluación">
-            <form onSubmit={guardar}>
-              <fieldset disabled={bloqueado} className="min-w-0 space-y-2.5 disabled:opacity-60">
-                <Field label="Visitante que evalúa" htmlFor="ev-visitante">
-                  <SelectorCatalogo
-                    id="ev-visitante"
-                    required
-                    opciones={catalogo?.visitantes ?? []}
-                    value={form.values.visitante}
-                    onChange={(e) => form.set("visitante", e.target.value)}
-                  />
-                  <p id="ev-visitante-ayuda" className="mt-1 text-[10.5px] text-muted">
-                    Quien emite la evaluación debe tener una visita o un recorrido verificado.
-                  </p>
-                </Field>
-                <Field label="Tipo de evaluación" htmlFor="ev-clase">
-                  <SelectInput id="ev-clase" value={form.values.clase} onChange={(e) =>
-                    form.setValues({ ...form.values, clase: e.target.value as EvaluacionDatos["clase"], objetivo: "" })}>
-                    <option>Hito</option><option>Ruta</option>
-                  </SelectInput>
-                </Field>
-                <Field label="Lugar o ruta que evalúa" htmlFor="ev-objetivo">
-                  <SelectorCatalogo id="ev-objetivo" required value={form.values.objetivo}
-                    opciones={(form.values.clase === "Ruta" ? catalogo?.rutas : catalogo?.hitos) ?? []}
-                    onChange={(e) => form.set("objetivo", e.target.value)} />
-                </Field>
-                <Field label="Calificación · M42">
-                  <StarRating label="Calificación · M42" value={form.values.calificacion} onChange={(n) => form.set("calificacion", n)} />
-                </Field>
-                <Field label="Seguridad percibida · M42">
-                  <StarRating label="Seguridad percibida · M42" value={form.values.seguridad} onChange={(n) => form.set("seguridad", n)} />
-                </Field>
-                <Field label="Opinión" htmlFor="ev-opinion">
-                  <TextArea id="ev-opinion" required maxLength={4000} value={form.values.opinion}
-                    onChange={(e) => form.set("opinion", e.target.value)} />
-                </Field>
-                <div className="flex gap-2">
-                  <Button type="submit" disabled={!form.values.calificacion || !form.values.seguridad}>
-                    Publicar evaluación</Button>
-                  <Button type="button" variant="secondary" onClick={form.reset}>Limpiar</Button>
-                </div>
-              </fieldset>
-            </form>
-          </Panel>
-          <Panel label="Listado">
+        <Panel label="Listado">
             <DataTable rows={filas} rowKey={(e) => String(e.id)} columns={columnas} pageSize={5}
               searchText={(e) => `#${e.id} ${e.nombreVisitante} ${e.elemento} ${e.opinion}`}
               searchPlaceholder="Buscar por visitante o lugar…"
@@ -175,7 +115,6 @@ export default function EvaluacionesPage() {
               </Panel>
             </div>}
           </Panel>
-        </div>
       </Card>
 
       <Card className="mt-4 p-4">

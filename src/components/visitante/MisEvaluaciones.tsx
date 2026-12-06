@@ -7,10 +7,17 @@ import { DataTable, type Column } from "@/components/ui/DataTable";
 import { Field, TextArea } from "@/components/ui/Field";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StarRating } from "@/components/ui/Stars";
+import { PublicarEvaluacion } from "@/components/visitante/PublicarEvaluacion";
 import { apiSend, describeApiError } from "@/lib/apiClient";
-import type { Evaluacion } from "@/lib/seguimiento";
+import type { DestinoEvaluable, Evaluacion } from "@/lib/seguimiento";
 
-export function MisEvaluaciones({ evaluaciones }: { evaluaciones: Evaluacion[] }) {
+export function MisEvaluaciones({
+  evaluaciones,
+  destinos,
+}: {
+  evaluaciones: Evaluacion[];
+  destinos: DestinoEvaluable[];
+}) {
   const [filas, setFilas] = useState(evaluaciones);
   const [edicion, setEdicion] = useState<Evaluacion | null>(null);
   const [guardando, setGuardando] = useState(false);
@@ -54,7 +61,13 @@ export function MisEvaluaciones({ evaluaciones }: { evaluaciones: Evaluacion[] }
 
   return (
     <>
-      <PageHeader title="Mis evaluaciones" description="Puedes editar una evaluación durante los siete días siguientes a su emisión." />
+      <PageHeader title="Mis evaluaciones" description="Cuenta cómo fue tu recorrido y edita tu opinión durante los siete días siguientes a su emisión." />
+      <PublicarEvaluacion destinos={destinos} onPublicada={(publicada) => {
+        setFilas((actuales) => [publicada, ...actuales]);
+        setAviso("Evaluación publicada.");
+        setEdicion(null);
+        setError("");
+      }} />
       {aviso && <p role="status" className="mb-3 text-sm text-accent">{aviso}</p>}
       {edicion && (
         <Card className="mb-4 p-4">
