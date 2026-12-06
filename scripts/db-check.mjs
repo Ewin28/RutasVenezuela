@@ -1232,6 +1232,19 @@ if (JSON.stringify(cuentasAntes) === JSON.stringify(cuentasDespues) && reinicio.
   fail(nombreReinicio, "cambió la identidad de una cuenta o faltan hitos de prueba");
 }
 
+await db.exec(await readFile(path.join(root, "db", "01_drop.sql"), "utf8"));
+const { rows: [limpieza] } = await db.query(
+  `SELECT (
+     (SELECT count(*) FROM pg_tables WHERE schemaname = 'public') = 0
+     AND (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+           WHERE n.nspname = 'public') = 0
+   )::int AS limpio`);
+if (limpieza.limpio) {
+  pass("DROP: 01_drop.sql no deja tablas ni funciones en public");
+} else {
+  fail("DROP: 01_drop.sql no deja tablas ni funciones en public", "quedaron objetos");
+}
+
 await db.close();
 
 const failed = results.filter((result) => !result.ok);

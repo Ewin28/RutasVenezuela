@@ -18,6 +18,14 @@ DROP FUNCTION IF EXISTS tiempos_itinerario(text, text, text);
 DROP FUNCTION IF EXISTS anclajes_cercanos(float8, float8, float8, float8);
 DROP FUNCTION IF EXISTS distancia_metros(float8, float8, float8, float8);
 
+DROP FUNCTION IF EXISTS fn_evento_valida_hito_operativo() CASCADE;
+DROP FUNCTION IF EXISTS fn_hito_cierre_valida_eventos() CASCADE;
+DROP FUNCTION IF EXISTS fn_hito_valida_libre_acceso() CASCADE;
+DROP FUNCTION IF EXISTS fn_horario_borrado_actualiza_hito() CASCADE;
+DROP FUNCTION IF EXISTS fn_horario_valida_libre_acceso() CASCADE;
+DROP FUNCTION IF EXISTS fn_parada_valida_via_operativa() CASCADE;
+DROP FUNCTION IF EXISTS fn_via_cierre_valida_paradas() CASCADE;
+
 DROP FUNCTION IF EXISTS registrar_verificacion_credencial(text, text, uuid, text);
 DROP TABLE IF EXISTS intento_verificacion_credencial;
 DROP FUNCTION IF EXISTS reporte_experiencias_vigentes(date, date, text);
