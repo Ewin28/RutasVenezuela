@@ -2,13 +2,6 @@ import Link from "next/link";
 import { Card, Panel } from "@/components/ui/Card";
 import { NAV } from "@/lib/nav";
 
-const stats = [
-  { value: "35", label: "tablas en PostgreSQL" },
-  { value: "46", label: "restricciones del ERE" },
-  { value: "12", label: "roles de seguridad" },
-  { value: "200", label: "pruebas de API" },
-];
-
 export default function HomePage() {
   return (
     <div>
@@ -53,17 +46,6 @@ export default function HomePage() {
           </Link>
         </div>
       </section>
-
-      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {stats.map((stat) => (
-          <Card key={stat.label} className="p-4">
-            <p className="text-[24px] font-semibold tracking-tight text-accent">
-              {stat.value}
-            </p>
-            <p className="mt-0.5 text-[11px] leading-snug text-muted">{stat.label}</p>
-          </Card>
-        ))}
-      </div>
 
       <Card className="mt-4 flex flex-wrap items-center gap-4 border-accent/20 bg-[linear-gradient(120deg,#e8f2ee,#f7f4ea)] p-5">
         <div className="min-w-0 flex-1">
