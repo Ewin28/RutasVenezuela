@@ -45,18 +45,28 @@ export default function CrearRutaPage() {
   function agregarHito() {
     const hito = catalogos?.hitos.find((opcion) => opcion.id === hitoElegido);
     if (!hito) return;
+    if (puntos.some((punto) => punto.clase === "Hito" && punto.id === hito.id)) {
+      setError("Ese hito ya está en el itinerario. No se puede repetir (T08).");
+      return;
+    }
     setPuntos((actual) => [...actual, { clase: "Hito", id: hito.id, nombre: hito.nombre }]);
     setHitoElegido("");
+    setError(null);
   }
 
   function agregarParada() {
     const parada = catalogos?.paradas.find((opcion) => opcion.id === paradaElegida);
     if (!parada) return;
+    if (puntos.some((punto) => punto.clase === "Parada" && punto.id === parada.id)) {
+      setError("Esa parada ya está en el itinerario. No se puede repetir (T08).");
+      return;
+    }
     setPuntos((actual) => [
       ...actual,
       { clase: "Parada", id: parada.id, nombre: parada.nombre },
     ]);
     setParadaElegida("");
+    setError(null);
   }
 
   function mover(indice: number, destino: number) {

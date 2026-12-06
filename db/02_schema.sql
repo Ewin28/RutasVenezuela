@@ -840,7 +840,16 @@ CREATE TABLE ruta_punto (
     ON UPDATE CASCADE ON DELETE CASCADE,
   FOREIGN KEY (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado)
     REFERENCES hito MATCH FULL ON UPDATE CASCADE ON DELETE RESTRICT,
-  CONSTRAINT ck_ruta_punto_destino CHECK ((nombre_hito IS NULL) <> (codigo_oficial IS NULL))
+  CONSTRAINT ck_ruta_punto_destino CHECK ((nombre_hito IS NULL) <> (codigo_oficial IS NULL)),
+  -- T08: el mismo hito o la misma parada no puede aparecer dos veces en el itinerario.
+  -- Un hito no tiene parada y una parada no tiene hito, así que los nulos no chocan.
+  CONSTRAINT t08_ruta_punto_hito UNIQUE (
+    nombre_ruta, municipio_ruta, estado_ruta,
+    nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado
+  ),
+  CONSTRAINT t08_ruta_punto_parada UNIQUE (
+    nombre_ruta, municipio_ruta, estado_ruta, codigo_oficial
+  )
 );
 
 CREATE INDEX ix_ruta_punto_hito ON ruta_punto (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado);

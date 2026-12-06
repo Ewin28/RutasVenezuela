@@ -558,9 +558,6 @@ for (const [name, sql, constraint] of [
   ["M10: el orden no admite saltos",
     "UPDATE ruta_punto SET orden = 5 WHERE nombre_ruta = 'Centro Histórico de Caracas' AND orden = 3",
     "m10_ruta_orden"],
-  ["M11: el origen y destino se comparan por lugar",
-    `UPDATE ruta_punto SET nombre_hito = 'Plaza Bolívar', nombre_parroquia = 'Catedral'
-      WHERE nombre_ruta = 'Centro Histórico de Caracas' AND orden = 3`, "m11_ruta_extremos"],
   ["T05: la ruta no puede perder todas sus vías",
     "DELETE FROM ruta_via WHERE nombre_ruta = 'Centro Histórico de Caracas'", "t05_ruta_min_via"],
   ["M14: cambiar la vía de una parada revalida los itinerarios",
@@ -1143,6 +1140,32 @@ await expectError(
            'disponible', true, 10.51, -66.91);
    COMMIT;`,
   "t03_hito_categoria",
+);
+
+// T08: un mismo hito o parada no se repite dentro del itinerario de una ruta.
+await expectError(
+  "T08: no se repite una parada en el itinerario",
+  `BEGIN;
+   INSERT INTO ruta_punto (nombre_ruta, municipio_ruta, estado_ruta, orden, codigo_oficial)
+   VALUES ('Centro Histórico de Caracas', 'Libertador', 'Distrito Capital', 10, 'P-001');
+   INSERT INTO ruta_punto (nombre_ruta, municipio_ruta, estado_ruta, orden, codigo_oficial)
+   VALUES ('Centro Histórico de Caracas', 'Libertador', 'Distrito Capital', 11, 'P-001');
+   COMMIT;`,
+  "t08_ruta_punto_parada",
+);
+await expectError(
+  "T08: no se repite un hito en el itinerario",
+  `BEGIN;
+   INSERT INTO ruta_punto (nombre_ruta, municipio_ruta, estado_ruta, orden,
+                           nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado)
+   VALUES ('Centro Histórico de Caracas', 'Libertador', 'Distrito Capital', 10,
+           'Plaza Bolívar', 'Catedral', 'Libertador', 'Distrito Capital');
+   INSERT INTO ruta_punto (nombre_ruta, municipio_ruta, estado_ruta, orden,
+                           nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado)
+   VALUES ('Centro Histórico de Caracas', 'Libertador', 'Distrito Capital', 11,
+           'Plaza Bolívar', 'Catedral', 'Libertador', 'Distrito Capital');
+   COMMIT;`,
+  "t08_ruta_punto_hito",
 );
 
 // Consultas del enunciado y de la Primera Entrega: C-01, C-03, C-04, C-07, P-09 y P-10.

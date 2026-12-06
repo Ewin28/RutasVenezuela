@@ -2079,6 +2079,26 @@ try {
         JSON.stringify(unPunto),
       );
 
+      const repetida = await call("/api/rutas/mias", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: cookieVisitante },
+        body: JSON.stringify({
+          ...cuerpoRuta,
+          nombre: "Ruta con parada repetida",
+          itinerario: [
+            cuerpoRuta.itinerario[0],
+            cuerpoRuta.itinerario[1],
+            cuerpoRuta.itinerario[1],
+          ],
+        }),
+      });
+      assert(
+        "POST /api/rutas/mias: rechaza una parada repetida (T08)",
+        repetida.status === 409 &&
+          repetida.body?.error?.constraint === "t08_ruta_punto_parada",
+        JSON.stringify(repetida),
+      );
+
       const sinPreferencias = await call("/api/rutas/mias", {
         method: "POST",
         headers: { "Content-Type": "application/json", Cookie: cookieVisitante },

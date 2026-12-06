@@ -44,6 +44,8 @@ cambia las firmas de los procedimientos de VA-04.
 
 S9 — Checklist del sábado 5: "Edición de evaluaciones. Confirmar la regla del emisor y el plazo, y alinear el código y el documento con lo acordado." Regla aplicada: solo el visitante que emitió la evaluación puede editarla y dentro de 7 días desde `fecha_emision`.
 
+S10 — T08 del ERE: "Un mismo hito o parada no aparece en dos tuplas de PUNTO_ITINERARIO". En la implementación, `ruta_punto` absorbe PUNTO_ITINERARIO y debe impedir repetidos.
+
 ## Tasks
 
 | ID | Tarea | Specs | Responsable | Fecha | Estado |
@@ -57,6 +59,7 @@ S9 — Checklist del sábado 5: "Edición de evaluaciones. Confirmar la regla de
 | T7 | Autoría en los scripts y etiquetas de trazabilidad | S7 | Edwin | 05/12 | hecho — reparto de autoría en `02_schema.sql` y `db/README.md`, etiquetas M12 y M13 y notas de T01–T03; `db:check` 166/166 |
 | T8 | `tipo_documento` en visitante | S8 | Edwin, Axel | 05/12 | hecho por Axel — `tipo_documento` con clave `(tipo_documento, nro_documento)` y clave alternativa `documento_ref` para las referencias existentes |
 | T9 | Regla de edición de evaluaciones: emisor y plazo | S9 | Edwin, Axel | 06/12 | hecho — en Mis evaluaciones, el servidor obtiene el documento de la sesión del visitante, lo compara con el emisor registrado y aplica el plazo de siete días desde la emisión. |
+| T10 | Itinerario sin puntos repetidos (T08) | S10 | Edwin | 06/12 | hecho — claves alternas `t08_ruta_punto_hito` y `t08_ruta_punto_parada`, rechazo en el constructor del visitante y dos casos en `db:check` |
 
 ## Log
 

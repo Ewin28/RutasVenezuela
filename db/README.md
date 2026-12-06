@@ -78,6 +78,12 @@ El punto de anclaje es una entidad fuerte: su clave es `codigo` y el hito queda 
 obligatoria por clave foránea. La corrección del ERE cuestionaba que fuera débil teniendo código
 propio, así que se dejó fuerte.
 
+### Itinerario sin repetidos (T08)
+
+`ruta_punto` tiene claves alternas `t08_ruta_punto_hito` y `t08_ruta_punto_parada`: un mismo
+hito o una misma parada no puede aparecer dos veces en el itinerario de una ruta. El formulario
+de "Crear mi ruta" y la API lo rechazan antes de guardar.
+
 ### Participaciones (1,n) T01–T03
 
 T01 (todo estado tiene al menos un municipio), T02 (todo municipio tiene al menos una parroquia)
