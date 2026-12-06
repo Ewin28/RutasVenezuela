@@ -6,7 +6,6 @@ import { cx } from "@/lib/cx";
 import {
   claveRutaPublica,
   duracionLegible,
-  mapaUrl,
   tonoDe,
 } from "@/lib/visitante";
 import { claveRuta, getRuta, listRutas } from "@/server/rutas";
@@ -53,10 +52,6 @@ export default async function RutaVisitantePage({
   if (!ruta) notFound();
 
   const tono = tonoDe(ruta.categorias);
-  const primerPunto = ruta.itinerario[0]?.nombre;
-  const destino = mapaUrl(
-    [primerPunto, ruta.municipio, ruta.estado, "Venezuela"].filter(Boolean).join(", "),
-  );
   const vias =
     ruta.vias.length > 0
       ? (
@@ -221,16 +216,6 @@ export default async function RutaVisitantePage({
               <p className="mt-1 text-[12px] text-muted">Sin preferencias declaradas.</p>
             )}
           </Card>
-
-          <a
-            href={destino}
-            target="_blank"
-            rel="noreferrer"
-            className="flex h-11 items-center justify-center gap-2 rounded-xl bg-accent px-4 text-[12.5px] font-semibold text-white shadow-sm transition-colors hover:bg-accent-soft"
-          >
-            Cómo llegar
-            <span aria-hidden>↗</span>
-          </a>
 
           {ruta.tipo === "Dinámica" && ruta.creador ? (
             <p className="px-1 text-[11px] leading-relaxed text-muted">

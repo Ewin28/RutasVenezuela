@@ -86,10 +86,6 @@ export function normalizar(texto: string): string {
     .trim();
 }
 
-export function mapaUrl(consulta: string): string {
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(consulta)}`;
-}
-
 /** Clave legible de una ruta para las URLs del portal: nombre~municipio~estado. */
 export function claveRutaPublica(ruta: {
   nombre: string;

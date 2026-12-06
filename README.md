@@ -188,7 +188,7 @@ npm start
 | `/reportes/observatorio` | VA-06 Observatorio | **Persiste en PostgreSQL**: series temporales, afluencia por zona, conservación y demanda, con export CSV. |
 | `/buscar` | VA-01 Búsqueda avanzada | **Persiste en PostgreSQL**: filtros combinados, disponibilidad horaria y radio Haversine. |
 | `/explorar` | Portal de visitante | **Requiere sesión**: catálogo público de solo lectura que busca y filtra rutas e hitos por categoría, zona y dificultad. |
-| `/explorar/rutas/:clave` | Ficha pública de ruta | Itinerario, categorías, guías, vías y enlace "Cómo llegar" a Google Maps. |
+| `/explorar/rutas/:clave` | Ficha pública de ruta | Itinerario, categorías, guías y vías. |
 | `/explorar/hitos/:clave` | Ficha pública de hito | Estado operativo, horarios, coordenadas, calificación y rutas que pasan por el lugar. |
 | `/explorar/crear-ruta` | Crear mi ruta | **Requiere sesión de visitante**: el visitante arma su ruta dinámica eligiendo hitos y paradas, ordenándolos y marcando preferencias de transporte. |
 

@@ -8,7 +8,6 @@ import {
   capitalizar,
   claveRutaPublica,
   duracionLegible,
-  mapaUrl,
   tonoDe,
 } from "@/lib/visitante";
 import { decodeHitoClave } from "@/server/hito-key";
@@ -47,7 +46,6 @@ export default async function HitoVisitantePage({
   if (!hito) notFound();
 
   const tono = tonoDe(hito.categorias);
-  const destino = mapaUrl(`${hito.latitud}, ${hito.longitud}`);
   const elevacion =
     hito.elevacion !== null
       ? `${Number(hito.elevacion).toLocaleString("es-VE")} m`
@@ -186,16 +184,6 @@ export default async function HitoVisitantePage({
               <p className="mt-2 text-[12px] text-muted">Sin categorías asignadas.</p>
             )}
           </Card>
-
-          <a
-            href={destino}
-            target="_blank"
-            rel="noreferrer"
-            className="flex h-11 items-center justify-center gap-2 rounded-xl bg-accent px-4 text-[12.5px] font-semibold text-white shadow-sm transition-colors hover:bg-accent-soft"
-          >
-            Cómo llegar
-            <span aria-hidden>↗</span>
-          </a>
         </div>
       </div>
 
