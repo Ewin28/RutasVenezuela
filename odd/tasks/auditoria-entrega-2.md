@@ -66,4 +66,4 @@ Edwin; lo de Axel (cupo de Experiencia, Modelo ER corregido, filtros de sus mód
 de sus restricciones) queda a su cargo. `tipo_documento` se deja al final porque cambia las
 firmas de los procedimientos de VA-04.
 
-L2 — 05/12: pedido del usuario: "haz las que yo tenga que hacer y las de axel me los dices al final para decirle que los haga". Se prepararon las fichas de R-03 y R-04 en `docs/fichas-reportes-r03-r04.md`, con capturas reales en `docs/capturas/` y el PDF `docs/RutasVenezuela_Fichas_R03_R04.pdf`. R-06, R-07 y R-08 quedan para Axel.
+L2 — 05/12: pedido del usuario: "haz las que yo tenga que hacer y las de axel me los dices al final para decirle que los haga". Se prepararon las fichas de R-03 y R-04, pero se retiraron del repositorio a pedido del usuario: no son necesarias en `docs/`. R-06, R-07 y R-08 quedan para Axel.

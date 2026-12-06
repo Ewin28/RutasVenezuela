@@ -18,15 +18,6 @@ foráneas repartidas en seis módulos. La clave de Visitante usa tipo y número.
 conserva un identificador interno, Experiencia limita los beneficiarios por credencial
 y el equipamiento de Parada se registra como una relación multivaluada.
 
-## Fichas de reportes pendientes del v10
-
-- [Fichas R-03 y R-04 (PDF)](RutasVenezuela_Fichas_R03_R04.pdf) · [fuente editable](fichas-reportes-r03-r04.md)
-- Capturas de las pantallas reales: [R-03](capturas/ficha-r-03.png) y [R-04](capturas/ficha-r-04.png)
-
-Cada ficha contiene la estructura visual, los filtros y la definición de las columnas de salida
-del reporte nativo implementado. R-03 (conservación de hitos) y R-04 (guías certificados) son de
-Edwin; las fichas de R-06, R-07 y R-08 quedan a cargo de Axel.
-
 ## Qué define cada documento
 
 ### Entrega 1 — requisitos y diseño
