@@ -8,6 +8,7 @@ import { Field, SelectInput, TextInput } from "@/components/ui/Field";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { apiGet, describeApiError } from "@/lib/apiClient";
 import type { CatalogosRuta, Ruta } from "@/lib/rutas";
+import type { HitoDto } from "@/server/hitos";
 import type {
   AnclajeCercanoDto,
   CoordenadaRepetidaDto,
@@ -30,8 +31,10 @@ function claveHito(idJson: string): string {
 export default function ConsultasPage() {
   const [catalogos, setCatalogos] = useState<CatalogosRuta | null>(null);
   const [rutas, setRutas] = useState<Ruta[]>([]);
+  const [hitos, setHitos] = useState<HitoDto[]>([]);
   const [error, setError] = useState<string | null>(null);
 
+  const [hitoElegido, setHitoElegido] = useState("");
   const [latitud, setLatitud] = useState("10.5061");
   const [longitud, setLongitud] = useState("-66.9147");
   const [elevacion, setElevacion] = useState("886");
@@ -53,12 +56,14 @@ export default function ConsultasPage() {
   useEffect(() => {
     async function cargar() {
       try {
-        const [cat, lista] = await Promise.all([
+        const [cat, lista, hitosApi] = await Promise.all([
           apiGet<{ data: CatalogosRuta }>("/api/rutas/catalogos"),
           apiGet<{ data: Ruta[] }>("/api/rutas"),
+          apiGet<{ data: HitoDto[] }>("/api/hitos"),
         ]);
         setCatalogos(cat.data);
         setRutas(lista.data);
+        setHitos(hitosApi.data);
       } catch (err) {
         setError(describeApiError(err));
       }
@@ -174,6 +179,30 @@ export default function ConsultasPage() {
         <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted">
           C-01 y P-10 · Recursos 3D a cargar en la vista AR
         </p>
+        <div className="mt-3">
+          <Field label="Partir de un hito (rellena sus coordenadas)" htmlFor="consulta-hito">
+            <SelectInput
+              id="consulta-hito"
+              value={hitoElegido}
+              onChange={(event) => {
+                const id = event.target.value;
+                setHitoElegido(id);
+                const hito = hitos.find((item) => item.id === id);
+                if (!hito) return;
+                setLatitud(hito.latitud);
+                setLongitud(hito.longitud);
+                setElevacion(hito.elevacion ?? "");
+              }}
+            >
+              <option value="">Elegir un hito…</option>
+              {hitos.map((hito) => (
+                <option key={hito.id} value={hito.id}>
+                  {hito.nombreHito} · {hito.nombreParroquia}, {hito.nombreMunicipio}
+                </option>
+              ))}
+            </SelectInput>
+          </Field>
+        </div>
         <div className="mt-3 grid gap-3 sm:grid-cols-4">
           <Field label="Latitud" htmlFor="consulta-latitud">
             <TextInput
@@ -232,7 +261,8 @@ export default function ConsultasPage() {
         </div>
         <Hint>
           Devuelve los puntos de anclaje cuyo radio de activación alcanza la posición indicada,
-          con la distancia y la diferencia de altitud.
+          con la distancia y la diferencia de altitud. Elegí un hito para no tener que recordar
+          sus coordenadas, o escribilas a mano.
         </Hint>
       </Card>
 
