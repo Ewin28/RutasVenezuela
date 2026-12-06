@@ -205,13 +205,13 @@ try {
       typeof salud.body?.version === "string" && salud.body.version.startsWith("PostgreSQL"),
       String(salud.body?.version),
     );
-    assert("salud: 8 hitos en la semilla", salud.body?.tablas?.hitos === 8, JSON.stringify(salud.body?.tablas));
+    assert("salud: 18 hitos en la semilla", salud.body?.tablas?.hitos === 18, JSON.stringify(salud.body?.tablas));
 
     const catalogos = await call("/api/catalogos");
-    assert("catálogos: 3 estados", catalogos.body?.data?.estados?.length === 3, JSON.stringify(catalogos.body));
+    assert("catálogos: 8 estados", catalogos.body?.data?.estados?.length === 8, JSON.stringify(catalogos.body));
     assert(
       "catálogos: 8 parroquias",
-      catalogos.body?.data?.parroquias?.length === 8,
+      catalogos.body?.data?.parroquias?.length === 18,
       JSON.stringify(catalogos.body?.data?.parroquias),
     );
     assert(
@@ -223,7 +223,7 @@ try {
     // --- Lectura ------------------------------------------------------------
     const listado = await call("/api/hitos");
     assert("GET /api/hitos: 200", listado.status === 200, `status ${listado.status}`);
-    assert("GET /api/hitos: 8 filas", listado.body?.data?.length === 8, String(listado.body?.data?.length));
+    assert("GET /api/hitos: 18 filas", listado.body?.data?.length === 18, String(listado.body?.data?.length));
 
     const plaza = listado.body?.data?.find((hito) => hito.nombreHito === "Plaza Bolívar");
     assert("listado: Plaza Bolívar presente", Boolean(plaza));
@@ -367,7 +367,7 @@ try {
     const listadoTrasAltas = await call("/api/hitos");
     assert(
       "listado tras altas: 10 filas",
-      listadoTrasAltas.body?.data?.length === 10,
+      listadoTrasAltas.body?.data?.length === 20,
       String(listadoTrasAltas.body?.data?.length),
     );
 
@@ -381,7 +381,7 @@ try {
     const listadoFinal = await call("/api/hitos");
     assert(
       "listado final: 9 filas",
-      listadoFinal.body?.data?.length === 9,
+      listadoFinal.body?.data?.length === 19,
       String(listadoFinal.body?.data?.length),
     );
 
@@ -399,10 +399,10 @@ try {
     const estados = territorio.body?.data?.estados ?? [];
     const municipios = territorio.body?.data?.municipios ?? [];
     const parroquias = territorio.body?.data?.parroquias ?? [];
-    assert("GET /api/territorio: 3 estados", territorio.status === 200 && estados.length === 3, JSON.stringify(territorio.body));
+    assert("GET /api/territorio: 8 estados", territorio.status === 200 && estados.length === 8, JSON.stringify(territorio.body));
     assert(
       "GET /api/territorio: 3 municipios y 8 parroquias",
-      municipios.length === 3 && parroquias.length === 8,
+      municipios.length === 8 && parroquias.length === 18,
       JSON.stringify(territorio.body?.data),
     );
     assert(
@@ -601,7 +601,7 @@ try {
     const hitosCercanos = movilidad.body?.data?.hitos ?? [];
     assert(
       "GET /api/movilidad: 5 vías y 5 paradas",
-      movilidad.status === 200 && vias.length === 5 && paradas.length === 5,
+      movilidad.status === 200 && vias.length === 9 && paradas.length === 9,
       JSON.stringify(movilidad.body?.data),
     );
     assert(
@@ -1224,10 +1224,10 @@ try {
       hito.etiqueta.startsWith("Antigua Aduana de Coro"),
     );
     assert(
-      "GET /api/patrimonio: 2 eventos, 2 puntos y catálogo de hitos",
+      "GET /api/patrimonio: 4 eventos, 4 puntos y catálogo de hitos",
       patrimonio.status === 200 &&
-        datosPatrimonio?.eventos.length === 2 &&
-        datosPatrimonio?.puntos.length === 2 &&
+        datosPatrimonio?.eventos.length === 4 &&
+        datosPatrimonio?.puntos.length === 4 &&
         (datosPatrimonio?.hitos.length ?? 0) >= 9,
       JSON.stringify({
         eventos: datosPatrimonio?.eventos?.length,
@@ -1735,7 +1735,7 @@ try {
     const r03 = await call("/api/reportes/r-03");
     const r03Coro = r03.body?.data?.find((fila) => fila.nombreHito === "Antigua Aduana de Coro");
     assert("R-03: clasifica los hitos e identifica el cerrado permanentemente",
-      r03.status === 200 && r03.body?.data?.length === 9 &&
+      r03.status === 200 && r03.body?.data?.length === 19 &&
       r03Coro?.estadoConservacion === "Fuera de servicio", JSON.stringify(r03));
     const r03Filtrado = await call("/api/reportes/r-03?estado=Falc%C3%B3n");
     assert("R-03: filtra por estado",
@@ -1799,9 +1799,9 @@ try {
       JSON.stringify(observatorioFalcon));
 
     const busqueda = await call("/api/buscar");
-    assert("VA-01: búsqueda sin filtros devuelve los hitos y las 3 rutas",
-      busqueda.status === 200 && busqueda.body?.data?.hitos?.length === 9 &&
-      busqueda.body?.data?.rutas?.length === 3, JSON.stringify(busqueda));
+    assert("VA-01: búsqueda sin filtros devuelve los hitos y las 7 rutas",
+      busqueda.status === 200 && busqueda.body?.data?.hitos?.length === 19 &&
+      busqueda.body?.data?.rutas?.length === 7, JSON.stringify(busqueda));
     const busquedaPlaza = await call("/api/buscar?q=Plaza");
     assert("VA-01: prioriza las coincidencias por prefijo",
       busquedaPlaza.status === 200 && busquedaPlaza.body?.data?.hitos?.length === 1 &&
@@ -1820,8 +1820,8 @@ try {
       busquedaEstado.body.data.rutas.length === 0, JSON.stringify(busquedaEstado));
     const busquedaDisponible = await call("/api/buscar?estado=disponible");
     assert("VA-01: una ruta entra si contiene un hito en el estado pedido",
-      busquedaDisponible.status === 200 && busquedaDisponible.body?.data?.hitos?.length === 6 &&
-      busquedaDisponible.body.data.rutas.length === 3, JSON.stringify(busquedaDisponible));
+      busquedaDisponible.status === 200 && busquedaDisponible.body?.data?.hitos?.length === 16 &&
+      busquedaDisponible.body.data.rutas.length === 7, JSON.stringify(busquedaDisponible));
     const busquedaMartes = await call("/api/buscar?dia=martes&hora=10%3A00");
     assert("VA-01: disponibilidad horaria en hitos y rutas",
       busquedaMartes.status === 200 && busquedaMartes.body?.data?.hitos?.length === 5 &&
@@ -2061,7 +2061,8 @@ try {
       const hitos = catalogosRuta.body?.data?.hitos ?? [];
       const paradas = catalogosRuta.body?.data?.paradas ?? [];
       const vias = catalogosRuta.body?.data?.vias ?? [];
-      const parada = paradas[0];
+      const parada = paradas.find((opcion) => opcion.id === "P-001") ?? paradas[0];
+      const hitoElegido = hitos.find((opcion) => opcion.nombre.startsWith("Plaza Bolívar")) ?? hitos[0];
       const viaDeParada = vias.find((via) => via.id === parada?.via);
       const modoValido = viaDeParada?.modos?.[0];
 
@@ -2069,7 +2070,7 @@ try {
         nombre: "Recorrido del visitante de prueba",
         preferencias: modoValido ? [modoValido] : [],
         itinerario: [
-          { clase: "Hito", id: hitos[0]?.id },
+          { clase: "Hito", id: hitoElegido?.id },
           { clase: "Parada", id: parada?.id },
         ],
       };

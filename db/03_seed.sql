@@ -379,4 +379,208 @@ SELECT 'V-23456789', '2000-01-01 10:00:00', orden, nombre_hito, nombre_parroquia
 FROM ruta_punto WHERE (nombre_ruta, municipio_ruta, estado_ruta) =
   ('Centro Histórico de Caracas', 'Libertador', 'Distrito Capital') AND nombre_hito IS NOT NULL;
 
+-- ============================================================================
+-- Volumen adicional de prueba: cinco estados con sus municipios, parroquias,
+-- hitos, horarios, vías, paradas y rutas fijas. Los nombres evitan las claves
+-- que usan las pruebas de API y los horarios caen en viernes y domingo para no
+-- alterar las consultas de disponibilidad por día.
+-- ============================================================================
+
+INSERT INTO estado (nombre_estado) VALUES
+  ('Lara'),
+  ('Mérida'),
+  ('Bolívar'),
+  ('Táchira'),
+  ('Zulia');
+
+INSERT INTO municipio (nombre_municipio, nombre_estado) VALUES
+  ('Iribarren',       'Lara'),
+  ('Rangel',          'Mérida'),
+  ('Heres',           'Bolívar'),
+  ('San Cristóbal',   'Táchira'),
+  ('Maracaibo',       'Zulia');
+
+INSERT INTO parroquia (nombre_parroquia, nombre_municipio, nombre_estado) VALUES
+  ('Santa Rosa',           'Iribarren',     'Lara'),
+  ('Juan de Villegas',     'Iribarren',     'Lara'),
+  ('Mucuchíes',            'Rangel',        'Mérida'),
+  ('San Rafael',           'Rangel',        'Mérida'),
+  ('San Isidro',           'Heres',         'Bolívar'),
+  ('La Sabanita',          'Heres',         'Bolívar'),
+  ('San Juan Bautista',    'San Cristóbal', 'Táchira'),
+  ('La Concordia',         'San Cristóbal', 'Táchira'),
+  ('Santa Lucía',          'Maracaibo',     'Zulia'),
+  ('Olegario Villalobos',  'Maracaibo',     'Zulia');
+
+-- Hitos con horarios: libre_acceso = false y sus horarios en la misma transacción.
+INSERT INTO hito (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado,
+                  estado_operativo, libre_acceso, latitud, longitud, elevacion) VALUES
+  ('Monumento a la Divina Pastora', 'Santa Rosa', 'Iribarren', 'Lara',
+   'disponible', false, 10.133300, -69.316700, 590),
+  ('Museo de Barquisimeto', 'Juan de Villegas', 'Iribarren', 'Lara',
+   'disponible', false, 10.064700, -69.316900, 566),
+  ('Laguna de Mucuchíes', 'Mucuchíes', 'Rangel', 'Mérida',
+   'disponible', false, 8.916700, -70.933300, 2980),
+  ('Iglesia de San Rafael de Mucuchíes', 'San Rafael', 'Rangel', 'Mérida',
+   'disponible', false, 8.900000, -70.950000, 2950),
+  ('Puente de Angostura', 'San Isidro', 'Heres', 'Bolívar',
+   'disponible', false, 8.183300, -63.550000, 40),
+  ('Casa del Correo del Orinoco', 'La Sabanita', 'Heres', 'Bolívar',
+   'disponible', false, 8.150000, -63.533300, 35),
+  ('Iglesia de San Juan Bautista', 'San Juan Bautista', 'San Cristóbal', 'Táchira',
+   'disponible', false, 7.766900, -72.225000, 860),
+  ('Mirador del Tamá', 'La Concordia', 'San Cristóbal', 'Táchira',
+   'disponible', false, 7.600000, -72.400000, 1200),
+  ('Barrio de Santa Lucía', 'Santa Lucía', 'Maracaibo', 'Zulia',
+   'disponible', false, 10.650000, -71.600000, 20),
+  ('Museo de Arte Contemporáneo del Zulia', 'Olegario Villalobos', 'Maracaibo', 'Zulia',
+   'disponible', false, 10.666700, -71.616700, 25);
+
+INSERT INTO hito_horario (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado,
+                          dia, apertura, cierre) VALUES
+  ('Monumento a la Divina Pastora', 'Santa Rosa', 'Iribarren', 'Lara', 'viernes', '09:00', '17:00'),
+  ('Monumento a la Divina Pastora', 'Santa Rosa', 'Iribarren', 'Lara', 'domingo', '09:00', '17:00'),
+  ('Museo de Barquisimeto', 'Juan de Villegas', 'Iribarren', 'Lara', 'viernes', '09:00', '16:00'),
+  ('Museo de Barquisimeto', 'Juan de Villegas', 'Iribarren', 'Lara', 'domingo', '09:00', '16:00'),
+  ('Laguna de Mucuchíes', 'Mucuchíes', 'Rangel', 'Mérida', 'viernes', '08:00', '15:00'),
+  ('Laguna de Mucuchíes', 'Mucuchíes', 'Rangel', 'Mérida', 'domingo', '08:00', '15:00'),
+  ('Iglesia de San Rafael de Mucuchíes', 'San Rafael', 'Rangel', 'Mérida', 'viernes', '08:00', '14:00'),
+  ('Iglesia de San Rafael de Mucuchíes', 'San Rafael', 'Rangel', 'Mérida', 'domingo', '08:00', '14:00'),
+  ('Puente de Angostura', 'San Isidro', 'Heres', 'Bolívar', 'viernes', '07:00', '18:00'),
+  ('Puente de Angostura', 'San Isidro', 'Heres', 'Bolívar', 'domingo', '07:00', '18:00'),
+  ('Casa del Correo del Orinoco', 'La Sabanita', 'Heres', 'Bolívar', 'viernes', '09:00', '15:00'),
+  ('Casa del Correo del Orinoco', 'La Sabanita', 'Heres', 'Bolívar', 'domingo', '09:00', '15:00'),
+  ('Iglesia de San Juan Bautista', 'San Juan Bautista', 'San Cristóbal', 'Táchira', 'viernes', '08:00', '16:00'),
+  ('Iglesia de San Juan Bautista', 'San Juan Bautista', 'San Cristóbal', 'Táchira', 'domingo', '08:00', '16:00'),
+  ('Mirador del Tamá', 'La Concordia', 'San Cristóbal', 'Táchira', 'viernes', '07:00', '17:00'),
+  ('Mirador del Tamá', 'La Concordia', 'San Cristóbal', 'Táchira', 'domingo', '07:00', '17:00'),
+  ('Barrio de Santa Lucía', 'Santa Lucía', 'Maracaibo', 'Zulia', 'viernes', '09:00', '18:00'),
+  ('Barrio de Santa Lucía', 'Santa Lucía', 'Maracaibo', 'Zulia', 'domingo', '09:00', '18:00'),
+  ('Museo de Arte Contemporáneo del Zulia', 'Olegario Villalobos', 'Maracaibo', 'Zulia', 'viernes', '10:00', '17:00'),
+  ('Museo de Arte Contemporáneo del Zulia', 'Olegario Villalobos', 'Maracaibo', 'Zulia', 'domingo', '10:00', '17:00');
+
+-- T03: todo hito pertenece al menos a una categoría.
+INSERT INTO hito_categoria (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado,
+                            nombre_categoria) VALUES
+  ('Monumento a la Divina Pastora', 'Santa Rosa', 'Iribarren', 'Lara', 'Religioso'),
+  ('Monumento a la Divina Pastora', 'Santa Rosa', 'Iribarren', 'Lara', 'Cultural'),
+  ('Museo de Barquisimeto', 'Juan de Villegas', 'Iribarren', 'Lara', 'Museo'),
+  ('Museo de Barquisimeto', 'Juan de Villegas', 'Iribarren', 'Lara', 'Cultural'),
+  ('Laguna de Mucuchíes', 'Mucuchíes', 'Rangel', 'Mérida', 'Cultural'),
+  ('Iglesia de San Rafael de Mucuchíes', 'San Rafael', 'Rangel', 'Mérida', 'Religioso'),
+  ('Puente de Angostura', 'San Isidro', 'Heres', 'Bolívar', 'Cultural'),
+  ('Casa del Correo del Orinoco', 'La Sabanita', 'Heres', 'Bolívar', 'Museo'),
+  ('Casa del Correo del Orinoco', 'La Sabanita', 'Heres', 'Bolívar', 'Cultural'),
+  ('Iglesia de San Juan Bautista', 'San Juan Bautista', 'San Cristóbal', 'Táchira', 'Religioso'),
+  ('Mirador del Tamá', 'La Concordia', 'San Cristóbal', 'Táchira', 'Cultural'),
+  ('Barrio de Santa Lucía', 'Santa Lucía', 'Maracaibo', 'Zulia', 'Cultural'),
+  ('Museo de Arte Contemporáneo del Zulia', 'Olegario Villalobos', 'Maracaibo', 'Zulia', 'Museo'),
+  ('Museo de Arte Contemporáneo del Zulia', 'Olegario Villalobos', 'Maracaibo', 'Zulia', 'Cultural');
+
+INSERT INTO evento (nombre_evento, nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado,
+                    fecha_inicio, fecha_fin, descripcion) VALUES
+  ('Procesión de la Divina Pastora', 'Monumento a la Divina Pastora', 'Santa Rosa', 'Iribarren', 'Lara',
+   '2027-01-14', '2027-01-15', 'Celebración religiosa con recorrido por la avenida principal.'),
+  ('Encuentro de arte zuliano', 'Museo de Arte Contemporáneo del Zulia', 'Olegario Villalobos', 'Maracaibo', 'Zulia',
+   '2027-02-20', '2027-02-22', 'Muestra colectiva de artistas de la región.');
+
+INSERT INTO punto_anclaje (nombre_hito, nombre_parroquia, nombre_municipio, nombre_estado,
+                           codigo, id_recurso_3d, escala, radio_activacion,
+                           latitud, longitud, altitud, azimut, inclinacion, rotacion) VALUES
+  ('Monumento a la Divina Pastora', 'Santa Rosa', 'Iribarren', 'Lara',
+   'PA-03', 'divina-pastora-v1', 2.000, 30.00, 10.133300, -69.316700, 590, 90, 5, 0),
+  ('Puente de Angostura', 'San Isidro', 'Heres', 'Bolívar',
+   'PA-04', 'puente-angostura-v1', 3.000, 60.00, 8.183300, -63.550000, 40, 0, 0, 45);
+
+INSERT INTO via (codigo, nombre, tipo, condicion_terreno, desnivel, estado) VALUES
+  ('V-006', 'Avenida Lara',          'avenida',  'asfalto',  6.00, 'operativa'),
+  ('V-007', 'Carretera Trasandina',  'caminera', 'tierra',  85.00, 'operativa'),
+  ('V-008', 'Paseo del Orinoco',     'bulevar',  'concreto', 3.00, 'operativa'),
+  ('V-009', 'Avenida del Lago',      'avenida',  'asfalto',  5.00, 'cierre parcial');
+
+INSERT INTO via_modo_permitido (codigo_via, modo) VALUES
+  ('V-006', 'a pie'),
+  ('V-006', 'transporte público'),
+  ('V-007', 'a pie'),
+  ('V-007', 'vehículo particular'),
+  ('V-008', 'a pie'),
+  ('V-008', 'bicicleta'),
+  ('V-009', 'transporte público'),
+  ('V-009', 'vehículo particular');
+
+INSERT INTO parada (codigo_oficial, nombre, modalidad, tarifa, nivel_accesibilidad,
+                    estado_operativo, frecuencia_min, aforo_max, apertura, cierre,
+                    latitud, longitud, elevacion, codigo_via) VALUES
+  ('P-006', 'Parada Santa Rosa', 'autobús urbano', 0.50, 2, 'activa', 12, 60,
+   '06:00', '20:00', 10.133300, -69.316700, 590, 'V-006'),
+  ('P-007', 'Parada Mucuchíes', 'autobús urbano', 1.00, 1, 'activa', 30, 40,
+   '07:00', '18:00', 8.916700, -70.933300, 2980, 'V-007'),
+  ('P-008', 'Parada Puente de Angostura', 'autobús urbano', 0.75, 2, 'activa', 20, 50,
+   '06:00', '19:00', 8.183300, -63.550000, 40, 'V-008'),
+  ('P-009', 'Parada Maracaibo Centro', 'autobús urbano', 0.60, 3, 'activa', 8, 120,
+   '05:30', '22:00', 10.650000, -71.600000, 20, 'V-009');
+
+INSERT INTO parada_equipamiento (codigo_oficial, equipamiento) VALUES
+  ('P-006', 'techo'), ('P-006', 'iluminacion'),
+  ('P-007', 'techo'),
+  ('P-008', 'iluminacion'), ('P-008', 'vigilancia'),
+  ('P-009', 'techo'), ('P-009', 'iluminacion'), ('P-009', 'taquilla');
+
+INSERT INTO parada_cercana_hito (codigo_oficial, nombre_hito, nombre_parroquia,
+                                 nombre_municipio, nombre_estado) VALUES
+  ('P-006', 'Monumento a la Divina Pastora', 'Santa Rosa', 'Iribarren', 'Lara'),
+  ('P-007', 'Laguna de Mucuchíes', 'Mucuchíes', 'Rangel', 'Mérida'),
+  ('P-008', 'Puente de Angostura', 'San Isidro', 'Heres', 'Bolívar'),
+  ('P-009', 'Barrio de Santa Lucía', 'Santa Lucía', 'Maracaibo', 'Zulia');
+
+INSERT INTO ruta (nombre_ruta, municipio_ruta, estado_ruta, tipo,
+                  duracion_estimada, mejor_horario_inicio, nivel_dificultad, nro_documento) VALUES
+  ('Ruta de la Divina Pastora', 'Iribarren', 'Lara', 'Fija', 120, '08:00', 'Baja', NULL),
+  ('Ruta de los Andes de Mérida', 'Rangel', 'Mérida', 'Fija', 180, '07:00', 'Media', NULL),
+  ('Ruta del Puente de Angostura', 'Heres', 'Bolívar', 'Fija', 90, '09:00', 'Baja', NULL),
+  ('Ruta de Santa Lucía y el MACZUL', 'Maracaibo', 'Zulia', 'Fija', 100, '09:30', 'Baja', NULL);
+
+INSERT INTO ruta_categoria VALUES
+  ('Ruta de la Divina Pastora', 'Iribarren', 'Lara', 'Religioso'),
+  ('Ruta de la Divina Pastora', 'Iribarren', 'Lara', 'Cultural'),
+  ('Ruta de los Andes de Mérida', 'Rangel', 'Mérida', 'Cultural'),
+  ('Ruta de los Andes de Mérida', 'Rangel', 'Mérida', 'Religioso'),
+  ('Ruta del Puente de Angostura', 'Heres', 'Bolívar', 'Cultural'),
+  ('Ruta del Puente de Angostura', 'Heres', 'Bolívar', 'Museo'),
+  ('Ruta de Santa Lucía y el MACZUL', 'Maracaibo', 'Zulia', 'Cultural'),
+  ('Ruta de Santa Lucía y el MACZUL', 'Maracaibo', 'Zulia', 'Museo');
+
+INSERT INTO ruta_via VALUES
+  ('Ruta de la Divina Pastora', 'Iribarren', 'Lara', 'V-006'),
+  ('Ruta de los Andes de Mérida', 'Rangel', 'Mérida', 'V-007'),
+  ('Ruta del Puente de Angostura', 'Heres', 'Bolívar', 'V-008'),
+  ('Ruta de Santa Lucía y el MACZUL', 'Maracaibo', 'Zulia', 'V-009');
+
+INSERT INTO ruta_guia VALUES
+  ('Ruta de la Divina Pastora', 'Iribarren', 'Lara', 'G-003'),
+  ('Ruta de los Andes de Mérida', 'Rangel', 'Mérida', 'G-002'),
+  ('Ruta del Puente de Angostura', 'Heres', 'Bolívar', 'G-003'),
+  ('Ruta de Santa Lucía y el MACZUL', 'Maracaibo', 'Zulia', 'G-003');
+
+CALL reemplazar_itinerario('Ruta de la Divina Pastora', 'Iribarren', 'Lara', '[
+  {"hito":["Monumento a la Divina Pastora","Santa Rosa","Iribarren","Lara"]},
+  {"parada":"P-006"},
+  {"hito":["Museo de Barquisimeto","Juan de Villegas","Iribarren","Lara"]}
+]');
+CALL reemplazar_itinerario('Ruta de los Andes de Mérida', 'Rangel', 'Mérida', '[
+  {"hito":["Laguna de Mucuchíes","Mucuchíes","Rangel","Mérida"]},
+  {"parada":"P-007"},
+  {"hito":["Iglesia de San Rafael de Mucuchíes","San Rafael","Rangel","Mérida"]}
+]');
+CALL reemplazar_itinerario('Ruta del Puente de Angostura', 'Heres', 'Bolívar', '[
+  {"hito":["Puente de Angostura","San Isidro","Heres","Bolívar"]},
+  {"parada":"P-008"},
+  {"hito":["Casa del Correo del Orinoco","La Sabanita","Heres","Bolívar"]}
+]');
+CALL reemplazar_itinerario('Ruta de Santa Lucía y el MACZUL', 'Maracaibo', 'Zulia', '[
+  {"hito":["Barrio de Santa Lucía","Santa Lucía","Maracaibo","Zulia"]},
+  {"parada":"P-009"},
+  {"hito":["Museo de Arte Contemporáneo del Zulia","Olegario Villalobos","Maracaibo","Zulia"]}
+]');
+
 COMMIT;

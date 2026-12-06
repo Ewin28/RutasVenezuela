@@ -39,9 +39,12 @@ La práctica de `CALL` del archivo SQL usa `ROLLBACK` para poder repetir el canj
 2. En **Monitoreo → Verificar recorrido**, elegí al mismo visitante y un guía u operador
    institucional. Abrí el recorrido **Centro Histórico de Caracas** que viene en
    la semilla, con la primera visita marcada y la duración mínima cumplida.
-3. Registrá los hitos restantes, pegá el código y cerrá. Publicá una evaluación de
-   la ruta. En **Comunidad → Historial del visitante**, pegá el mismo pase y buscá
-   el cierre y la evaluación.
+3. Registrá los hitos restantes, pegá el código y cerrá. La evaluación la publica el
+   visitante, no el empleado: salí de la sesión, entrá a `/ingresar?modo=visitante`
+   con la cuenta **USR-009** (Carlos Rangel, documento `V-23456789`, clave `demo1234`)
+   y abrí **Mis evaluaciones** → *Publicar una evaluación*, eligiendo la ruta
+   **Centro Histórico de Caracas**. En **Comunidad → Historial del visitante**, pegá
+   el mismo pase y buscá el cierre y la evaluación.
 4. Si te piden probar el mínimo, iniciá otro recorrido, marcá sus hitos y presentá
    una credencial válida. La base debe rechazar el cierre anticipado.
 

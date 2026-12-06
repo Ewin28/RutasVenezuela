@@ -106,15 +106,15 @@ const coberturaSemilla = "semilla: todas las tablas tienen datos de prueba";
 if (tablasVacias.length) fail(coberturaSemilla, `faltan filas en ${tablasVacias.join(", ")}`);
 else pass(coberturaSemilla);
 
-await expectCount("semilla: 8 hitos", "SELECT count(*) FROM hito", 8);
+await expectCount("semilla: 18 hitos", "SELECT count(*) FROM hito", 18);
 await expectCount("semilla: 6 categorías", "SELECT count(*) FROM categoria", 6);
-await expectCount("semilla: 6 horarios", "SELECT count(*) FROM hito_horario", 6);
-await expectCount("semilla: 13 clasificaciones", "SELECT count(*) FROM hito_categoria", 13);await expectCount("semilla: 2 eventos", "SELECT count(*) FROM evento", 2);
-await expectCount("semilla: 2 puntos de anclaje", "SELECT count(*) FROM punto_anclaje", 2);
-await expectCount("semilla: 5 vías", "SELECT count(*) FROM via", 5);
-await expectCount("semilla: 11 modos permitidos", "SELECT count(*) FROM via_modo_permitido", 11);
-await expectCount("semilla: 5 paradas", "SELECT count(*) FROM parada", 5);
-await expectCount("semilla: 5 paradas cercanas", "SELECT count(*) FROM parada_cercana_hito", 5);
+await expectCount("semilla: 26 horarios", "SELECT count(*) FROM hito_horario", 26);
+await expectCount("semilla: 27 clasificaciones", "SELECT count(*) FROM hito_categoria", 27);await expectCount("semilla: 4 eventos", "SELECT count(*) FROM evento", 4);
+await expectCount("semilla: 4 puntos de anclaje", "SELECT count(*) FROM punto_anclaje", 4);
+await expectCount("semilla: 9 vías", "SELECT count(*) FROM via", 9);
+await expectCount("semilla: 19 modos permitidos", "SELECT count(*) FROM via_modo_permitido", 19);
+await expectCount("semilla: 9 paradas", "SELECT count(*) FROM parada", 9);
+await expectCount("semilla: 9 paradas cercanas", "SELECT count(*) FROM parada_cercana_hito", 9);
 
 await expectCount(
   "M03: los hitos con horarios no son de libre acceso",
@@ -549,8 +549,8 @@ await expectError(
   "fk_usuario_visitante",
 );
 
-await expectCount("semilla: 3 rutas", "SELECT count(*) FROM ruta", 3);
-await expectCount("semilla: 9 posiciones", "SELECT count(*) FROM ruta_punto", 9);
+await expectCount("semilla: 7 rutas", "SELECT count(*) FROM ruta", 7);
+await expectCount("semilla: 21 posiciones", "SELECT count(*) FROM ruta_punto", 21);
 
 for (const [name, sql, constraint] of [
   ["T04: la ruta no puede perder todas sus posiciones",
@@ -958,6 +958,38 @@ await expectDeniedAs(
   "permission denied for schema public",
 );
 
+// rv_lectura: el rol de solo lectura del que heredan los reportes y los módulos.
+await expectAllowedAs(
+  "seguridad: rv_lectura lee el padrón completo",
+  "rv_lectura",
+  "SELECT count(*) FROM hito",
+);
+await expectAllowedAs(
+  "seguridad: rv_lectura lee las rutas y sus posiciones",
+  "rv_lectura",
+  "SELECT count(*) FROM ruta_punto",
+);
+await expectDeniedAs(
+  "seguridad: rv_lectura no escribe en ninguna tabla",
+  "rv_lectura",
+  "INSERT INTO categoria (nombre_categoria, descripcion) VALUES ('zz_lectura', 'no debe entrar')",
+);
+await expectDeniedAs(
+  "seguridad: rv_lectura no lee el hash de las cuentas",
+  "rv_lectura",
+  "SELECT contrasena FROM usuario",
+);
+await expectDeniedAs(
+  "seguridad: rv_lectura no lee la bitácora de verificación",
+  "rv_lectura",
+  "SELECT huella FROM intento_verificacion_credencial",
+);
+await expectDeniedAs(
+  "seguridad: rv_lectura no ejecuta las funciones de reporte",
+  "rv_lectura",
+  "SELECT * FROM reporte_afluencia_ruta(CURRENT_DATE, CURRENT_DATE)",
+);
+
 await expectDeniedAs(
   "seguridad: rv_analista no puede insertar",
   "rv_analista",
@@ -1249,7 +1281,7 @@ const { rows: cuentasDespues } = await db.query(`
   WHERE rolname IN ('rv_app','rv_analista','rv_admin') ORDER BY rolname`);
 const nombreReinicio = "reinicio: los cuatro scripts conservan las cuentas y recrean los datos";
 const { rows: [reinicio] } = await db.query("SELECT count(*)::int AS hitos FROM hito");
-if (JSON.stringify(cuentasAntes) === JSON.stringify(cuentasDespues) && reinicio.hitos === 8) {
+if (JSON.stringify(cuentasAntes) === JSON.stringify(cuentasDespues) && reinicio.hitos === 18) {
   pass(nombreReinicio);
 } else {
   fail(nombreReinicio, "cambió la identidad de una cuenta o faltan hitos de prueba");

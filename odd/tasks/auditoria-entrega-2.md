@@ -55,11 +55,12 @@ S10 — T08 del ERE: "Un mismo hito o parada no aparece en dos tuplas de PUNTO_I
 | T3 | Consultas C-01, C-03, C-04, C-07, P-09 y P-10 | S3 | Edwin | 05/12 | hecho — seis funciones de solo lectura en `02_schema.sql`, `src/server/consultas.ts`, `/api/consultas/:consulta` y la pantalla `/consultas`; `db:check` 163/163 y `api:check` 229/229 |
 | T4 | Participaciones T01, T02 y T03 | S4 | Edwin | 05/12 | hecho — triggers diferidos `t01_t02_participacion_territorio` y `t03_hito_categoria`; el alta de estado y municipio crea el primer hijo en la misma transacción y el alta de hito exige categoría; `db:check` 169/169 |
 | T5 | Filtros en el servidor de los módulos de Edwin | S5 | Edwin | 05/12 | hecho — `/api/movilidad` filtra vías por estado y tipo y paradas por modalidad, vía y estado; `/api/rutas` filtra por tipo, municipio y categoría; `api:check` 237/237 |
-| T6 | Volumen de datos de prueba | S6 | Edwin, Axel | 05/12 | parcial — se agregó un municipio y una parroquia en Miranda para cumplir T01/T02; falta ampliar el resto del volumen (tarea compartida con Axel) |
+| T6 | Volumen de datos de prueba | S6 | Edwin, Axel | 06/12 | hecho — la semilla suma Lara, Mérida, Bolívar, Táchira y Zulia con sus municipios, parroquias, 10 hitos con horarios, 4 vías, 4 paradas, 2 eventos, 2 puntos de anclaje y 4 rutas fijas; queda en 8 estados, 8 municipios, 18 parroquias, 18 hitos, 9 vías, 9 paradas y 7 rutas. `db:check` 177/177 y `api:check` 260/260 |
 | T7 | Autoría en los scripts y etiquetas de trazabilidad | S7 | Edwin | 05/12 | hecho — reparto de autoría en `02_schema.sql` y `db/README.md`, etiquetas M12 y M13 y notas de T01–T03; `db:check` 166/166 |
 | T8 | `tipo_documento` en visitante | S8 | Edwin, Axel | 05/12 | hecho por Axel — `tipo_documento` con clave `(tipo_documento, nro_documento)` y clave alternativa `documento_ref` para las referencias existentes |
 | T9 | Regla de edición de evaluaciones: emisor y plazo | S9 | Edwin, Axel | 06/12 | hecho — en Mis evaluaciones, el servidor obtiene el documento de la sesión del visitante, lo compara con el emisor registrado y aplica el plazo de siete días desde la emisión. |
 | T10 | Itinerario sin puntos repetidos (T08) | S10 | Edwin | 06/12 | hecho — claves alternas `t08_ruta_punto_hito` y `t08_ruta_punto_parada`, rechazo en el constructor del visitante y dos casos en `db:check` |
+| T11 | Cobertura de `rv_lectura` | S7 | Edwin | 06/12 | hecho — seis aserciones en `db:check`: lee el padrón y las rutas, no escribe, no lee el hash ni la bitácora y no ejecuta las funciones de reporte |
 
 ## Log
 
