@@ -38,7 +38,7 @@ Axel.
 | T1 | Documentar y justificar el código de Vía | S4 | Edwin | 05/12 | hecho — comentario en `02_schema.sql` y sección "Clave de `via`" en `db/README.md`; queda anotado para consultar con la profesora |
 | T2 | Equipamiento de parada como atributo multivaluado | S3 | Edwin | 05/12 | hecho — tabla `parada_equipamiento` con dominio cerrado, se quitaron los seis booleanos de `parada`; API y formulario usan `equipamiento: string[]`; `db:check` 153/153 y `api:check` 202/202 |
 | T3 | Punto de anclaje como entidad fuerte | S2 | Edwin | 05/12 | hecho — `pk_punto_anclaje` pasa a `(codigo)` y el hito queda como clave foránea; la API usa el código como clave; `db:check` 155/155 y `api:check` 203/203 |
-| T4 | `tipo_documento` en visitante y clave compuesta | S1 | Edwin | 05/12 | pendiente |
+| T4 | `tipo_documento` en visitante y clave compuesta | S1 | Edwin, Axel | 05/12 | hecho por Axel — `tipo_documento` con clave `(tipo_documento, nro_documento)` y clave alternativa generada `documento_ref` para las referencias existentes |
 
 ## Log
 
