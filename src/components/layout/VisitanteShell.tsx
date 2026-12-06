@@ -13,6 +13,7 @@ const LINKS = [
 ];
 
 const LINK_CREAR = { href: "/explorar/crear-ruta", label: "Crear mi ruta" };
+const LINK_EVALUACIONES = { href: "/explorar/evaluaciones", label: "Mis evaluaciones" };
 
 function BrandMark() {
   return (
@@ -65,7 +66,7 @@ export function VisitanteShell({
           </Link>
 
           <nav aria-label="Portal de visitante" className="ml-auto hidden items-center gap-1 sm:flex">
-            {(sesion?.rol === "visitante" ? [...LINKS, LINK_CREAR] : LINKS).map((link) => (
+            {(sesion?.rol === "visitante" ? [...LINKS, LINK_CREAR, LINK_EVALUACIONES] : LINKS).map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
@@ -82,6 +83,11 @@ export function VisitanteShell({
           </nav>
 
           <div className="ml-auto flex items-center gap-2 sm:ml-3">
+            {sesion?.rol === "visitante" && (
+              <Link href={LINK_EVALUACIONES.href} className="text-xs font-medium text-accent sm:hidden">
+                {LINK_EVALUACIONES.label}
+              </Link>
+            )}
             {sesion ? (
               <>
                 <span className="hidden text-right leading-tight sm:block">

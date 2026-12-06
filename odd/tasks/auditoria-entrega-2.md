@@ -56,7 +56,7 @@ S9 — Checklist del sábado 5: "Edición de evaluaciones. Confirmar la regla de
 | T6 | Volumen de datos de prueba | S6 | Edwin, Axel | 05/12 | parcial — se agregó un municipio y una parroquia en Miranda para cumplir T01/T02; falta ampliar el resto del volumen (tarea compartida con Axel) |
 | T7 | Autoría en los scripts y etiquetas de trazabilidad | S7 | Edwin | 05/12 | hecho — reparto de autoría en `02_schema.sql` y `db/README.md`, etiquetas M12 y M13 y notas de T01–T03; `db:check` 166/166 |
 | T8 | `tipo_documento` en visitante | S8 | Edwin, Axel | 05/12 | hecho por Axel — `tipo_documento` con clave `(tipo_documento, nro_documento)` y clave alternativa `documento_ref` para las referencias existentes |
-| T9 | Regla de edición de evaluaciones: emisor y plazo | S9 | Edwin | 05/12 | hecho — `editarEvaluacion` exige el documento del emisor y 7 días desde la emisión; el formulario muestra el visitante solo lectura al editar; `api:check` 246/246 |
+| T9 | Regla de edición de evaluaciones: emisor y plazo | S9 | Edwin, Axel | 06/12 | hecho — en Mis evaluaciones, el servidor obtiene el documento de la sesión del visitante, lo compara con el emisor registrado y aplica el plazo de siete días desde la emisión. |
 
 ## Log
 

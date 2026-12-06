@@ -145,6 +145,13 @@ export async function listarEvaluaciones(filtros = new URLSearchParams()) {
   return rows.map(evaluacionDto);
 }
 
+export async function listarEvaluacionesDeVisitante(documento: string) {
+  const { rows } = await db.query<EvaluacionFila>(
+    `${seleccionarEvaluaciones} WHERE e.nro_documento = $1 ORDER BY e.codigo DESC`, [documento],
+  );
+  return rows.map(evaluacionDto);
+}
+
 export async function getEvaluacion(id: number, tx: Queryable = db) {
   const { rows } = await tx.query<EvaluacionFila>(`${seleccionarEvaluaciones} WHERE e.codigo = $1`, [id]);
   return rows[0] ? evaluacionDto(rows[0]) : null;
@@ -179,25 +186,18 @@ export async function crearEvaluacion(body: Record<string, unknown>) {
 
 const PLAZO_EDICION_EVALUACION_DIAS = 7;
 
-export async function editarEvaluacion(id: number, body: Record<string, unknown>) {
+export async function editarEvaluacion(id: number, documentoEmisor: string, body: Record<string, unknown>) {
   return withTransaction(async (tx) => {
     const { rows: previas } = await tx.query<{
       nro_documento: string;
-      fecha_emision: string | Date;
-    }>("SELECT nro_documento, fecha_emision FROM evaluacion WHERE codigo = $1 FOR UPDATE", [id]);
+      vigente: boolean;
+    }>(`SELECT nro_documento,
+        clock_timestamp() <= (fecha_emision AT TIME ZONE 'America/Caracas') + make_interval(hours => $2) AS vigente
+      FROM evaluacion WHERE codigo = $1 FOR UPDATE`, [id, PLAZO_EDICION_EVALUACION_DIAS * 24]);
     const previa = previas[0];
     if (!previa) return null;
-
-    const visitante = requiredString(body.visitante, "visitante", 32);
-    if (visitante !== previa.nro_documento) {
-      throw new ValidationError(
-        "visitante",
-        "Solo el visitante que emitió la evaluación puede editarla.",
-      );
-    }
-    const emitida = new Date(previa.fecha_emision).getTime();
-    const limite = emitida + PLAZO_EDICION_EVALUACION_DIAS * 24 * 60 * 60 * 1000;
-    if (!Number.isFinite(emitida) || Date.now() > limite) {
+    if (previa.nro_documento !== documentoEmisor) return "emisor_incorrecto";
+    if (!previa.vigente) {
       throw new ValidationError(
         "plazo",
         `El plazo para editar la evaluación venció (${PLAZO_EDICION_EVALUACION_DIAS} días desde la emisión).`,
